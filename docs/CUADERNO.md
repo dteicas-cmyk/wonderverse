@@ -1,7 +1,7 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 2: publicar la dirección web y escribir la guía de instalación en el iPad.
+Noche 2: comprobar que https://dteicas-cmyk.github.io/wonderverse/ carga (Diego activa GitHub Pages a mano, porque desde las sesiones no se puede) y escribir docs/INSTALAR-IPAD.md: guía corta para abrirla en Safari, "Compartir → Añadir a pantalla de inicio" y guardar copias. Si la dirección aún no carga, haz la guía igualmente y anótalo. Luego pasa a la Noche 3.
 
 ## Historial
 
@@ -13,4 +13,4 @@ Noche 2: publicar la dirección web y escribir la guía de instalación en el iP
 - Probado en navegador tamaño iPad: recorrido completo sin errores.
 - Decisiones: arte con emojis del iPad + dibujos con código; guardado en el almacenamiento local del navegador
   con copia a archivo; dificultad adaptativa común en core/adapt.js.
-- Pendiente: Diego elige dónde guardar el código (repositorio público con web gratis, o privado + Cloudflare).
+- Código en https://github.com/dteicas-cmyk/wonderverse (público, elegido por Diego). Tarea nocturna programada L-V a las 01:17 (Madrid); cada noche abre un hilo nuevo en el proyecto.
