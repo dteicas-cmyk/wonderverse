@@ -1,0 +1,24 @@
+// Funciona sin conexión: guarda una copia de los archivos del juego en el iPad.
+// Al cambiar archivos, sube VERSION para que el iPad descargue la nueva versión.
+const VERSION = 'wv-0.1.0';
+const FILES = [
+  './', 'index.html', 'manifest.webmanifest', 'src/style.css', 'src/main.js',
+  'src/core/save.js', 'src/core/audio.js', 'src/core/session.js', 'src/core/adapt.js', 'src/core/router.js', 'src/core/ui.js',
+  'src/scenes/start.js', 'src/scenes/island.js', 'src/scenes/plaza.js', 'src/scenes/garden.js', 'src/scenes/build.js',
+  'src/scenes/game.js', 'src/scenes/rest.js', 'src/scenes/goodbye.js', 'src/scenes/parents.js',
+  'src/games/index.js', 'src/games/memory.js', 'src/games/path.js', 'src/games/count.js',
+  'assets/icons/icon-180.png', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
+];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => {
+    const net = fetch(e.request).then(r => { if (r.ok) caches.open(VERSION).then(c => c.put(e.request, r.clone())); return r; }).catch(() => hit);
+    return hit || net;
+  }));
+});
