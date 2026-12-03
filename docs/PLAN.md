@@ -24,7 +24,7 @@ Se quitan "Pinta el camino", "Ordena y cuenta" y la cueva. "Encuentra la pareja"
 | 6 | Poner y quitar bloques (punto de mira, botones grandes), guardar el mundo y meterlo en las copias | S ✅ |
 | 7 | Barra de bloques con iconos (10-12 tipos con texturas dibujadas por código) y deshacer | S ✅ |
 | 8 | Recolectar en el jardín: árboles, rocas y mochila | S ✅ |
-| 9 | Encargos de la mascota: plano transparente, 3 tamaños, recompensas | S |
+| 9 | Encargos de la mascota: plano transparente, 3 tamaños, recompensas | S ✅ |
 | 10 | Revisión intermedia: errores, rapidez en el iPad y sensación de juego | O |
 | 11 | Robotito de Ian (3D sencillo, colores a elegir) y motor de carreras 3D: correr solo, guiar, saltar, burbuja al caer | S |
 | 12 | Primer planeta completo: muelles, turbos, estrellas, amiguito al final | S |

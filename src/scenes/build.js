@@ -13,6 +13,7 @@ import { Controls } from '../blocks/controls.js';
 import { Edits, Particles, raycast, REACH, BLOCK_COLOR } from '../blocks/edit.js';
 import { createHotbar, createUndo } from '../blocks/hotbar.js';
 import { createCollect } from '../blocks/collect.js';
+import { createJobs } from '../blocks/jobsui.js';
 
 
 const HORIZON = 0xcfeaf6, ZENITH = 0x4d9fe3;
@@ -20,7 +21,7 @@ const HORIZON = 0xcfeaf6, ZENITH = 0x4d9fe3;
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
 const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
 let BAR = BASE_BAR; // se le suman los bloques especiales desbloqueados en el jardín
-const VOICE = { [B.GRASS]: 'hierba', [B.DIRT]: 'tierra', [B.STONE]: 'piedra', [B.LOG]: 'tronco', [B.PLANK]: 'madera', [B.BRICK]: 'ladrillo', [B.GLASS]: 'cristal', [B.SAND]: 'arena', [B.LEAVES]: 'hojas', [B.FLOWER]: 'flores', [B.LIGHT]: 'luz', [B.WATER]: 'agua', [B.CANDY]: 'caramelo', [B.MUSH]: 'hongo', [B.PEARL]: 'nácar', [B.CRYSTAL]: 'cristal mágico' };
+const VOICE = { [B.GRASS]: 'hierba', [B.DIRT]: 'tierra', [B.STONE]: 'piedra', [B.LOG]: 'tronco', [B.PLANK]: 'madera', [B.BRICK]: 'ladrillo', [B.GLASS]: 'cristal', [B.SAND]: 'arena', [B.LEAVES]: 'hojas', [B.FLOWER]: 'flores', [B.LIGHT]: 'luz', [B.WATER]: 'agua', [B.CANDY]: 'caramelo', [B.MUSH]: 'hongo', [B.PEARL]: 'nácar', [B.CRYSTAL]: 'cristal mágico', [B.TEJADO]: 'tejado', [B.BALDOSA]: 'baldosa', [B.FAROL]: 'farol' };
 let selected = B.PLANK, onSelected = null;
 export const getSelected = () => selected;
 export function setSelected(id) { if (id === B.FLOWER2) id = B.FLOWER; if (BAR.includes(id)) { selected = id; onSelected?.(); } }
@@ -125,10 +126,12 @@ export function mount(root, params = {}) {
   const undoUI = garden ? { refresh() {}, nope() {}, dispose() {} } : createUndo(host, () => history(false), () => history(true));
   const refreshUndo = () => undoUI.refresh(edits.undos.length > 0, edits.redos.length > 0);
   function history(redo) {
-    if (edits[redo ? 'redo' : 'undo'](player)) { sfx('place'); persist(true); } else { if (edits[redo ? 'redos' : 'undos'].length) sfx('try'); undoUI.nope(redo); }
+    if (edits[redo ? 'redo' : 'undo'](player)) { sfx('place'); persist(true); jobs.onRemove(); } else { if (edits[redo ? 'redos' : 'undos'].length) sfx('try'); undoUI.nope(redo); }
     refreshUndo();
   }
-  onSelected = () => { paintSel(); hotbar.select(selected); }; onSelected(); refreshUndo();
+  // Encargos de la mascota (solo al construir): sprite, botones, plano fantasma y ayuda.
+  const jobs = garden ? { update() {}, dispose() {}, sync() {}, onPlace() {}, onRemove() {}, onSelect() {}, job: null } : createJobs({ scene, world, camera, player, host, atlas, save, say, sfx, parts, hotbar, getSelected, setSelected, voice: VOICE });
+  onSelected = () => { paintSel(); hotbar.select(selected); jobs.onSelect(); }; onSelected(); refreshUndo();
 
   function doRemove() {
     if (garden) return false;
@@ -136,13 +139,13 @@ export function mount(root, params = {}) {
     edits.begin(); const id = edits.remove(hit.x, hit.y, hit.z); edits.commit(); refreshUndo();
     parts.burst(hit.x, hit.y, hit.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break');
     setSelected(id); // lo quitado es lo próximo que se pone (si está en la barra)
-    persist(true); return true;
+    persist(true); jobs.onRemove(); return true;
   }
   function doPlace() {
     if (garden) return false;
     const c = edits.placeCell(hit, has, player, selected);
     if (!c) return false;
-    edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); persist(true); return true;
+    edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); persist(true); jobs.onPlace(c, selected); return true;
   }
   // Un toque = una acción; en el mundo no hace nada (solo los botones actúan).
   const press = (b, fn) => {
@@ -171,10 +174,11 @@ export function mount(root, params = {}) {
     const p = { x: +player.x.toFixed(2), y: +player.y.toFixed(2), z: +player.z.toFixed(2), yaw: +player.yaw.toFixed(2), pitch: +player.pitch.toFixed(2) };
     const key = JSON.stringify(p);
     if (!force && key === lastPos) return;
-    lastPos = key; save.update(s => { s.build = { ...edits.toJSON(), pos: p }; });
+    lastPos = key; save.update(s => { s.build = { ...s.build, ...edits.toJSON(), pos: p }; }); // conserva encargo y casita de la mascota
   }
 
-  window.__wvDebug = { player, world, controls, edits, hit, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, BAR, setSelected, doPlace, doRemove, history };
+  window.__wvDebug = { player, world, controls, edits, hit, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, BAR, setSelected, doPlace, doRemove, history,
+    placeAt(x, y, z, id) { edits.begin(); edits.setCell(x, y, z, id); edits.commit(); persist(true); jobs.onPlace([x, y, z], id); }, removeAt(x, y, z) { edits.begin(); edits.remove(x, y, z); edits.commit(); persist(true); jobs.onRemove(); } };
   const stats = window.__wvStats = { fps: 0, drawCalls: 0, triangles: 0 };
 
   function resize() {
@@ -217,7 +221,7 @@ export function mount(root, params = {}) {
       face.position.set(hit.x + .5 + hit.nx * .502, hit.y + .5 + hit.ny * .502, hit.z + .5 + hit.nz * .502);
       face.lookAt(face.position.x + hit.nx, face.position.y + hit.ny, face.position.z + hit.nz);
     }
-    parts.update(dt); col.update(dt, time);
+    parts.update(dt); col.update(dt, time); jobs.update(dt, time);
     posT += dt; if (posT > 1.5) { posT = 0; persist(false); }
     wm.update(2);
     renderer.render(scene, camera);
@@ -228,7 +232,7 @@ export function mount(root, params = {}) {
   say(garden ? '¡A recoger!' : '¡A explorar!');
 
   return () => {
-    dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); onSelected = null; hotbar.dispose(); undoUI.dispose(); col.dispose();
+    dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); onSelected = null; hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose();
     ro.disconnect(); window.removeEventListener('resize', resize); window.removeEventListener('orientationchange', resize);
     controls.dispose(); wm.dispose(); parts.dispose(scene); oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose();
     for (const o of [seaGeo, domeGeo, clouds.geometry, matO, matT, seaMat, domeMat, cloudMat, atlas]) o.dispose();

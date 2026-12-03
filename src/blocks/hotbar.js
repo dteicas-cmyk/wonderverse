@@ -10,6 +10,8 @@ const CSS = `
 .wv-slot.on{transform:translateY(-12px) scale(1.1);border-color:#ffe066;background:rgba(70,98,150,.85);box-shadow:0 0 0 4px rgba(255,255,255,.9),0 10px 16px rgba(0,0,0,.35)}
 .wv-undo{position:absolute;top:16px;width:92px;height:92px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;background:linear-gradient(#fffdf6,#ffeabf);box-shadow:0 7px 0 #e3c996,0 12px 18px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;transition:transform .08s,opacity .2s}
 .wv-undo svg{width:60px;height:60px;pointer-events:none}
+.wv-slot.hint{border-color:#ffd23f;animation:wvhint .8s ease-in-out infinite}
+@keyframes wvhint{50%{box-shadow:0 0 0 6px #ffe066,0 0 30px 12px #ffd23f;transform:translateY(-10px) scale(1.12)}}
 .wv-nope{animation:wvnope .35s}
 @keyframes wvnope{20%{transform:translateX(-9px)}45%{transform:translateX(8px)}70%{transform:translateX(-5px)}}
 `;
@@ -37,16 +39,20 @@ const isolate = n => { for (const ev of ['touchstart', 'mousedown']) n.addEventL
 
 export function createHotbar(host, atlasTex, ids, onPick) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  const bar = document.createElement('div'); bar.className = 'wv-bar'; isolate(bar); if (ids.length > 12) bar.style.cssText = '--c:8;--cp:6'; // más bloques: filas más anchas
+  const bar = document.createElement('div'); bar.className = 'wv-bar'; isolate(bar);
+  const cols = () => { bar.style.cssText = ids.length > 16 ? '--c:9;--cp:5' : ids.length > 12 ? '--c:8;--cp:5' : ''; }; cols(); // más bloques: filas más anchas
   const atlas = atlasTex.image, slots = new Map();
-  for (const id of ids) {
+  const addSlot = id => {
     const s = document.createElement('button'); s.className = 'wv-slot'; s.setAttribute('aria-label', BLOCKS[id].name);
     s.append(icon(atlas, id)); s.addEventListener('pointerdown', e => { e.preventDefault(); onPick(id); });
     bar.append(s); slots.set(id, s);
-  }
+  };
+  for (const id of ids) addSlot(id);
   host.append(bar);
   return {
     select(id) { for (const [k, s] of slots) s.classList.toggle('on', k === id); },
+    add(id) { if (!slots.has(id)) { if (!ids.includes(id)) ids.push(id); addSlot(id); cols(); } }, // bloque nuevo desbloqueado
+    glow(id) { for (const [k, s] of slots) s.classList.toggle('hint', k === id); }, // brillo de ayuda
     dispose() { bar.remove(); st.remove(); },
   };
 }

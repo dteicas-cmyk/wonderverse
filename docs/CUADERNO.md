@@ -1,11 +1,23 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 9: Encargos de la mascota (docs/PLAN.md). En "A construir": la mascota (petSVG de src/core/pet.js como sprite 3D junto al jugador o en un sitio fijo de la isla) pide algo con voz y un dibujo: casita, torre o puente. Aparece el plano en transparente (bloques fantasma) en un sitio libre; Ian rellena cada hueco con el bloque del color correcto (los huecos brillan con el color pedido). 3 tamaños según lo bien que vaya (core/adapt.js). Al terminar: celebración y la mascota se queda en su casita; recompensa: un adorno o bloque nuevo. Botón grande para pedir encargo (icono de la mascota) y para dejarlo. Ideas pendientes de la Noche 8: ayuda para encontrar cosas en el jardín (brillo hacia la más cercana tras un rato).
+Noche 10: revisión intermedia con el modelo potente (errores, rapidez en iPad, sensación de juego). Hacerla sin subagentes.
+Pendiente de revisar: el puente solo existe junto al estanque (lejos de la salida; si el estanque queda a más de 34 bloques se pide casita/torre); la mascota no sigue al jugador (espera en su sitio o junto al encargo); ayuda en el jardín para encontrar cosas (Noche 8).
 Notas: el historial de deshacer no se guarda al recargar (aceptable); para hacer torres hay que pulsar "poner" cerca de lo alto del salto.
 Plan en docs/PLAN.md.
 
 ## Historial
+
+### 2026-12-04 · Noche 9 · Encargos de la mascota
+- Hecho (en "A construir"): la mascota aparece como dibujo plano que mira siempre a la cámara (huevo si aún no ha nacido), de pie cerca de la salida, con saltitos y caras (contenta, emocionada, sorprendida). Botón redondo grande con su cara (arriba a la derecha, bajo deshacer) = pedir encargo; al lado una equis roja (aparece solo con encargo) = dejarlo ("¡Otro día!", sin castigo).
+  Encargos (src/blocks/jobs.js): casita (3x3, 5x3, 5x5 con puerta, ventanas y tejado de tablones), torre (2x2 de 3/5/7 con bloque de luz arriba), puente (1x4, 2x6, 2x8 de tablones con postes de tronco, junto al estanque). Tamaño = adapt.level('jobs'); van en orden casita, torre, puente. La puerta mira al jugador y el sitio se busca libre y llano a 4-10 bloques delante.
+  Al pedir: voz "¿Me haces una casita?", dibujo grande 🏠🗼🌉 y bloques fantasma (una malla instanciada por tipo, con la textura del bloque, borde claro y pulso suave) solo en los huecos por rellenar.
+  Bien puesto: el fantasma desaparece, brillitos y sonido. Mal puesto: el bloque se queda igualmente, el fantasma se mece sobre él, la mascota dice "¡Ese no! Prueba con ladrillo" y brilla ese bloque en la barra. A los 3 fallos se elige sola la pieza correcta (siguiente hueco, capas de abajo primero). Quitar piezas del plano trae el fantasma de vuelta.
+  Final: explosión de brillos, "¡Lo has conseguido! ¡Me encanta!", la mascota salta, +3 de experiencia (addXp 'jobs'), adapt.record('jobs', fallos <= 2) y, si fallos > 2, el siguiente encargo es un tamaño menor. La primera vez de cada tipo da un bloque nuevo en la barra: casita = tejado rojo, torre = farol (brilla), puente = baldosa. Tras una casita la mascota se queda en su puerta (save.build.petHome).
+  Guardado: save.build.job {kind,size,origin,cells,wrong,pet,near}, jobSeq, easy, petHome. persist() ya no pisa esos campos. 3 bloques nuevos en el atlas (tiles 20-22) y en world/edit/voz. Barra: add() y glow(); más columnas con muchos bloques.
+  Archivos: src/blocks/jobs.js, src/blocks/jobsui.js (nuevos); build.js, hotbar.js, textures.js, world.js, edit.js, sw.js (VERSION wv-0.9.0).
+- Probado en tamaño iPad (horizontal y vertical): casita completa, torre con 3 fallos (ayuda y brillo), cancelar, salir y volver con el encargo a medias, recarga; sin errores de consola ni peticiones fallidas.
+- Problemas/notas: la voz no se oye en pruebas automáticas. Los fantasmas son translúcidos y se ven también a través de paredes. En vertical la barra con muchos bloques ocupa 4 filas. La mascota no sigue al jugador.
 
 ### 2026-12-03 · Noche 8 · Recolectar (jardín)
 - Hecho: la zona "El jardín" abre el mismo mundo 3D que "A construir" (build.js con modo 'garden'; garden.js solo delega). Sin barra ni poner/quitar: un botón grande de cesta 🧺 (también se coge solo al pasar cerca).

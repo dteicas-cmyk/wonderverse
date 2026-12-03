@@ -48,6 +48,12 @@ const PAINT = [
   (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const t = (Math.sin((x + y) * .5) + Math.sin(x * .7 - y * .3) + 2) / 4; const c = t < .33 ? 0xfde4ee : t < .66 ? 0xe4f1ff : 0xf0e6ff; p(x, y, base(c, 5)); } for (let i = 0; i < 8; i++) p(r() * TS | 0, r() * TS | 0, [255, 255, 255]); },
   // 19 cristal mágico: facetas moradas con brillo
   (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.abs(x - 7.5) + Math.abs(y - 7.5); p(x, y, base(d > 11 ? 0x5a2aa8 : d > 7 ? 0x8a4fe0 : d > 3.5 ? 0xb888ff : 0xeedcff, 5)); } for (let k = 0; k < 4; k++) p(5 + k, 4 + k, [255, 255, 255]); p(11, 5, [255, 255, 255]); p(12, 4, [255, 255, 255]); p(4, 11, [255, 255, 255]); },
+  // 20 tejado rojo: tejas en filas escalonadas
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const row = y >> 2, off = row % 2 ? 4 : 0, edge = y % 4 === 3 || (x + off) % 8 === 7; p(x, y, base(edge ? 0x9c3126 : (y % 4 === 0 ? 0xe86a52 : 0xd24b3a), 6)); } },
+  // 21 baldosa: ajedrez crema y turquesa
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const edge = x % 8 === 0 || y % 8 === 0; p(x, y, base(edge ? 0xb9b09a : ((x >> 3) + (y >> 3)) % 2 ? 0x4fc3b5 : 0xfff1d0, 4)); } },
+  // 22 farol: marco oscuro con luz amarilla dentro
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)), bar = x === 7 || x === 8 || y === 7 || y === 8; p(x, y, base(d > 6.5 ? 0x4a3a2a : d > 5 ? 0x7a5a38 : bar ? 0xe0a020 : d > 2.5 ? 0xffd75a : 0xfffbd0, 5)); } },
 ];
 
 export function createAtlas() {

@@ -1,6 +1,6 @@
 // Datos del mundo de bloques: un Uint8Array con get/set y marcas de "trozo sucio" para volver a mallar solo lo que cambia.
 export const W = 48, D = 48, H = 24, CS = 16, CX = W / CS, CZ = D / CS, SEA = 6; // el agua llega hasta y = SEA-1
-export const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, LOG: 4, LEAVES: 5, SAND: 6, WATER: 7, PLANK: 8, BRICK: 9, GLASS: 10, FLOWER: 11, LIGHT: 12, FLOWER2: 13, CANDY: 14, MUSH: 15, PEARL: 16, CRYSTAL: 17 };
+export const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, LOG: 4, LEAVES: 5, SAND: 6, WATER: 7, PLANK: 8, BRICK: 9, GLASS: 10, FLOWER: 11, LIGHT: 12, FLOWER2: 13, CANDY: 14, MUSH: 15, PEARL: 16, CRYSTAL: 17, TEJADO: 18, BALDOSA: 19, FAROL: 20 };
 // kind: 'opaque' cubo lleno · 'trans' semitransparente · 'cross' planta en X. tiles = [arriba, lados, abajo] (índices del atlas, ver textures.js)
 export const BLOCKS = [
   { name: 'aire', solid: false, kind: null },
@@ -21,6 +21,9 @@ export const BLOCKS = [
   { name: 'hongo', solid: true, kind: 'opaque', tiles: [16, 17, 17] },
   { name: 'nacar', solid: true, kind: 'opaque', tiles: [18, 18, 18] },
   { name: 'cristal magico', solid: true, kind: 'opaque', emit: true, tiles: [19, 19, 19] },
+  { name: 'tejado rojo', solid: true, kind: 'opaque', tiles: [20, 20, 20] }, // premios de los encargos de la mascota
+  { name: 'baldosa', solid: true, kind: 'opaque', tiles: [21, 21, 21] },
+  { name: 'farol', solid: true, kind: 'opaque', emit: true, tiles: [22, 22, 22] },
 ];
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));
