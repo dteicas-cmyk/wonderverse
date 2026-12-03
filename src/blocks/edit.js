@@ -1,0 +1,95 @@
+// Edición del mundo: rayo por vóxeles (Amanatides-Woo), reglas de poner/quitar, diferencias con la isla generada y partículas.
+import * as THREE from '../vendor/three/three.module.js';
+import { B, BLOCKS, W, D, H, SEA } from './world.js';
+
+export const REACH = 5;
+// Colores de cada bloque para iconos y partículas.
+export const BLOCK_COLOR = { 1: 0x6cbf4a, 2: 0x8a5a36, 3: 0x8d9196, 4: 0x7a5230, 5: 0x4c9a3a, 6: 0xe8d493, 7: 0x57a9df, 8: 0xc8934f, 9: 0xb5533c, 10: 0xbfe6f2, 11: 0xe8548a, 12: 0xffe27a, 13: 0xf3c63c };
+
+// Primer bloque apuntable (ni aire ni agua) en el rayo. out = { x, y, z, nx, ny, nz } (n = normal de la cara tocada; 0,0,0 si el ojo está dentro).
+export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out) {
+  let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz), nx = 0, ny = 0, nz = 0;
+  const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
+  const tdx = dx ? Math.abs(1 / dx) : Infinity, tdy = dy ? Math.abs(1 / dy) : Infinity, tdz = dz ? Math.abs(1 / dz) : Infinity;
+  let tx = dx ? (dx > 0 ? x + 1 - ox : ox - x) * tdx : Infinity, ty = dy ? (dy > 0 ? y + 1 - oy : oy - y) * tdy : Infinity, tz = dz ? (dz > 0 ? z + 1 - oz : oz - z) * tdz : Infinity;
+  for (let i = 0; i < 40; i++) {
+    const id = world.get(x, y, z);
+    if (id !== B.AIR && id !== B.WATER) { out.x = x; out.y = y; out.z = z; out.nx = nx; out.ny = ny; out.nz = nz; return true; }
+    let t;
+    if (tx <= ty && tx <= tz) { t = tx; x += sx; tx += tdx; nx = -sx; ny = nz = 0; }
+    else if (ty <= tz) { t = ty; y += sy; ty += tdy; ny = -sy; nx = nz = 0; }
+    else { t = tz; z += sz; tz += tdz; nz = -sz; nx = ny = 0; }
+    if (t > reach) return false;
+  }
+  return false;
+}
+
+// Gestor de cambios: guarda solo las diferencias con la isla generada (una entrada por celda).
+export class Edits {
+  constructor(world) { this.world = world; this.base = world.data.slice(); this.map = new Map(); }
+  load(b) { // b = save.build; ignora con calma guardados viejos o dañados
+    if (!b || b.v !== 1 || !Array.isArray(b.edits)) return;
+    for (const e of b.edits) {
+      if (!Array.isArray(e) || e.length !== 4 || !e.every(Number.isInteger)) continue;
+      const [x, y, z, id] = e;
+      if (this.world.inside(x, y, z) && id >= 0 && id < BLOCKS.length) this.setCell(x, y, z, id);
+    }
+  }
+  setCell(x, y, z, id) {
+    if (!this.world.set(x, y, z, id)) return;
+    const i = this.world.idx(x, y, z);
+    if (this.base[i] === id) this.map.delete(i); else this.map.set(i, id);
+  }
+  toJSON() {
+    const { world: w, map } = this, out = [];
+    for (const [i, id] of map) out.push([i % W, (i / (W * D)) | 0, ((i / W) | 0) % D, id]);
+    return { v: 1, edits: out };
+  }
+  // ¿Se puede poner aquí? La caja del jugador (x±.3, y..y+1.7, z±.3) no puede solaparse con un bloque sólido.
+  canPlace(x, y, z, id, p) {
+    const w = this.world;
+    if (!w.inside(x, y, z) || y >= H) return false;
+    const c = w.get(x, y, z);
+    if (c !== B.AIR && c !== B.WATER && BLOCKS[c].solid) return false;
+    if (BLOCKS[id].solid && p.x + .3 > x && p.x - .3 < x + 1 && p.z + .3 > z && p.z - .3 < z + 1 && p.y + 1.7 > y && p.y < y + 1) return false;
+    return true;
+  }
+  canRemove(x, y, z) { return y > 1 && this.world.get(x, y, z) !== B.AIR; } // las dos capas más bajas quedan siempre
+  // Quita el bloque; bajo el nivel del mar junto a agua se llena de agua. Devuelve el id quitado.
+  remove(x, y, z) {
+    const w = this.world, id = w.get(x, y, z);
+    const wet = y < SEA && (w.get(x + 1, y, z) === B.WATER || w.get(x - 1, y, z) === B.WATER || w.get(x, y, z + 1) === B.WATER || w.get(x, y, z - 1) === B.WATER || w.get(x, y + 1, z) === B.WATER);
+    this.setCell(x, y, z, wet ? B.WATER : B.AIR);
+    if (BLOCKS[w.get(x, y + 1, z)]?.kind === 'cross') this.setCell(x, y + 1, z, B.AIR); // la flor de encima no se queda flotando
+    return id;
+  }
+}
+
+// Cubitos que saltan al romper un bloque (reserva fija, sin crear objetos por fotograma).
+export class Particles {
+  constructor(scene, n = 16) {
+    this.geo = new THREE.BoxGeometry(.13, .13, .13); this.i = 0;
+    this.p = Array.from({ length: n }, () => {
+      const m = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ color: 0xffffff })); m.visible = false; m.frustumCulled = false; scene.add(m);
+      return { m, vx: 0, vy: 0, vz: 0, life: 0 };
+    });
+  }
+  burst(x, y, z, color) {
+    for (let k = 0; k < 8; k++) {
+      const q = this.p[this.i++ % this.p.length];
+      q.m.material.color.setHex(color); q.m.position.set(x + .2 + Math.random() * .6, y + .2 + Math.random() * .6, z + .2 + Math.random() * .6);
+      q.vx = (Math.random() - .5) * 3.2; q.vy = 1.5 + Math.random() * 2.5; q.vz = (Math.random() - .5) * 3.2; q.life = .6; q.m.scale.setScalar(1); q.m.visible = true;
+    }
+  }
+  update(dt) {
+    for (const q of this.p) {
+      if (q.life <= 0) continue;
+      q.life -= dt; q.vy -= 14 * dt;
+      q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt;
+      q.m.rotation.x += 5 * dt; q.m.rotation.y += 4 * dt;
+      q.m.scale.setScalar(Math.max(.01, Math.min(1, q.life / .25)));
+      if (q.life <= 0) q.m.visible = false;
+    }
+  }
+  dispose(scene) { for (const q of this.p) { scene.remove(q.m); q.m.material.dispose(); } this.geo.dispose(); }
+}

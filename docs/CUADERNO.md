@@ -1,11 +1,16 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 6: poner y quitar bloques en el mundo 3D (src/scenes/build.js + src/blocks/). Punto de mira en el centro; botones grandes "poner" y "quitar" (iconos); resaltar el bloque apuntado (raycast por vóxeles); world.set() + WorldMesh.update() ya remallan solo el trozo afectado. Guardar los cambios del mundo en save (state.build) como diferencias respecto a la isla generada, y que entren en la copia de padres. No dejar quitar el suelo bajo el agua del borde ni la capa más baja.
-Ver plan nuevo en docs/PLAN.md (reorientación a bloques + carreras 3D aprobada por Diego el 2026-12-03).
-Pendiente menor: borde del mar se nota un poco desde la orilla; nubes enormes vistas desde muy alto. Diego lo probó en su iPad el 2026-12-03: "va bien" (fluido).
+Noche 7: barra de bloques abajo en el centro con iconos grandes (10-12 tipos, cubitos dibujados en el color/textura de cada bloque; build.js exporta setSelected/getSelected) y botón de deshacer (y rehacer si sale fácil) para poner/quitar. Pulir: al construir hacia arriba con una pared delante se rechaza poner (el bloque caería en el sitio del jugador); estudiar un "poner bajo los pies al saltar" o que el rayo prefiera la cara superior. Contorno del bloque apuntado es fino (1 px): hacerlo más visible.
+Plan en docs/PLAN.md.
 
 ## Historial
+
+### 2026-12-03 · Noche 6 · Poner y quitar bloques
+- Hecho (de día, a petición de Diego): punto de mira, bloque apuntado resaltado (alcance 5), botones grandes de quitar (pico) y poner (cubito con +).
+  Al quitar un bloque, ese tipo pasa a ser el que se pone (por defecto tablones). No se puede poner dentro del jugador ni quitar las 2 capas de abajo; bajo el nivel del mar, el hueco junto al agua se llena de agua.
+  Guardado: solo las diferencias con la isla generada (build = {v:1, edits, pos}); se recuerda dónde estaba. Entra en las copias de padres. Sonidos nuevos de poner y quitar, con trocitos que saltan.
+  sw.js VERSION wv-0.6.0. Probado en tamaño iPad (horizontal y vertical) sin errores. Diego probó la Noche 5 en su iPad: va bien.
 
 ### 2026-12-03 · Reorientación y Noche 5 · Motor 3D de bloques
 - Diego: a Ian le gustan Minecraft, Astro Bot, Sonic y el espacio; con minijuegos tipo pareja se aburriría. Propuesta aprobada

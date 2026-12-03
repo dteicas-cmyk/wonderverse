@@ -2,15 +2,28 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { el, backBtn } from '../core/ui.js';
 import { go } from '../core/router.js';
-import { say } from '../core/audio.js';
-import { World, W, D, SEA } from '../blocks/world.js';
+import { say, sfx } from '../core/audio.js';
+import * as save from '../core/save.js';
+import { World, W, D, H, B, BLOCKS, SEA } from '../blocks/world.js';
 import { genIsland } from '../blocks/gen.js';
 import { createAtlas } from '../blocks/textures.js';
 import { WorldMesh } from '../blocks/mesher.js';
 import { Player } from '../blocks/player.js';
 import { Controls } from '../blocks/controls.js';
+import { Edits, Particles, raycast, REACH, BLOCK_COLOR } from '../blocks/edit.js';
+
 
 const HORIZON = 0xcfeaf6, ZENITH = 0x4d9fe3;
+
+// Bloque elegido para poner (por ahora tablón; la barra de bloques de la próxima noche usará setSelected).
+let selected = B.PLANK, onSelected = null;
+export const getSelected = () => selected;
+export function setSelected(id) { if (BLOCKS[id]?.solid) { selected = id; onSelected?.(); } }
+
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k));
+const BTN = 'position:absolute;right:50px;width:108px;height:108px;border-radius:50%;border:5px solid rgba(255,255,255,.88);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s';
+const CUBE = 'M32 8 54 20 54 44 32 56 10 44 10 20Z';
 
 export function mount(root) {
   root.style.cssText = 'position:absolute;inset:0;overflow:hidden;background:#cfeaf6;touch-action:none';
@@ -36,6 +49,7 @@ export function mount(root) {
 
   // Mundo
   const world = new World(); genIsland(world);
+  const edits = new Edits(world); edits.load(save.get().build); // diferencias guardadas encima de la isla generada
   const atlas = createAtlas();
   const matO = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: .5 });
   const matT = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, transparent: true, depthWrite: false });
@@ -63,9 +77,83 @@ export function mount(root) {
   const dummy = new THREE.Object3D();
 
   const player = new Player(world);
+  const pos = save.get().build.pos; // continuar donde estaba, si el sitio es válido (no dentro de un bloque)
+  if (pos && [pos.x, pos.y, pos.z, pos.yaw, pos.pitch].every(Number.isFinite) && pos.x > 0 && pos.x < W && pos.z > 0 && pos.z < D && pos.y > 0 && pos.y < H - 2 && !player.hit(pos.x, pos.y, pos.z)) {
+    player.x = pos.x; player.y = pos.y; player.z = pos.z; player.yaw = pos.yaw; player.pitch = Math.max(-1.35, Math.min(1.35, pos.pitch));
+  }
   const controls = new Controls(host);
   const mv = { x: 0, y: 0 }, lk = { x: 0, y: 0 };
-  window.__wvDebug = { player, world, controls };
+
+  // Punto de mira
+  const bar = 'position:absolute;background:rgba(255,255,255,.85);border-radius:2px;box-shadow:0 0 4px rgba(0,0,0,.45)';
+  const cross = el('div', { style: 'position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:4' });
+  cross.append(el('div', { style: bar + ';left:-11px;top:-1.5px;width:22px;height:3px' }), el('div', { style: bar + ';left:-1.5px;top:-11px;width:3px;height:22px' }));
+  host.append(cross);
+
+  // Resaltado del bloque apuntado: contorno oscuro fino + cara donde se pondrá el bloque.
+  const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0x1b2430, fog: false }));
+  const faceMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .22, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), faceMat);
+  outline.visible = face.visible = false; outline.frustumCulled = face.frustumCulled = false; outline.renderOrder = 2; face.renderOrder = 2; scene.add(outline, face);
+  const hit = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }; let has = false;
+  const parts = new Particles(scene);
+
+  // Botones grandes (solo iconos): poner (cubo del color elegido con +) y quitar (pico).
+  const svg = (inner) => `<svg viewBox="0 0 64 64" width="72" height="72" style="pointer-events:none;display:block">${inner}</svg>`;
+  const putBtn = el('button', { ariaLabel: 'Poner', innerHTML: svg(`<path id="cT" d="M32 8 54 20 32 32 10 20Z"/><path id="cL" d="M10 20 32 32 32 56 10 44Z"/><path id="cR" d="M54 20 32 32 32 56 54 44Z"/><path d="${CUBE}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2" stroke-linejoin="round"/><circle cx="50" cy="48" r="13" fill="#fff" stroke="#3a8f3a" stroke-width="3"/><path d="M50 41v14M43 48h14" stroke="#3a8f3a" stroke-width="5" stroke-linecap="round"/>`) });
+  putBtn.style.cssText = BTN + ';bottom:196px;background:rgba(150,220,140,.92);box-shadow:0 8px 0 rgba(60,140,60,.9),0 12px 20px rgba(0,0,0,.25)';
+  const delBtn = el('button', { ariaLabel: 'Quitar', innerHTML: svg(`<path d="M14 54 40 28" stroke="#8a5a2b" stroke-width="7" stroke-linecap="round"/><path d="M12 26C20 10 44 8 56 20 46 16 38 18 32 24 28 28 24 24 12 26Z" fill="#aab4c0" stroke="#5d6772" stroke-width="3" stroke-linejoin="round"/><path d="M20 21C28 15 40 14 48 19" stroke="#e8eef4" stroke-width="3" stroke-linecap="round" fill="none"/>`) });
+  delBtn.style.cssText = BTN + ';bottom:322px;background:rgba(255,170,120,.92);box-shadow:0 8px 0 rgba(200,100,50,.9),0 12px 20px rgba(0,0,0,.25)';
+  host.append(delBtn, putBtn);
+  const paintSel = () => {
+    const c = BLOCK_COLOR[selected] ?? 0xc8934f;
+    putBtn.querySelector('#cT').setAttribute('fill', shade(c, 1)); putBtn.querySelector('#cL').setAttribute('fill', shade(c, .78)); putBtn.querySelector('#cR').setAttribute('fill', shade(c, .6));
+  };
+  onSelected = paintSel; paintSel();
+
+  function doRemove() {
+    if (!has || !edits.canRemove(hit.x, hit.y, hit.z)) return false;
+    const id = edits.remove(hit.x, hit.y, hit.z);
+    parts.burst(hit.x, hit.y, hit.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break');
+    if (BLOCKS[id].solid) setSelected(id); // lo quitado es lo próximo que se pone
+    persist(true); return true;
+  }
+  function doPlace() {
+    if (!has || !(hit.nx || hit.ny || hit.nz)) return false;
+    const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
+    if (!edits.canPlace(x, y, z, selected, player)) return false;
+    edits.setCell(x, y, z, selected); sfx('place'); persist(true); return true;
+  }
+  // Un toque = una acción; en el mundo no hace nada (solo los botones actúan).
+  const press = (b, fn) => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.style.transform = 'translateY(6px)'; fn(); });
+    const up = () => { b.style.transform = ''; };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+  };
+  press(delBtn, doRemove); press(putBtn, doPlace);
+  // Ordenador: clic izquierdo = quitar (sin arrastrar), derecho = poner, teclas Q / E.
+  let md = null;
+  controls.on(host, 'contextmenu', e => e.preventDefault());
+  controls.on(host, 'mousedown', e => {
+    if (e.target.closest('button') || e.sourceCapabilities?.firesTouchEvents) return;
+    if (e.button === 2) doPlace(); else if (e.button === 0) md = [e.clientX, e.clientY, performance.now()];
+  });
+  controls.on(window, 'mouseup', e => {
+    if (e.button === 0 && md && Math.hypot(e.clientX - md[0], e.clientY - md[1]) < 6 && performance.now() - md[2] < 400) doRemove();
+    md = null;
+  });
+  controls.on(window, 'keydown', e => { if (e.repeat) return; const k = e.key.toLowerCase(); if (k === 'q') doRemove(); else if (k === 'e') doPlace(); });
+
+  // Guardado: diferencias + posición (el guardado ya espera 400 ms antes de escribir).
+  let lastPos = '', posT = 0;
+  function persist(force) {
+    const p = { x: +player.x.toFixed(2), y: +player.y.toFixed(2), z: +player.z.toFixed(2), yaw: +player.yaw.toFixed(2), pitch: +player.pitch.toFixed(2) };
+    const key = JSON.stringify(p);
+    if (!force && key === lastPos) return;
+    lastPos = key; save.update(s => { s.build = { ...edits.toJSON(), pos: p }; });
+  }
+
+  window.__wvDebug = { player, world, controls, edits, hit, get target() { return has ? hit : null; }, get selected() { return selected; }, setSelected, doPlace, doRemove };
   const stats = window.__wvStats = { fps: 0, drawCalls: 0, triangles: 0 };
 
   function resize() {
@@ -98,6 +186,18 @@ export function mount(root) {
       dummy.position.set(x, p.y, p.cz + p.dz); dummy.scale.set(p.sx, 1.6, p.sz); dummy.updateMatrix(); clouds.setMatrixAt(i, dummy.matrix);
     }
     clouds.instanceMatrix.needsUpdate = true;
+    // Apuntado (sin crear objetos): rayo desde el ojo hacia donde mira.
+    const cp = Math.cos(player.pitch);
+    has = !fading && raycast(world, camera.position.x, camera.position.y, camera.position.z, -Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp, REACH, hit);
+    outline.visible = has;
+    face.visible = has && !!(hit.nx || hit.ny || hit.nz);
+    if (has) {
+      outline.position.set(hit.x + .5, hit.y + .5, hit.z + .5);
+      face.position.set(hit.x + .5 + hit.nx * .502, hit.y + .5 + hit.ny * .502, hit.z + .5 + hit.nz * .502);
+      face.lookAt(face.position.x + hit.nx, face.position.y + hit.ny, face.position.z + hit.nz);
+    }
+    parts.update(dt);
+    posT += dt; if (posT > 1.5) { posT = 0; persist(false); }
     wm.update(2);
     renderer.render(scene, camera);
     acc += dt; frames++;
@@ -107,9 +207,9 @@ export function mount(root) {
   say('¡A explorar!');
 
   return () => {
-    dead = true; cancelAnimationFrame(raf); clearTimeout(timer);
+    dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); onSelected = null;
     ro.disconnect(); window.removeEventListener('resize', resize); window.removeEventListener('orientationchange', resize);
-    controls.dispose(); wm.dispose();
+    controls.dispose(); wm.dispose(); parts.dispose(scene); outline.geometry.dispose(); outline.material.dispose(); face.geometry.dispose(); faceMat.dispose();
     for (const o of [seaGeo, domeGeo, clouds.geometry, matO, matT, seaMat, domeMat, cloudMat, atlas]) o.dispose();
     clouds.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
     THREE.ColorManagement.enabled = oldCM; delete window.__wvDebug;

@@ -10,7 +10,7 @@ function fresh() {
     pet: { hatched: false, form: 0, xp: { memory: 0, path: 0, count: 0 } },
     games: {},            // { [gameId]: { level: 1, okStreak: 0, failStreak: 0, plays: 0 } }
     rewards: [],          // ids de objetos/ropa desbloqueados
-    build: { blocks: [] },// obra de la zona de construcción
+    build: { v: 1, edits: [] },// mundo de bloques: diferencias con la isla generada [[x,y,z,id]] + pos {x,y,z,yaw,pitch}
     settings: { dailyLimitMin: 30, volume: 0.8, voice: true, colorblind: false },
     playLog: {},          // { 'AAAA-MM-DD': minutos }
   };
@@ -30,7 +30,8 @@ function load() {
 function migrate(s) {
   // Rellena campos nuevos sin perder la partida.
   const base = fresh();
-  return { ...base, ...s, settings: { ...base.settings, ...(s.settings || {}) }, version: VERSION };
+  const build = s.build && s.build.v === 1 && Array.isArray(s.build.edits) ? s.build : base.build; // guardados viejos { blocks: [] } se descartan
+  return { ...base, ...s, build, settings: { ...base.settings, ...(s.settings || {}) }, version: VERSION };
 }
 
 export function get() { return state; }
