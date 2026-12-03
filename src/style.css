@@ -1,21 +1,85 @@
 :root{--sky:#7ec8e3;--sea:#3a9bd9;--sand:#f6e2a8;--grass:#8fd16a;--ink:#2b2d42;--card:#fffaf0;--accent:#ff8c42;--ok:#4caf50}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ink);touch-action:manipulation}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family:ui-rounded,"SF Pro Rounded","Nunito","Varela Round",-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ink);touch-action:manipulation}
 #app{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:fade .35s ease}
-@keyframes fade{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
-.big-btn{min-width:120px;min-height:120px;border:none;border-radius:32px;background:var(--card);box-shadow:0 8px 0 rgba(0,0,0,.15);font-size:64px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .1s}
-.big-btn:active{transform:translateY(6px);box-shadow:0 2px 0 rgba(0,0,0,.15)}
+
+/* Transición entre escenas: aparece suave subiendo un poco */
+.scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;animation:enter .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes enter{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+
+/* Botones grandes: crema, redondos, sombra suave, efecto de pulsación */
+.big-btn{min-width:120px;min-height:120px;border:none;border-radius:36px;background:linear-gradient(#fffdf6,#fff1d6);box-shadow:0 8px 0 #e3c996,0 14px 22px rgba(20,60,90,.25);font-size:64px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .12s,box-shadow .12s;font-family:inherit}
+.big-btn:active{transform:translateY(6px);box-shadow:0 2px 0 #e3c996,0 4px 8px rgba(20,60,90,.25)}
 .corner{position:absolute;z-index:10}
 .corner.tl{top:16px;left:16px}.corner.tr{top:16px;right:16px}
-.small-btn{width:80px;height:80px;min-width:80px;min-height:80px;font-size:40px;border-radius:24px}
-.island{position:relative;width:min(92vw,140vh);aspect-ratio:16/10;border-radius:50%;background:radial-gradient(ellipse at center,var(--grass) 55%,var(--sand) 56%,var(--sand) 70%,transparent 71%)}
-.zone{position:absolute;transform:translate(-50%,-50%)}
-.zone .big-btn{width:min(22vw,170px);height:min(22vw,170px);font-size:min(12vw,96px)}
-.start{font-size:120px;animation:bounce 1.6s infinite}
-@keyframes bounce{50%{transform:translateY(-14px)}}
+.small-btn{width:80px;height:80px;min-width:80px;min-height:80px;font-size:40px;border-radius:50%}
+
+/* Paisaje: cielo, nubes, mar con olas, gaviotas */
+.scenery{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:linear-gradient(#a9dcf5 0,#d6f0fb 30%,#5fc0e6 30.2%,#2f8fc9 100%)}
+.scenery .sun{position:absolute;top:5%;right:9%;width:110px;height:110px;border-radius:50%;background:radial-gradient(#fff9d6 35%,rgba(255,244,170,.0) 70%)}
+.cloud{position:absolute;left:var(--x);top:var(--y);width:var(--w,180px);height:calc(var(--w,180px)*.38);background:#fff;border-radius:999px;opacity:.92;animation:drift var(--d,50s) ease-in-out infinite alternate;will-change:transform}
+.cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.cloud::before{width:42%;height:120%;left:16%;top:-55%}
+.cloud::after{width:32%;height:95%;left:50%;top:-35%}
+@keyframes drift{from{transform:translateX(-7vw)}to{transform:translateX(7vw)}}
+.gull{position:absolute;left:var(--x);top:var(--y);width:34px;opacity:.85;animation:glide var(--d,18s) ease-in-out infinite alternate}
+@keyframes glide{from{transform:translate(-5vw,0)}50%{transform:translate(1vw,-12px)}to{transform:translate(6vw,4px)}}
+.waves{position:absolute;left:0;right:-240px;top:30%;bottom:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120'%3E%3Cg fill='none' stroke='white' stroke-opacity='.38' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M20 25q10-8 20 0t20 0'/%3E%3Cpath d='M140 70q10-8 20 0t20 0'/%3E%3Cpath d='M80 105q10-8 20 0t20 0'/%3E%3C/g%3E%3C/svg%3E");animation:waveL 14s linear infinite;will-change:transform}
+.waves.b{background-position:120px 60px;opacity:.7;animation:waveR 22s linear infinite}
+@keyframes waveL{to{transform:translateX(-240px)}}
+@keyframes waveR{from{transform:translateX(-240px)}to{transform:none}}
+.spark{position:absolute;left:var(--x);top:var(--y);width:8px;height:8px;border-radius:50%;background:#fff;opacity:0;animation:twinkle var(--d,4s) ease-in-out infinite var(--l,0s)}
+@keyframes twinkle{50%{opacity:.85;transform:scale(1.6)}}
+
+/* Isla hexagonal */
+.isle-wrap{position:relative;flex:none}
+.isle{position:absolute;left:0;top:0;transform-origin:0 0}
+.isle img,.hexpic img{position:absolute;display:block;pointer-events:none}
+.foam{animation:foam 5s ease-in-out infinite alternate;transform-origin:50% 55%}
+.foam img{filter:brightness(0) invert(1) blur(5px);opacity:.75}
+@keyframes foam{to{transform:scale(1.035);opacity:.6}}
+.shade img{filter:brightness(0) blur(9px);opacity:.22}
+.zone{position:absolute;padding:0;border:none;background:none;cursor:pointer;z-index:5;font-family:inherit}
+.zone .art{position:absolute;inset:0;animation:bob 3.2s ease-in-out infinite;animation-delay:var(--l,0s)}
+.zone img{position:static;width:100%;filter:drop-shadow(0 0 14px rgba(255,240,150,.95)) drop-shadow(0 6px 6px rgba(0,0,0,.25))}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.zone .badge{position:absolute;left:50%;top:6%;width:68px;height:68px;margin-left:-34px;border-radius:50%;background:linear-gradient(#fffdf6,#fff1d6);box-shadow:0 4px 0 #e3c996,0 8px 14px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;font-size:38px}
+.zone.pressed .art{animation:squash .42s cubic-bezier(.3,1.6,.5,1)}
+@keyframes squash{0%{transform:scale(1)}25%{transform:scale(1.14,.82)}60%{transform:scale(.94,1.12) translateY(-10px)}100%{transform:scale(1)}}
+
+/* Pantalla inicial */
+.egg-hero{position:relative;width:min(80vw,420px);aspect-ratio:1/1.05;margin-top:6vh}
+.egg-hero .hexpic{position:absolute;inset:0}
+.egg-btn{position:absolute;left:50%;top:16%;transform:translateX(-50%);width:220px;height:240px;min-width:0;min-height:0;border-radius:50%;background:none;box-shadow:none;font-size:150px;animation:bounce 1.6s ease-in-out infinite;filter:drop-shadow(0 14px 8px rgba(0,0,0,.25))}
+.egg-btn:active{transform:translateX(-50%) scale(.92);box-shadow:none}
+@keyframes bounce{50%{transform:translateX(-50%) translateY(-22px)}}
+.egg-hero .ring{position:absolute;left:50%;top:32%;width:250px;height:250px;margin-left:-125px;border-radius:50%;border:6px solid rgba(255,255,255,.8);animation:ring 2.2s ease-out infinite;pointer-events:none}
+@keyframes ring{from{transform:scale(.7);opacity:.9}to{transform:scale(1.35);opacity:0}}
+
+/* Plaza */
+.plaza-bg{position:absolute;inset:0;background:linear-gradient(#bfe9ff 0,#e5f6c9 32%,#a6d975 100%)}
+.plaza-stage{position:relative;width:min(94vw,118vh);aspect-ratio:2/1;margin-top:-2vh}
+.plaza-stage img{position:absolute;display:block;pointer-events:none;filter:drop-shadow(0 8px 8px rgba(0,0,0,.18))}
+.pet{position:absolute;left:50%;top:21%;width:20%;margin-left:-10%;text-align:center;font-size:min(13vw,120px);line-height:1;animation:wobble 2.4s ease-in-out infinite;transform-origin:50% 90%;filter:drop-shadow(0 10px 6px rgba(0,0,0,.25))}
+@keyframes wobble{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+.cards{display:flex;gap:min(4vw,36px);margin-top:1vh;z-index:2}
+.card-btn{width:min(26vw,160px);height:min(26vw,160px);border-radius:50%;font-size:min(14vw,84px);border:6px solid #fff;box-shadow:0 8px 0 #e3c996,0 16px 24px rgba(20,60,90,.28)}
+.card-btn:active{transform:translateY(6px) scale(.97)}
+
 .parents{background:#f4f4f6;justify-content:flex-start;padding:40px;overflow:auto;-webkit-user-select:text;user-select:text}
 .parents h1{font-size:28px}.parents button{font-size:20px;padding:12px 20px;border-radius:12px;border:1px solid #ccc;background:#fff;margin:6px}
 .gate{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;max-width:600px}
 .gate .q{font-size:48px;width:100%;text-align:center;margin-bottom:12px}
 .gate .big-btn{font-size:44px;min-width:110px}
+/* Escenas aún sin restilar que usan .island / .start */
+.island{position:relative;width:min(92vw,140vh);aspect-ratio:16/10;border-radius:50%;background:radial-gradient(ellipse at center,var(--grass) 55%,var(--sand) 56%,var(--sand) 70%,transparent 71%)}
+.start{font-size:120px;animation:bounceOld 1.6s infinite}
+@keyframes bounceOld{50%{transform:translateY(-14px)}}
+
+/* Menos movimiento si el iPad lo pide */
+@media (prefers-reduced-motion:reduce){
+  .cloud,.gull,.waves,.spark,.foam,.zone .art,.egg-btn,.egg-hero .ring,.pet,.start{animation:none!important}
+  .scene{animation:enterSoft .3s ease}
+  @keyframes enterSoft{from{opacity:0}to{opacity:1}}
+  .zone.pressed .art{animation:none}
+}
