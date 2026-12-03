@@ -1,10 +1,19 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-**Esperando a Diego:** que mire la muestra de estilo (inicio, isla y plaza) en el iPad. Si le gusta el estilo Kenney, seguir con la Noche 3 (mascota) usando ese mismo estilo. Si prefiere un pack de pago, anotar cuál y cambiar los dibujos antes de la mascota. Si no ha dicho nada, seguir con la Noche 3 con este estilo (se puede cambiar después).
-Pendiente menor: jardín, construcción, minijuegos, descanso, despedida y padres aún tienen el estilo antiguo; se irán adaptando en sus noches.
+Noche 4: minijuego "Encuentra la pareja" (4, 6 y 8 cartas de animales), con el estilo de la isla (cartas crema redondeadas, emojis de animales). Al acertar, sumar experiencia a la mascota con addXp('memory', 1) de src/core/pet.js (si game.js ya la suma, no duplicar).
+Diego dio luz verde a seguir con el estilo Kenney (2026-12-03, "Puedes seguir trabajando").
+Pendiente menor: jardín, construcción, minijuegos, descanso, despedida y padres aún tienen el estilo antiguo; se irán adaptando en sus noches. La mascota aún no se duerme por "sesión larga", solo tras 20 s sin tocarla.
 
 ## Historial
+
+### 2026-12-03 · Noche 3 · Mascota
+- Hecho: mascota dibujada con código (src/core/pet.js), redonda color menta con barriga crema, en el estilo de los dibujos Kenney.
+  3 formas (bebé, mediana con cuernitos y cola, mayor con alas y cresta) y 4 emociones (feliz, emocionada, dormida, sorprendida).
+  En la plaza: el huevo se agrieta con cada toque y al tercero se rompe y sale la mascota ("¡Hola! Soy tu amigo").
+  Al tocarla salta y dice una frase; tras 20 s sin tocarla se duerme. Crece con la experiencia de los minijuegos (forma 1 con 10, forma 2 con 30) con celebración "¡Mira, he crecido!".
+  Funciones para los minijuegos: addXp(juego, n), formFor(pet). sw.js VERSION wv-0.3.0.
+- Probado en tamaño iPad: eclosión, guardado tras recargar, evolución, sin errores.
 
 ### 2026-12-03 · Noche 2 · Dirección web, guía del iPad y muestra de estilo
 - La dirección https://dteicas-cmyk.github.io/wonderverse/ carga bien (comprobado desde fuera).
