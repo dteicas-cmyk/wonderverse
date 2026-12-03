@@ -3,7 +3,7 @@
 ## Próxima tarea
 Noche 6: poner y quitar bloques en el mundo 3D (src/scenes/build.js + src/blocks/). Punto de mira en el centro; botones grandes "poner" y "quitar" (iconos); resaltar el bloque apuntado (raycast por vóxeles); world.set() + WorldMesh.update() ya remallan solo el trozo afectado. Guardar los cambios del mundo en save (state.build) como diferencias respecto a la isla generada, y que entren en la copia de padres. No dejar quitar el suelo bajo el agua del borde ni la capa más baja.
 Ver plan nuevo en docs/PLAN.md (reorientación a bloques + carreras 3D aprobada por Diego el 2026-12-03).
-Pendiente menor: borde del mar se nota un poco desde la orilla; nubes enormes vistas desde muy alto. Comprobar rendimiento en iPad real.
+Pendiente menor: borde del mar se nota un poco desde la orilla; nubes enormes vistas desde muy alto. Diego lo probó en su iPad el 2026-12-03: "va bien" (fluido).
 
 ## Historial
 
