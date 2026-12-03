@@ -1,8 +1,12 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 5: pulido de "Encuentra la pareja": revisar voz y frases, animaciones, que la ayuda tras fallos (brillo de la pareja tras 2 fallos seguidos) se vea bien, que la mascota aparezca animando (petSVG de src/core/pet.js, por ejemplo en una esquina, 'excited' al acertar). Sin añadir funciones nuevas grandes.
-Pendiente menor: jardín, construcción, descanso, despedida y padres aún tienen el estilo antiguo. La mascota aún no se duerme por "sesión larga", solo tras 20 s sin tocarla.
+**EN PAUSA (2026-12-03): no hacer nada en las tareas nocturnas hasta nueva indicación de Diego.**
+Diego cree que con minijuegos de este tipo (pareja, camino, contar) el niño se va a aburrir. Se van a replantear los juegos
+según lo que le guste al niño. No pulir ni empezar minijuegos hasta que Diego diga qué tipo de juegos quiere.
+Si una tarea nocturna arranca sin indicaciones nuevas: dejar una nota aquí y terminar sin tocar el código.
+Lo ya hecho (isla, estilo Kenney, mascota, "Encuentra la pareja" básico) sigue válido y publicado.
+El pulido de "pareja" (Noche 5) se empezó y se descartó sin guardar.
 
 ## Historial
 
