@@ -22,7 +22,7 @@ Se quitan "Pinta el camino", "Ordena y cuenta" y la cueva. "Encuentra la pareja"
 | 4 | Minijuego "Encuentra la pareja" (queda como extra) | S ✅ |
 | 5 | Motor 3D de bloques: mundo de bloques de la isla en primera persona, controles táctiles, buen rendimiento en iPad | S ✅ |
 | 6 | Poner y quitar bloques (punto de mira, botones grandes), guardar el mundo y meterlo en las copias | S ✅ |
-| 7 | Barra de bloques con iconos (10-12 tipos con texturas dibujadas por código) y deshacer | S |
+| 7 | Barra de bloques con iconos (10-12 tipos con texturas dibujadas por código) y deshacer | S ✅ |
 | 8 | Recolectar en el jardín: árboles, rocas y mochila | S |
 | 9 | Encargos de la mascota: plano transparente, 3 tamaños, recompensas | S |
 | 10 | Revisión intermedia: errores, rapidez en el iPad y sensación de juego | O |

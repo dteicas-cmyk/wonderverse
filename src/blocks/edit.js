@@ -1,6 +1,6 @@
 // Edición del mundo: rayo por vóxeles (Amanatides-Woo), reglas de poner/quitar, diferencias con la isla generada y partículas.
 import * as THREE from '../vendor/three/three.module.js';
-import { B, BLOCKS, W, D, H, SEA } from './world.js';
+import { B, BLOCKS, SOLID, W, D, H, SEA } from './world.js';
 
 export const REACH = 5;
 // Colores de cada bloque para iconos y partículas.
@@ -24,9 +24,25 @@ export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out) {
   return false;
 }
 
+// ¿La caja del jugador (x±.3, y..y+1.7, z±.3) solapa la celda?
+export const inPlayer = (x, y, z, p) => p.x + .3 > x && p.x - .3 < x + 1 && p.z + .3 > z && p.z - .3 < z + 1 && p.y + 1.7 > y && p.y < y + 1;
+
 // Gestor de cambios: guarda solo las diferencias con la isla generada (una entrada por celda).
 export class Edits {
-  constructor(world) { this.world = world; this.base = world.data.slice(); this.map = new Map(); }
+  constructor(world) { this.world = world; this.base = world.data.slice(); this.map = new Map(); this.cur = null; this.undos = []; this.redos = []; }
+  // Acción = lista de cambios de celda [x,y,z,antes,después]; begin/commit la agrupan (hasta 50 en la pila).
+  begin() { this.cur = []; }
+  commit() { if (this.cur?.length) { this.undos.push(this.cur); if (this.undos.length > 50) this.undos.shift(); this.redos.length = 0; } this.cur = null; }
+  // Reaplica antes (deshacer) o después (rehacer) por el mismo camino de guardado. false si metería un bloque en el jugador.
+  _step(from, to, p, redo) {
+    const act = from[from.length - 1]; if (!act) return false;
+    for (const [x, y, z, b, a] of act) if (BLOCKS[redo ? a : b].solid && inPlayer(x, y, z, p)) return false;
+    from.pop(); const list = redo ? act : act.slice().reverse();
+    for (const [x, y, z, b, a] of list) this.setCell(x, y, z, redo ? a : b);
+    to.push(act); return true;
+  }
+  undo(p) { return this._step(this.undos, this.redos, p, false); }
+  redo(p) { return this._step(this.redos, this.undos, p, true); }
   load(b) { // b = save.build; ignora con calma guardados viejos o dañados
     if (!b || b.v !== 1 || !Array.isArray(b.edits)) return;
     for (const e of b.edits) {
@@ -36,7 +52,9 @@ export class Edits {
     }
   }
   setCell(x, y, z, id) {
+    const before = this.world.get(x, y, z);
     if (!this.world.set(x, y, z, id)) return;
+    this.cur?.push([x, y, z, before, id]);
     const i = this.world.idx(x, y, z);
     if (this.base[i] === id) this.map.delete(i); else this.map.set(i, id);
   }
@@ -51,8 +69,20 @@ export class Edits {
     if (!w.inside(x, y, z) || y >= H) return false;
     const c = w.get(x, y, z);
     if (c !== B.AIR && c !== B.WATER && BLOCKS[c].solid) return false;
-    if (BLOCKS[id].solid && p.x + .3 > x && p.x - .3 < x + 1 && p.z + .3 > z && p.z - .3 < z + 1 && p.y + 1.7 > y && p.y < y + 1) return false;
-    return true;
+    if (c === id) return false;
+    if (BLOCKS[id].kind === 'cross' && !SOLID[w.get(x, y - 1, z)]) return false; // las flores necesitan suelo
+    return !(BLOCKS[id].solid && inPlayer(x, y, z, p));
+  }
+  // Celda donde poner: la cara apuntada; si el jugador estorba, encima del bloque apuntado; en el aire, bajo los pies (torre de salto).
+  placeCell(h, has, p, id) {
+    const air = !p.onGround && BLOCKS[id].solid;
+    const pill = () => { const x = Math.floor(p.x), z = Math.floor(p.z), y = Math.floor(p.y + .001) - 1; return air && this.canPlace(x, y, z, id, p) ? [x, y, z] : null; };
+    let r = air && p.pitch < -.8 ? pill() : null;
+    if (!r && has && (h.nx || h.ny || h.nz)) {
+      const x = h.x + h.nx, y = h.y + h.ny, z = h.z + h.nz;
+      if (this.canPlace(x, y, z, id, p)) r = [x, y, z]; else if (h.ny !== 1 && this.canPlace(h.x, h.y + 1, h.z, id, p)) r = [h.x, h.y + 1, h.z];
+    }
+    return r || pill();
   }
   canRemove(x, y, z) { return y > 1 && this.world.get(x, y, z) !== B.AIR; } // las dos capas más bajas quedan siempre
   // Quita el bloque; bajo el nivel del mar junto a agua se llena de agua. Devuelve el id quitado.

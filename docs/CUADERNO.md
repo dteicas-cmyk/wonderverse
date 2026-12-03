@@ -1,10 +1,16 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 7: barra de bloques abajo en el centro con iconos grandes (10-12 tipos, cubitos dibujados en el color/textura de cada bloque; build.js exporta setSelected/getSelected) y botón de deshacer (y rehacer si sale fácil) para poner/quitar. Pulir: al construir hacia arriba con una pared delante se rechaza poner (el bloque caería en el sitio del jugador); estudiar un "poner bajo los pies al saltar" o que el rayo prefiera la cara superior. Contorno del bloque apuntado es fino (1 px): hacerlo más visible.
+Noche 8: Recolectar (zona "jardín" de la isla, hoy escena antigua src/scenes/garden.js). Diseño decidido: el jardín abre el MISMO mundo 3D (reutilizar build.js/src/blocks, mejor un parámetro de modo) pero con "cosas para recoger" repartidas por la isla: frutas en los árboles, setas, conchas en la playa y gemas en la colina de piedra (sprites o cubitos pequeños que flotan y brillan). Al tocarlas con el botón de coger (o al pasar por encima) van a una mochila (icono arriba con contador por dibujos, la voz cuenta "uno, dos, tres..."). Cada 5 cosas de un tipo desbloquean un bloque especial nuevo para la barra (oro, arcoíris, caramelo...). Las cosas reaparecen al volver otro día. Sin límite de tiempo. Lo construido en "A construir" se ve igual en el jardín (mismo mundo y guardado).
+Notas de la Noche 7: el historial de deshacer no se guarda al recargar (aceptable); para hacer torres hay que pulsar "poner" cerca de lo alto del salto (si no, no pasa nada: estudiar dar ayuda).
 Plan en docs/PLAN.md.
 
 ## Historial
+
+### 2026-12-03 · Noche 7 · Barra de bloques y deshacer
+- Hecho (a petición de Diego, "DALE YA"): barra abajo con 12 bloques (hierba, tierra, piedra, tronco, madera, ladrillo, cristal, arena, hojas, flores, luz, agua) dibujados con sus texturas; al tocar dice el nombre.
+  Botón deshacer arriba a la derecha (y rehacer cuando hace falta), últimas 50 acciones. Torres: saltar y pulsar poner pone el bloque bajo los pies. Contorno del bloque apuntado más grueso.
+  sw.js VERSION wv-0.7.0. Probado en tamaño iPad (horizontal y vertical) sin errores.
 
 ### 2026-12-03 · Noche 6 · Poner y quitar bloques
 - Hecho (de día, a petición de Diego): punto de mira, bloque apuntado resaltado (alcance 5), botones grandes de quitar (pico) y poner (cubito con +).

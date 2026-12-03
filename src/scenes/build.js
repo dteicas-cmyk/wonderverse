@@ -11,14 +11,17 @@ import { WorldMesh } from '../blocks/mesher.js';
 import { Player } from '../blocks/player.js';
 import { Controls } from '../blocks/controls.js';
 import { Edits, Particles, raycast, REACH, BLOCK_COLOR } from '../blocks/edit.js';
+import { createHotbar, createUndo } from '../blocks/hotbar.js';
 
 
 const HORIZON = 0xcfeaf6, ZENITH = 0x4d9fe3;
 
-// Bloque elegido para poner (por ahora tablón; la barra de bloques de la próxima noche usará setSelected).
+// Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
+const BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
+const VOICE = { [B.GRASS]: 'hierba', [B.DIRT]: 'tierra', [B.STONE]: 'piedra', [B.LOG]: 'tronco', [B.PLANK]: 'madera', [B.BRICK]: 'ladrillo', [B.GLASS]: 'cristal', [B.SAND]: 'arena', [B.LEAVES]: 'hojas', [B.FLOWER]: 'flores', [B.LIGHT]: 'luz', [B.WATER]: 'agua' };
 let selected = B.PLANK, onSelected = null;
 export const getSelected = () => selected;
-export function setSelected(id) { if (BLOCKS[id]?.solid) { selected = id; onSelected?.(); } }
+export function setSelected(id) { if (id === B.FLOWER2) id = B.FLOWER; if (BAR.includes(id)) { selected = id; onSelected?.(); } }
 
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k));
@@ -91,10 +94,12 @@ export function mount(root) {
   host.append(cross);
 
   // Resaltado del bloque apuntado: contorno oscuro fino + cara donde se pondrá el bloque.
-  const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002, 1.002, 1.002)), new THREE.LineBasicMaterial({ color: 0x1b2430, fog: false }));
+  const oMat = new THREE.MeshBasicMaterial({ color: 0x1b2430, transparent: true, opacity: .6, depthWrite: false, fog: false }), T = .05, oGeos = [[1 + T, T, T], [T, 1 + T, T], [T, T, 1 + T]].map(d => new THREE.BoxGeometry(...d));
+  const outline = new THREE.Group(); // 12 aristas gruesas
+  for (let a = 0; a < 3; a++) for (const u of [-.5, .5]) for (const v of [-.5, .5]) { const m = new THREE.Mesh(oGeos[a], oMat); m.position.set(...[0, 1, 2].map(k => k === a ? 0 : (k === (a + 1) % 3 ? u : v))); m.frustumCulled = false; m.renderOrder = 2; outline.add(m); }
   const faceMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .22, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), faceMat);
-  outline.visible = face.visible = false; outline.frustumCulled = face.frustumCulled = false; outline.renderOrder = 2; face.renderOrder = 2; scene.add(outline, face);
+  outline.visible = face.visible = false; face.frustumCulled = false; face.renderOrder = 2; scene.add(outline, face);
   const hit = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }; let has = false;
   const parts = new Particles(scene);
 
@@ -109,20 +114,26 @@ export function mount(root) {
     const c = BLOCK_COLOR[selected] ?? 0xc8934f;
     putBtn.querySelector('#cT').setAttribute('fill', shade(c, 1)); putBtn.querySelector('#cL').setAttribute('fill', shade(c, .78)); putBtn.querySelector('#cR').setAttribute('fill', shade(c, .6));
   };
-  onSelected = paintSel; paintSel();
+  const hotbar = createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id]); });
+  const undoUI = createUndo(host, () => history(false), () => history(true));
+  const refreshUndo = () => undoUI.refresh(edits.undos.length > 0, edits.redos.length > 0);
+  function history(redo) {
+    if (edits[redo ? 'redo' : 'undo'](player)) { sfx('place'); persist(true); } else { if (edits[redo ? 'redos' : 'undos'].length) sfx('try'); undoUI.nope(redo); }
+    refreshUndo();
+  }
+  onSelected = () => { paintSel(); hotbar.select(selected); }; onSelected(); refreshUndo();
 
   function doRemove() {
     if (!has || !edits.canRemove(hit.x, hit.y, hit.z)) return false;
-    const id = edits.remove(hit.x, hit.y, hit.z);
+    edits.begin(); const id = edits.remove(hit.x, hit.y, hit.z); edits.commit(); refreshUndo();
     parts.burst(hit.x, hit.y, hit.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break');
-    if (BLOCKS[id].solid) setSelected(id); // lo quitado es lo próximo que se pone
+    setSelected(id); // lo quitado es lo próximo que se pone (si está en la barra)
     persist(true); return true;
   }
   function doPlace() {
-    if (!has || !(hit.nx || hit.ny || hit.nz)) return false;
-    const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
-    if (!edits.canPlace(x, y, z, selected, player)) return false;
-    edits.setCell(x, y, z, selected); sfx('place'); persist(true); return true;
+    const c = edits.placeCell(hit, has, player, selected);
+    if (!c) return false;
+    edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); persist(true); return true;
   }
   // Un toque = una acción; en el mundo no hace nada (solo los botones actúan).
   const press = (b, fn) => {
@@ -153,7 +164,7 @@ export function mount(root) {
     lastPos = key; save.update(s => { s.build = { ...edits.toJSON(), pos: p }; });
   }
 
-  window.__wvDebug = { player, world, controls, edits, hit, get target() { return has ? hit : null; }, get selected() { return selected; }, setSelected, doPlace, doRemove };
+  window.__wvDebug = { player, world, controls, edits, hit, get target() { return has ? hit : null; }, get selected() { return selected; }, setSelected, doPlace, doRemove, history, BAR };
   const stats = window.__wvStats = { fps: 0, drawCalls: 0, triangles: 0 };
 
   function resize() {
@@ -207,9 +218,9 @@ export function mount(root) {
   say('¡A explorar!');
 
   return () => {
-    dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); onSelected = null;
+    dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); onSelected = null; hotbar.dispose(); undoUI.dispose();
     ro.disconnect(); window.removeEventListener('resize', resize); window.removeEventListener('orientationchange', resize);
-    controls.dispose(); wm.dispose(); parts.dispose(scene); outline.geometry.dispose(); outline.material.dispose(); face.geometry.dispose(); faceMat.dispose();
+    controls.dispose(); wm.dispose(); parts.dispose(scene); oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose();
     for (const o of [seaGeo, domeGeo, clouds.geometry, matO, matT, seaMat, domeMat, cloudMat, atlas]) o.dispose();
     clouds.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
     THREE.ColorManagement.enabled = oldCM; delete window.__wvDebug;

@@ -1,0 +1,70 @@
+// Barra de bloques (abajo, centro) y botones de deshacer/rehacer. Solo iconos; cubitos dibujados con las texturas reales del atlas.
+import { BLOCKS } from './world.js';
+import { TS, N } from './textures.js';
+
+const CSS = `
+.wv-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:grid;grid-template-columns:repeat(6,80px);gap:8px;padding:14px 14px 10px;border-radius:30px;background:rgba(30,50,80,.38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none}
+@media (orientation:portrait){.wv-bar{grid-template-columns:repeat(4,80px);bottom:220px}}
+.wv-slot{width:80px;height:80px;padding:0;border-radius:22px;border:4px solid rgba(255,255,255,.35);background:rgba(40,62,98,.62);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s,border-color .12s,box-shadow .12s;touch-action:none;-webkit-tap-highlight-color:transparent}
+.wv-slot canvas{width:64px;height:64px;pointer-events:none;image-rendering:pixelated}
+.wv-slot.on{transform:translateY(-12px) scale(1.1);border-color:#ffe066;background:rgba(70,98,150,.85);box-shadow:0 0 0 4px rgba(255,255,255,.9),0 10px 16px rgba(0,0,0,.35)}
+.wv-undo{position:absolute;top:16px;width:92px;height:92px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;background:linear-gradient(#fffdf6,#ffeabf);box-shadow:0 7px 0 #e3c996,0 12px 18px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;transition:transform .08s,opacity .2s}
+.wv-undo svg{width:60px;height:60px;pointer-events:none}
+.wv-nope{animation:wvnope .35s}
+@keyframes wvnope{20%{transform:translateX(-9px)}45%{transform:translateX(8px)}70%{transform:translateX(-5px)}}
+`;
+
+// Dibuja un cubito isométrico: arriba (brillo 1), izquierda (.8), derecha (.65). Flores: el dibujito suelto.
+function icon(atlas, id) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.scale(2, 2);
+  const b = BLOCKS[id], tile = t => [(t % N) * TS, ((t / N) | 0) * TS];
+  if (b.kind === 'cross') { const [sx, sy] = tile(b.tiles[0]); c.drawImage(atlas, sx, sy, TS, TS, 6, 6, 52, 52); return cv; }
+  const face = (t, k, [ox, oy], [ax, ay], [bx, by], poly) => {
+    const [sx, sy] = tile(t); c.save(); c.transform(ax / TS, ay / TS, bx / TS, by / TS, ox, oy);
+    c.drawImage(atlas, sx, sy, TS, TS, 0, 0, TS, TS); c.restore();
+    c.fillStyle = `rgba(0,0,0,${1 - k})`; c.beginPath(); poly.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.fill();
+  };
+  const [top, side] = b.tiles; // 64x64: vértices del hexágono
+  face(top, 1, [32, 8], [22, 12], [-22, 12], [[32, 8], [54, 20], [32, 32], [10, 20]]);
+  face(side, .8, [10, 20], [22, 12], [0, 24], [[10, 20], [32, 32], [32, 56], [10, 44]]);
+  face(side, .65, [32, 32], [22, -12], [0, 24], [[32, 32], [54, 20], [54, 44], [32, 56]]);
+  c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 1.5; c.lineJoin = 'round'; c.beginPath(); c.moveTo(32, 8); c.lineTo(54, 20); c.lineTo(54, 44); c.lineTo(32, 56); c.lineTo(10, 44); c.lineTo(10, 20); c.closePath(); c.stroke();
+  return cv;
+}
+
+const isolate = n => { for (const ev of ['touchstart', 'mousedown']) n.addEventListener(ev, e => e.stopPropagation(), { passive: true }); }; // el mundo no recibe estos toques
+
+export function createHotbar(host, atlasTex, ids, onPick) {
+  const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+  const bar = document.createElement('div'); bar.className = 'wv-bar'; isolate(bar);
+  const atlas = atlasTex.image, slots = new Map();
+  for (const id of ids) {
+    const s = document.createElement('button'); s.className = 'wv-slot'; s.setAttribute('aria-label', BLOCKS[id].name);
+    s.append(icon(atlas, id)); s.addEventListener('pointerdown', e => { e.preventDefault(); onPick(id); });
+    bar.append(s); slots.set(id, s);
+  }
+  host.append(bar);
+  return {
+    select(id) { for (const [k, s] of slots) s.classList.toggle('on', k === id); },
+    dispose() { bar.remove(); st.remove(); },
+  };
+}
+
+const ARROW = '<svg viewBox="0 0 64 64" fill="none" stroke="#c0762b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M24 22H38a14 14 0 0 1 0 28H22"/><path d="M24 8 10 22l14 14" fill="#c0762b"/></svg>';
+export function createUndo(host, onUndo, onRedo) {
+  const mk = (right, flip, fn) => {
+    const b = document.createElement('button'); b.innerHTML = ARROW; b.className = 'wv-undo'; b.style.right = right + 'px'; b.setAttribute('aria-label', flip ? 'Rehacer' : 'Deshacer');
+    if (flip) b.firstChild.style.transform = 'scaleX(-1)';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.style.transform = 'translateY(5px)'; fn(); });
+    const up = () => { b.style.transform = ''; }; for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, up);
+    isolate(b); host.append(b); return b;
+  };
+  const u = mk(16, false, onUndo), r = mk(120, true, onRedo);
+  const wob = b => { b.classList.remove('wv-nope'); void b.offsetWidth; b.classList.add('wv-nope'); };
+  return {
+    refresh(canU, canR) { u.style.opacity = canU ? 1 : .45; r.style.display = canR ? 'flex' : 'none'; },
+    nope(redo) { wob(redo ? r : u); },
+    dispose() { u.remove(); r.remove(); },
+  };
+}
