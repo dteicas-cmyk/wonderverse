@@ -74,6 +74,34 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family
 .start{font-size:120px;animation:bounceOld 1.6s infinite}
 @keyframes bounceOld{50%{transform:translateY(-14px)}}
 
+/* Minijuego: Encuentra la pareja */
+.mem{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;--cs:clamp(140px,min(21vw,30vh),220px)}
+.mem-grid{display:grid;gap:calc(var(--cs)*.12);grid-template-columns:repeat(4,var(--cs));position:relative;z-index:2}
+.mem-grid.n4{grid-template-columns:repeat(2,var(--cs))}.mem-grid.n6{grid-template-columns:repeat(3,var(--cs))}
+.mem-card{width:var(--cs);height:var(--cs);padding:0;border:none;background:none;perspective:700px;cursor:pointer;font-family:inherit}
+.mem-in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,.7,.3,1)}
+.mem-card.up .mem-in{transform:rotateY(180deg)}
+.mem-back,.mem-face{position:absolute;inset:0;border-radius:32px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 0 #e3c996,0 14px 22px rgba(20,60,90,.25)}
+.mem-face{background:linear-gradient(#fffdf6,#fff1d6);border:6px solid #fff;font-size:calc(var(--cs)*.55);transform:rotateY(180deg)}
+.mem-back{background:radial-gradient(circle at 50% 50%,#fff8 0 12%,transparent 13%),radial-gradient(circle,#ffffff30 0 6px,transparent 7px) 0 0/28px 28px,linear-gradient(145deg,#6fe3c8,#2fb99b);border:6px solid #fff;box-shadow:0 8px 0 #1f8f78,0 14px 22px rgba(20,60,90,.25)}
+.mem-back::after{content:"⭐";font-size:calc(var(--cs)*.38);filter:drop-shadow(0 2px 0 #1f8f78)}
+.mem-card:not(.up):active .mem-in{transform:scale(.96)}
+.mem-card.done .mem-face{background:linear-gradient(#f4fff0,#d9f5d0);border-color:#b8e8a8;box-shadow:0 0 0 6px #4caf5055,0 0 26px #8fd16a;opacity:.9}
+.mem-card.bounce{animation:memBounce .6s}
+.mem-card.wobble{animation:memWobble .5s}
+.mem-card.hint .mem-back{animation:memGlow 1s ease-in-out infinite alternate}
+@keyframes memBounce{40%{transform:translateY(-22px) scale(1.08)}70%{transform:translateY(0) scale(.97)}}
+@keyframes memWobble{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@keyframes memGlow{to{box-shadow:0 0 0 8px #ffe66d,0 0 34px #ffd23f;filter:brightness(1.12)}}
+.mem-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.mem-spark{position:absolute;font-size:30px;animation:memSpark .8s ease-out forwards}
+@keyframes memSpark{from{transform:translate(-50%,-50%) scale(.4);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.2);opacity:0}}
+.mem-conf{position:absolute;top:-20px;width:16px;height:22px;animation:memFall var(--d) var(--l) ease-in forwards}
+@keyframes memFall{to{transform:translateY(110vh) rotate(var(--r))}}
+.mem-again{position:absolute;z-index:6;bottom:max(24px,4vh);left:50%;margin-left:-70px;width:140px;height:140px;border-radius:50%;animation:memIn .5s}
+@keyframes memIn{from{transform:scale(.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.mem-in{transition:none}.mem-card,.mem-spark,.mem-conf,.mem-again,.mem-card.hint .mem-back{animation:none!important}.mem-conf{display:none}}
+
 /* Menos movimiento si el iPad lo pide */
 @media (prefers-reduced-motion:reduce){
   .cloud,.gull,.waves,.spark,.foam,.zone .art,.egg-btn,.egg-hero .ring,.pet,.start{animation:none!important}

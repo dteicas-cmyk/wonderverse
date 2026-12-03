@@ -11,7 +11,7 @@ Modelo: S = intermedio (programar), H = ligero (tareas simples), O = potente (re
 | 1 | Estructura básica: isla, escenas, guardado, voz, pausas, padres, funciona sin conexión | O ✅ |
 | 2 | Publicar la dirección web y guía de instalación en el iPad (+ muestra de estilo Kenney) | H ✅ |
 | 3 | Mascota: huevo en la plaza que eclosiona; 4 emociones; 3 formas (dibujada con código) | S ✅ |
-| 4 | Minijuego "Encuentra la pareja" (4, 6 y 8 cartas de animales) | S |
+| 4 | Minijuego "Encuentra la pareja" (4, 6 y 8 cartas de animales) | S ✅ |
 | 5 | Pulido de "pareja": voz, animaciones, ayuda tras fallos | S |
 | 6 | Minijuego "Pinta el camino" (trazar con el dedo, 3 niveles) | S |
 | 7 | Pulido de "camino" | S |

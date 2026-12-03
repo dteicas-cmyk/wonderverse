@@ -1,11 +1,18 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 4: minijuego "Encuentra la pareja" (4, 6 y 8 cartas de animales), con el estilo de la isla (cartas crema redondeadas, emojis de animales). Al acertar, sumar experiencia a la mascota con addXp('memory', 1) de src/core/pet.js (si game.js ya la suma, no duplicar).
-Diego dio luz verde a seguir con el estilo Kenney (2026-12-03, "Puedes seguir trabajando").
-Pendiente menor: jardín, construcción, minijuegos, descanso, despedida y padres aún tienen el estilo antiguo; se irán adaptando en sus noches. La mascota aún no se duerme por "sesión larga", solo tras 20 s sin tocarla.
+Noche 5: pulido de "Encuentra la pareja": revisar voz y frases, animaciones, que la ayuda tras fallos (brillo de la pareja tras 2 fallos seguidos) se vea bien, que la mascota aparezca animando (petSVG de src/core/pet.js, por ejemplo en una esquina, 'excited' al acertar). Sin añadir funciones nuevas grandes.
+Pendiente menor: jardín, construcción, descanso, despedida y padres aún tienen el estilo antiguo. La mascota aún no se duerme por "sesión larga", solo tras 20 s sin tocarla.
 
 ## Historial
+
+### 2026-12-03 · Noche 4 · Encuentra la pareja
+- Hecho (Diego pidió seguir de día): src/games/memory.js. Nivel 1 = 4 cartas, 2 = 6, 3 = 8; animales al azar.
+  Cartas crema con reverso menta y estrella, volteo 3D, dice el nombre del animal; al acertar rebotan y dice "¡Muy bien!";
+  al fallar se mecen y se dan la vuelta, sin nada negativo. Al terminar, confeti, "¡Lo has conseguido!" y botón 🔄 para otra.
+  Un tablero cuenta como acierto si hubo pocos fallos (fallos <= parejas). Con ayuda: se enseñan todas las cartas 2 s al empezar
+  y brilla la pareja tras 2 fallos seguidos. sw.js VERSION wv-0.4.0.
+- Probado en tamaño iPad (horizontal y vertical) sin errores. No se puede oír la voz en las pruebas automáticas.
 
 ### 2026-12-03 · Noche 3 · Mascota
 - Hecho: mascota dibujada con código (src/core/pet.js), redonda color menta con barriga crema, en el estilo de los dibujos Kenney.
