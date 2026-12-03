@@ -22,6 +22,7 @@ Diseño: docs/PLAN.md (resumen del PDF de la Fase 0). Progreso: docs/CUADERNO.md
 
 ## Estructura
 - Sin herramientas de compilación: HTML + módulos JS nativos. Servir con `python3 -m http.server`.
+- Motor 3D: Three.js (licencia MIT) copiado en src/vendor/three/ (three.module.js + three.core.js). Importar con ruta relativa.
 - src/core/: save (guardado local + copia), audio (voz es-ES + sonidos), session (20/30 min, límite diario),
   adapt (dificultad), router (escenas), ui (botones grandes).
 - src/scenes/: una escena por archivo, `export function mount(root, params)` → función de limpieza opcional.

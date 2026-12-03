@@ -1,14 +1,21 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-**EN PAUSA (2026-12-03): no hacer nada en las tareas nocturnas hasta nueva indicación de Diego.**
-Diego cree que con minijuegos de este tipo (pareja, camino, contar) el niño se va a aburrir. Se van a replantear los juegos
-según lo que le guste al niño. No pulir ni empezar minijuegos hasta que Diego diga qué tipo de juegos quiere.
-Si una tarea nocturna arranca sin indicaciones nuevas: dejar una nota aquí y terminar sin tocar el código.
-Lo ya hecho (isla, estilo Kenney, mascota, "Encuentra la pareja" básico) sigue válido y publicado.
-El pulido de "pareja" (Noche 5) se empezó y se descartó sin guardar.
+Noche 6: poner y quitar bloques en el mundo 3D (src/scenes/build.js + src/blocks/). Punto de mira en el centro; botones grandes "poner" y "quitar" (iconos); resaltar el bloque apuntado (raycast por vóxeles); world.set() + WorldMesh.update() ya remallan solo el trozo afectado. Guardar los cambios del mundo en save (state.build) como diferencias respecto a la isla generada, y que entren en la copia de padres. No dejar quitar el suelo bajo el agua del borde ni la capa más baja.
+Ver plan nuevo en docs/PLAN.md (reorientación a bloques + carreras 3D aprobada por Diego el 2026-12-03).
+Pendiente menor: borde del mar se nota un poco desde la orilla; nubes enormes vistas desde muy alto. Comprobar rendimiento en iPad real.
 
 ## Historial
+
+### 2026-12-03 · Reorientación y Noche 5 · Motor 3D de bloques
+- Diego: a Ian le gustan Minecraft, Astro Bot, Sonic y el espacio; con minijuegos tipo pareja se aburriría. Propuesta aprobada
+  (Claude Doc "WonderVerse V1 · Propuesta: mundo de bloques"): primera persona 3D, carreras 3D, monstruo amable, empezar por bloques.
+  Plan reescrito en docs/PLAN.md. Pulido de "pareja" descartado; "pareja" queda como extra.
+- Three.js r187 (MIT) copiado en src/vendor/three (sin compilación).
+- Noche 5: la zona "A construir" es ahora un mundo 3D de bloques en primera persona (src/blocks/: world, textures, mesher, gen, player, controls).
+  Isla generada siempre igual (colinas suaves, playa, árboles, flores, colina de piedra, estanque) de 48x48x24; texturas propias dibujadas por código;
+  joystick que aparece bajo el pulgar izquierdo, arrastrar a la derecha para mirar, botón de saltar; sube solo escalones de 1 bloque; si cae al agua vuelve a la salida.
+  16 llamadas de dibujo y ~14 mil triángulos; sin errores en tamaño iPad. sw.js VERSION wv-0.5.0.
 
 ### 2026-12-03 · Noche 4 · Encuentra la pareja
 - Hecho (Diego pidió seguir de día): src/games/memory.js. Nivel 1 = 4 cartas, 2 = 6, 3 = 8; animales al azar.
