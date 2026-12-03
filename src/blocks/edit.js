@@ -4,7 +4,7 @@ import { B, BLOCKS, SOLID, W, D, H, SEA } from './world.js';
 
 export const REACH = 5;
 // Colores de cada bloque para iconos y partículas.
-export const BLOCK_COLOR = { 1: 0x6cbf4a, 2: 0x8a5a36, 3: 0x8d9196, 4: 0x7a5230, 5: 0x4c9a3a, 6: 0xe8d493, 7: 0x57a9df, 8: 0xc8934f, 9: 0xb5533c, 10: 0xbfe6f2, 11: 0xe8548a, 12: 0xffe27a, 13: 0xf3c63c };
+export const BLOCK_COLOR = { 1: 0x6cbf4a, 2: 0x8a5a36, 3: 0x8d9196, 4: 0x7a5230, 5: 0x4c9a3a, 6: 0xe8d493, 7: 0x57a9df, 8: 0xc8934f, 9: 0xb5533c, 10: 0xbfe6f2, 11: 0xe8548a, 12: 0xffe27a, 13: 0xf3c63c, 14: 0xff8fb8, 15: 0xd8312f, 16: 0xf0e6ff, 17: 0xa066ff };
 
 // Primer bloque apuntable (ni aire ni agua) en el rayo. out = { x, y, z, nx, ny, nz } (n = normal de la cara tocada; 0,0,0 si el ojo está dentro).
 export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out) {

@@ -1,6 +1,6 @@
 // Datos del mundo de bloques: un Uint8Array con get/set y marcas de "trozo sucio" para volver a mallar solo lo que cambia.
 export const W = 48, D = 48, H = 24, CS = 16, CX = W / CS, CZ = D / CS, SEA = 6; // el agua llega hasta y = SEA-1
-export const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, LOG: 4, LEAVES: 5, SAND: 6, WATER: 7, PLANK: 8, BRICK: 9, GLASS: 10, FLOWER: 11, LIGHT: 12, FLOWER2: 13 };
+export const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, LOG: 4, LEAVES: 5, SAND: 6, WATER: 7, PLANK: 8, BRICK: 9, GLASS: 10, FLOWER: 11, LIGHT: 12, FLOWER2: 13, CANDY: 14, MUSH: 15, PEARL: 16, CRYSTAL: 17 };
 // kind: 'opaque' cubo lleno · 'trans' semitransparente · 'cross' planta en X. tiles = [arriba, lados, abajo] (índices del atlas, ver textures.js)
 export const BLOCKS = [
   { name: 'aire', solid: false, kind: null },
@@ -17,6 +17,10 @@ export const BLOCKS = [
   { name: 'flor', solid: false, kind: 'cross', tiles: [12, 12, 12] },
   { name: 'luz', solid: true, kind: 'opaque', emit: true, tiles: [13, 13, 13] },
   { name: 'flor2', solid: false, kind: 'cross', tiles: [14, 14, 14] },
+  { name: 'caramelo', solid: true, kind: 'opaque', tiles: [15, 15, 15] }, // bloques especiales (se desbloquean en el jardín)
+  { name: 'hongo', solid: true, kind: 'opaque', tiles: [16, 17, 17] },
+  { name: 'nacar', solid: true, kind: 'opaque', tiles: [18, 18, 18] },
+  { name: 'cristal magico', solid: true, kind: 'opaque', emit: true, tiles: [19, 19, 19] },
 ];
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));

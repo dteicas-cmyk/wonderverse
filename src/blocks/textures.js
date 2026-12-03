@@ -1,6 +1,6 @@
-// Atlas de texturas dibujado por código: 4x4 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
+// Atlas de texturas dibujado por código: 4x8 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
 import * as THREE from '../vendor/three/three.module.js';
-export const TS = 16, N = 4;
+export const TS = 16, N = 4, NR = 8; // N columnas, NR filas
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -38,13 +38,23 @@ const PAINT = [
   (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); p(x, y, base(d > 6.5 ? 0xd9962c : d > 4.5 ? 0xffc83d : d > 2.5 ? 0xffe27a : 0xfffbd0, 4)); } },
   // 14 flor amarilla
   (p, base) => { const G = 0x3f9a35; for (let y = 8; y < 16; y++) p(7, y, base(G, 6)), p(8, y, base(G, 6)); p(6, 12, base(G, 0)); p(9, 11, base(G, 0)); for (const [x, y] of [[7, 3], [8, 3], [6, 4], [9, 4], [6, 5], [9, 5], [7, 6], [8, 6], [7, 4], [8, 4]]) p(x, y, base(0xffd23f, 6)); p(7, 5, base(0xe0662a, 0)); p(8, 5, base(0xe0662a, 0)); },
+  // 15 caramelo: rayas diagonales rosa y blanco
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(((x + y) >> 2) % 2 ? 0xff7fae : 0xfff4f8, 4)); for (let k = 0; k < TS; k++) { p(k, 0, base(0xe8508a, 0)); p(k, 15, base(0xe8508a, 0)); p(0, k, base(0xe8508a, 0)); p(15, k, base(0xe8508a, 0)); } },
+  // 16 hongo (arriba): rojo con lunares blancos
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0xd8312f, 8)); for (const [cx, cy, r] of [[4, 4, 2], [11, 5, 2.4], [6, 11, 2.4], [13, 12, 1.8], [1, 13, 1.5]]) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= r * r) p(cx + x, cy + y, base(0xfff6e8, 0)); },
+  // 17 hongo (lados): tallo crema con la tapa roja arriba
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(y < 6 ? 0xd8312f : 0xf3e6c8, 8)); for (const [x, y] of [[3, 2], [10, 3], [7, 1], [14, 2]]) { p(x, y, base(0xfff6e8, 0)); p(x + 1, y, base(0xfff6e8, 0)); p(x, y + 1, base(0xfff6e8, 0)); } for (let i = 0; i < 10; i++) p(r() * TS | 0, 7 + (r() * 9 | 0), base(0xd9c8a4, 4)); },
+  // 18 nácar: degradado perlado rosa-celeste-lila
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const t = (Math.sin((x + y) * .5) + Math.sin(x * .7 - y * .3) + 2) / 4; const c = t < .33 ? 0xfde4ee : t < .66 ? 0xe4f1ff : 0xf0e6ff; p(x, y, base(c, 5)); } for (let i = 0; i < 8; i++) p(r() * TS | 0, r() * TS | 0, [255, 255, 255]); },
+  // 19 cristal mágico: facetas moradas con brillo
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.abs(x - 7.5) + Math.abs(y - 7.5); p(x, y, base(d > 11 ? 0x5a2aa8 : d > 7 ? 0x8a4fe0 : d > 3.5 ? 0xb888ff : 0xeedcff, 5)); } for (let k = 0; k < 4; k++) p(5 + k, 4 + k, [255, 255, 255]); p(11, 5, [255, 255, 255]); p(12, 4, [255, 255, 255]); p(4, 11, [255, 255, 255]); },
 ];
 
 export function createAtlas() {
   const cv = document.createElement('canvas');
-  cv.width = cv.height = TS * N;
+  cv.width = TS * N; cv.height = TS * NR;
   const ctx = cv.getContext('2d');
-  const img = ctx.createImageData(TS * N, TS * N);
+  const img = ctx.createImageData(TS * N, TS * NR);
   PAINT.forEach((paint, t) => {
     const ox = (t % N) * TS, oy = (t / N | 0) * TS, r = rng(1234 + t * 77);
     const put = (x, y, c) => { x = (x + TS) % TS; y = (y + TS) % TS; const i = ((oy + y) * TS * N + ox + x) * 4; img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = c[3] ?? 255; };
@@ -62,5 +72,5 @@ export function createAtlas() {
 // Rectángulo de UV de un tile (con un pelín de margen para que no se cuele el vecino).
 export function tileUV(t, tx, ty) { // tx,ty en 0..1 dentro del tile (ty hacia arriba)
   const e = 0.02;
-  return [((t % N) + e + tx * (1 - 2 * e)) / N, 1 - ((t / N | 0) + 1) / N + (e + ty * (1 - 2 * e)) / N];
+  return [((t % N) + e + tx * (1 - 2 * e)) / N, 1 - ((t / N | 0) + 1) / NR + (e + ty * (1 - 2 * e)) / NR];
 }

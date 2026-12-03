@@ -3,8 +3,8 @@ import { BLOCKS } from './world.js';
 import { TS, N } from './textures.js';
 
 const CSS = `
-.wv-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:grid;grid-template-columns:repeat(6,80px);gap:8px;padding:14px 14px 10px;border-radius:30px;background:rgba(30,50,80,.38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none}
-@media (orientation:portrait){.wv-bar{grid-template-columns:repeat(4,80px);bottom:220px}}
+.wv-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:grid;grid-template-columns:repeat(var(--c,6),80px);gap:8px;padding:14px 14px 10px;border-radius:30px;background:rgba(30,50,80,.38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none}
+@media (orientation:portrait){.wv-bar{grid-template-columns:repeat(var(--cp,4),80px);bottom:220px}}
 .wv-slot{width:80px;height:80px;padding:0;border-radius:22px;border:4px solid rgba(255,255,255,.35);background:rgba(40,62,98,.62);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s,border-color .12s,box-shadow .12s;touch-action:none;-webkit-tap-highlight-color:transparent}
 .wv-slot canvas{width:64px;height:64px;pointer-events:none;image-rendering:pixelated}
 .wv-slot.on{transform:translateY(-12px) scale(1.1);border-color:#ffe066;background:rgba(70,98,150,.85);box-shadow:0 0 0 4px rgba(255,255,255,.9),0 10px 16px rgba(0,0,0,.35)}
@@ -15,7 +15,7 @@ const CSS = `
 `;
 
 // Dibuja un cubito isométrico: arriba (brillo 1), izquierda (.8), derecha (.65). Flores: el dibujito suelto.
-function icon(atlas, id) {
+export function icon(atlas, id) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.scale(2, 2);
   const b = BLOCKS[id], tile = t => [(t % N) * TS, ((t / N) | 0) * TS];
@@ -37,7 +37,7 @@ const isolate = n => { for (const ev of ['touchstart', 'mousedown']) n.addEventL
 
 export function createHotbar(host, atlasTex, ids, onPick) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  const bar = document.createElement('div'); bar.className = 'wv-bar'; isolate(bar);
+  const bar = document.createElement('div'); bar.className = 'wv-bar'; isolate(bar); if (ids.length > 12) bar.style.cssText = '--c:8;--cp:6'; // más bloques: filas más anchas
   const atlas = atlasTex.image, slots = new Map();
   for (const id of ids) {
     const s = document.createElement('button'); s.className = 'wv-slot'; s.setAttribute('aria-label', BLOCKS[id].name);

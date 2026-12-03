@@ -1,11 +1,20 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 8: Recolectar (zona "jardín" de la isla, hoy escena antigua src/scenes/garden.js). Diseño decidido: el jardín abre el MISMO mundo 3D (reutilizar build.js/src/blocks, mejor un parámetro de modo) pero con "cosas para recoger" repartidas por la isla: frutas en los árboles, setas, conchas en la playa y gemas en la colina de piedra (sprites o cubitos pequeños que flotan y brillan). Al tocarlas con el botón de coger (o al pasar por encima) van a una mochila (icono arriba con contador por dibujos, la voz cuenta "uno, dos, tres..."). Cada 5 cosas de un tipo desbloquean un bloque especial nuevo para la barra (oro, arcoíris, caramelo...). Las cosas reaparecen al volver otro día. Sin límite de tiempo. Lo construido en "A construir" se ve igual en el jardín (mismo mundo y guardado).
-Notas de la Noche 7: el historial de deshacer no se guarda al recargar (aceptable); para hacer torres hay que pulsar "poner" cerca de lo alto del salto (si no, no pasa nada: estudiar dar ayuda).
+Noche 9: Encargos de la mascota (docs/PLAN.md). En "A construir": la mascota (petSVG de src/core/pet.js como sprite 3D junto al jugador o en un sitio fijo de la isla) pide algo con voz y un dibujo: casita, torre o puente. Aparece el plano en transparente (bloques fantasma) en un sitio libre; Ian rellena cada hueco con el bloque del color correcto (los huecos brillan con el color pedido). 3 tamaños según lo bien que vaya (core/adapt.js). Al terminar: celebración y la mascota se queda en su casita; recompensa: un adorno o bloque nuevo. Botón grande para pedir encargo (icono de la mascota) y para dejarlo. Ideas pendientes de la Noche 8: ayuda para encontrar cosas en el jardín (brillo hacia la más cercana tras un rato).
+Notas: el historial de deshacer no se guarda al recargar (aceptable); para hacer torres hay que pulsar "poner" cerca de lo alto del salto.
 Plan en docs/PLAN.md.
 
 ## Historial
+
+### 2026-12-03 · Noche 8 · Recolectar (jardín)
+- Hecho: la zona "El jardín" abre el mismo mundo 3D que "A construir" (build.js con modo 'garden'; garden.js solo delega). Sin barra ni poner/quitar: un botón grande de cesta 🧺 (también se coge solo al pasar cerca).
+  Cosas (6 de cada, 4 de gemas si hay poco sitio): frutas 🍎 bajo los árboles, setas 🍄 cerca de los árboles, conchas 🐚 en la playa, gemas 💎 en la colina de piedra; mallas pequeñas dibujadas con código, flotan, giran y brillan (una malla instanciada por tipo).
+  Sitios deterministas por día (semilla = fecha) sobre superficies libres del mundo actual; al día siguiente reaparecen. Guardado: save.garden = {day, taken, bag} (bag acumulado para siempre) y save.unlocked (ids de bloque).
+  Mochila arriba a la derecha: 4 huecos con 5 puntitos y estrella al llegar a 5. Al coger: vuela a su hueco, "pop" y la voz cuenta "una, dos, tres, cuatro, cinco".
+  Cada 5 de un tipo: bloque especial (caramelo, hongo, nácar, cristal mágico, este último brilla) con explosión de brillos, "¡Nuevo bloque!" y el icono sube al centro y baja. Aparece en la barra de "A construir" (cuadrícula de 8 columnas si hay más de 12).
+  Atlas de texturas ahora 4x8 (N columnas, NR filas). Nuevo src/blocks/collect.js. sw.js VERSION wv-0.8.0.
+- Problemas/notas: la voz no se oye en pruebas automáticas. Si no hay nada al alcance (4,5 bloques) el botón se menea. Lo construido se ve también en el jardín (puede tapar cosas, pero no se entierran: se colocan al abrir).
 
 ### 2026-12-03 · Noche 7 · Barra de bloques y deshacer
 - Hecho (a petición de Diego, "DALE YA"): barra abajo con 12 bloques (hierba, tierra, piedra, tronco, madera, ladrillo, cristal, arena, hojas, flores, luz, agua) dibujados con sus texturas; al tocar dice el nombre.
