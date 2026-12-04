@@ -67,7 +67,7 @@ export function createRunner(THREE, o) {
   }
   function collect(st) {
     st.got = true; S.stars++; sfx('star'); fx.burst(st.x, st.y, -st.d, 12, [0xffe27a, 0xffffff, 0xffb347], 3.2, .6, 1);
-    callbacks.onStar?.(S.stars); if (S.stars === 1 || S.stars % 9 === 0) say('¡Estrella!');
+    callbacks.onStar?.(S.stars); if (S.stars === 1 || S.stars % 9 === 0) say('¡Estrella!', { key: 'star', gap: 5000, soft: true });
   }
 
   function stepRun(dt) {

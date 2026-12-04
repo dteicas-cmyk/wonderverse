@@ -10,7 +10,7 @@ export function mount(root) {
   const b = bigBtn('🥚', () => {
     unlock(); save.askPersistent();
     if (session.overDailyLimit()) return go('goodbye', { limit: true });
-    say('¡Hola! Vamos a la isla');
+    say('¡Hola! ¡Vamos a la isla!');
     session.start({ rest: () => go('rest'), goodbye: () => go('goodbye') });
     go('island');
   }, { cls: 'egg-btn' });

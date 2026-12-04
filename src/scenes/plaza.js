@@ -7,7 +7,7 @@ import * as save from '../core/save.js';
 import { suitOn, hasSuit, setSuit } from '../core/rewards.js';
 import { petSVG, eggSVG, shellPiece, starPiece, formFor } from '../core/pet.js';
 
-const PHRASES = ['¡Hi hi!', '¡Me gusta jugar contigo!', '¡Qué divertido!', '¡Eres mi amigo!'];
+const PHRASES = ['¡Ji, ji!', '¡Me gusta jugar contigo!', '¡Qué divertido!', '¡Eres mi amigo!'];
 const SLEEP_MS = 20000; // sin toques, la mascota se duerme
 
 // Pequeña escena con hexágonos: plaza con fuente en el centro, casas y árboles detrás.
@@ -52,7 +52,7 @@ export function mount(root) {
   };
 
   const hatch = () => {
-    busy = true; sfx('party'); say('¡Hola! Soy tu amigo');
+    busy = true; sfx('party'); say('¡Hola! ¡Soy tu amigo!');
     fx(7, shellPiece); fx(8, starPiece, 'st');
     showPet(0, 'surprised');
     save.update(s => { s.pet.hatched = true; s.pet.form = 0; });
@@ -87,7 +87,7 @@ export function mount(root) {
     }
     resetSleep();
     if (emo === 'sleepy') { feel('surprised', 'happy', 1000); sfx('tap'); return; }
-    pop(); say(PHRASES[Math.floor(Math.random() * PHRASES.length)]);
+    pop(); say(PHRASES[Math.floor(Math.random() * PHRASES.length)], { key: 'pet', gap: 2500, soft: true });
     busy = true; fx(5, starPiece, 'st'); feel('excited', 'happy', 1800);
     later(() => { busy = false; }, 1800);
   });

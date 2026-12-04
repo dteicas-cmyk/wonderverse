@@ -1,12 +1,22 @@
 ## Próxima tarea
-Noche 18: sonidos y voz (ver docs/PLAN.md).
+Noche 19: pruebas completas en tamaño iPad y arreglos (ver docs/PLAN.md).
 Pendiente de noches anteriores:
 - Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
 - La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, salir y entrar lo arregla (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
 - Para probar: scratchpad n16.js (puerto 8516; modo fácil, carreras, jardín, barra de bloques).
 - Noche 17: revisar a ojo en el iPad real el alto contraste y la ayuda de daltonismo; solo los robotitos del garaje llevan forma (●▲■★◆♥) con la ayuda activa; otros cues solo rojo/verde no se han revisado; el volumen de sonidos usa el multiplicador ya existente (settings.volume), no un nodo maestro aparte.
+- Noche 18: la voz de iOS (es-ES) no se ha oído en pruebas automáticas; comprobar en el iPad real que la voz suena tras el primer toque y que la voz elegida es la correcta.
 
 ## Historial
+
+### 2026-12-04 · Noche 18 · Sonidos y voz
+- Revisión de todas las frases (grep say( en src/): arreglados signos de exclamación y frases cortas. Cambios: "¡Hi hi!" -> "¡Ji, ji!"; "¡Hola! Soy tu amigo" -> "¡Hola! ¡Soy tu amigo!"; "¡Hola! Vamos a la isla" -> "¡Hola! ¡Vamos a la isla!"; "Estoy un poco cansado. ¿Descansamos?" -> "¡Estoy un poco cansado! ¿Descansamos?"; "Elige tu color" -> "¡Elige tu color!"; "Mira, he crecido!" -> "¡Mira, he crecido!"; contador del jardín "Una, Dos..." -> "¡Una!, ¡Dos!...". Ninguna frase contiene nombres ni datos de la familia.
+- Frases que se repiten sin parar con límite de tiempo: audio.js say(texto, { key, gap, soft }) guarda la última vez por clave. Estrella (5 s), frases de la mascota (2,5 s), nombre de bloque en la barra de construir (0,9 s), contador del jardín (1,5 s). "soft" no corta una frase que ya suena. Una frase nueva sustituye a la anterior (speechSynthesis.cancel).
+- Voz: se elige es-ES al cargar y al llegar voiceschanged, y si aún no hay voz se busca al hablar; voiceVol 0 = silencio (probado). Audio: el AudioContext se despierta con el primer toque en cualquier sitio (pointerdown una vez) además del botón del huevo.
+- Sonidos: todas las llamadas sfx('...') existen en audio.js (probado: ninguna lanza error).
+- Archivos: src/core/audio.js, src/race/runner.js, src/scenes/start.js, rest.js, race.js, plaza.js, build.js, src/blocks/collect.js; sw.js VERSION wv-0.18.0 (sin archivos nuevos).
+- Probado (Playwright 1180x820 táctil): frase de inicio y de plaza; tres toques seguidos en la barra solo habla una vez; say con clave y gap repetido solo habla una; voiceVol 0 no habla; carrera de queso: "¡Elige tu color!", "¡Estrella!" con espacio; 0 errores de consola, 0 peticiones fallidas. Captura: scratchpad/n18-race.png.
+- Problemas/notas: en pruebas automáticas no se oye la voz real (solo se comprueba lo que se pide a speechSynthesis).
 
 ### 2026-12-04 · Noche 17 · Accesibilidad
 - Zona de padres: "Sonido y voz" con botones de 3 pasos (sonidos: sin sonido / bajo / normal = save.settings.volume 0 / 0,4 / 0,8; voz: sin voz / bajo / normal = settings.voiceVol 0 / 0,45 / 1; voz en 0 no habla). Casillas de accesibilidad: alto contraste (settings.contrast), ayuda para daltonismo (settings.colorblind, ya existía) y movimiento reducido (settings.calm).

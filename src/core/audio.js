@@ -6,9 +6,11 @@ let voice = null;
 export function unlock() {
   // Safari solo permite sonido tras un toque del niño.
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
-  ctx?.resume?.();
+  try { ctx?.resume?.()?.catch?.(() => {}); } catch {}
   pickVoice();
 }
+// Primer toque en cualquier sitio: despierta el audio (iOS lo suspende hasta un gesto).
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', unlock, { once: true, capture: true });
 
 function pickVoice() {
   const vs = speechSynthesis?.getVoices?.() || [];
@@ -17,14 +19,25 @@ function pickVoice() {
 }
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = pickVoice;
 
-export function say(text) {
+// Último momento en que se dijo cada frase clave (para no repetir sin parar).
+const lastSaid = {};
+// say(texto, { key, gap, soft }): gap (ms) = no repetir esa key antes de ese tiempo;
+// soft = no corta una frase que ya está sonando.
+export function say(text, opts = {}) {
   const s = save.get().settings;
   if (!s.voice || !(s.voiceVol > 0) || !('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'es-ES'; if (voice) u.voice = voice;
-  u.rate = 0.92; u.pitch = 1.15; u.volume = Math.min(1, s.voiceVol ?? 1);
-  speechSynthesis.speak(u);
+  const k = opts.key || text, now = Date.now();
+  if (opts.gap && now - (lastSaid[k] || 0) < opts.gap) return;
+  try {
+    if (opts.soft && speechSynthesis.speaking) return;
+    lastSaid[k] = now;
+    if (!voice) pickVoice();
+    speechSynthesis.cancel(); // una frase nueva sustituye a la anterior
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-ES'; if (voice) u.voice = voice;
+    u.rate = 0.92; u.pitch = 1.15; u.volume = Math.min(1, Math.max(0, s.voiceVol ?? 1));
+    speechSynthesis.speak(u);
+  } catch {}
 }
 
 const SOUNDS = {

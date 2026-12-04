@@ -7,7 +7,7 @@ import { icon } from './hotbar.js';
 export const KINDS = ['fruta', 'seta', 'concha', 'gema'];
 export const EMOJI = { fruta: '🍎', seta: '🍄', concha: '🐚', gema: '💎' };
 export const UNLOCK = { fruta: B.CANDY, seta: B.MUSH, concha: B.PEARL, gema: B.CRYSTAL };
-const NUM = ['Una', 'Dos', 'Tres', 'Cuatro', '¡Cinco!'], PER = 6, PIPS = 5;
+const NUM = ['¡Una!', '¡Dos!', '¡Tres!', '¡Cuatro!', '¡Cinco!'], PER = 6, PIPS = 5;
 const pad = n => String(n).padStart(2, '0');
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hash = (x, z, s) => { let h = (Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s, 1274126177)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -142,7 +142,7 @@ export function createCollect({ scene, world, camera, player, host, atlas, save,
     help.idle = 0;
     save.update(s => { s.garden.taken.push(it.id); s.garden.bag[kind] = (s.garden.bag[kind] || 0) + 1; });
     const n = gs().bag[kind], block = UNLOCK[kind];
-    sfx('pop'); say(NUM[(n - 1) % PIPS]);
+    sfx('pop'); say(NUM[(n - 1) % PIPS], { key: 'count', gap: 1500, soft: true });
     // El objeto vuela hacia su hueco de la mochila.
     v3.set(it.x, it.y, it.z).project(camera);
     const w = host.clientWidth, h = host.clientHeight, [tx, ty] = slotPos(k), sx = v3.z < 1 ? (v3.x * .5 + .5) * w : w / 2, sy = v3.z < 1 ? (1 - (v3.y * .5 + .5)) * h : h - 60;

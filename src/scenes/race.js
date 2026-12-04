@@ -262,7 +262,7 @@ export function mount(root) {
     if (acc >= .5) { stats.fps = Math.round(frames / acc); stats.drawCalls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles; acc = 0; frames = 0; }
   }
   raf = requestAnimationFrame(frame);
-  setTimeout(() => { if (!dead && mode === 'garage') say('Elige tu color'); }, 500);
+  setTimeout(() => { if (!dead && mode === 'garage') say('¡Elige tu color!'); }, 500);
   timer = setTimeout(announceNew, 1800);
 
   return () => {
