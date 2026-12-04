@@ -4,7 +4,10 @@ import { TS, N } from './textures.js';
 
 const CSS = `
 .wv-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:grid;grid-template-columns:repeat(var(--c,6),80px);gap:8px;padding:14px 14px 10px;border-radius:30px;background:rgba(30,50,80,.38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none}
-@media (orientation:portrait){.wv-bar{grid-template-columns:repeat(var(--cp,4),80px);bottom:220px}}
+@media (orientation:portrait){.wv-bar{grid-template-columns:repeat(var(--cp,4),80px);bottom:220px}.wv-pg{display:none!important}}
+@media (orientation:landscape){.wv-bar.many{display:flex;gap:8px;overflow:hidden;max-width:calc(100% - 460px);padding:26px 0 10px;scroll-behavior:smooth}.wv-bar.many .wv-slot{flex:none}.wv-bar.many .wv-pg{display:flex}}
+.wv-pg{display:none;flex:none;position:sticky;z-index:2;width:80px;height:80px;border-radius:22px;border:4px solid rgba(255,255,255,.85);background:linear-gradient(#fffdf6,#ffeabf);font-size:44px;color:#c0762b;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:none}
+.wv-pg.l{left:0;margin-left:10px}.wv-pg.r{right:0;margin-right:10px}
 .wv-slot{width:80px;height:80px;padding:0;border-radius:22px;border:4px solid rgba(255,255,255,.35);background:rgba(40,62,98,.62);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s,border-color .12s,box-shadow .12s;touch-action:none;-webkit-tap-highlight-color:transparent}
 .wv-slot canvas{width:64px;height:64px;pointer-events:none;image-rendering:pixelated}
 .wv-slot.on{transform:translateY(-12px) scale(1.1);border-color:#ffe066;background:rgba(70,98,150,.85);box-shadow:0 0 0 4px rgba(255,255,255,.9),0 10px 16px rgba(0,0,0,.35)}
@@ -42,16 +45,19 @@ export function createHotbar(host, atlasTex, ids, onPick) {
   const bar = document.createElement('div'); bar.className = 'wv-bar'; isolate(bar);
   const cols = () => { bar.style.cssText = ids.length > 16 ? '--c:9;--cp:5' : ids.length > 12 ? '--c:8;--cp:5' : ''; }; cols(); // más bloques: filas más anchas
   const atlas = atlasTex.image, slots = new Map();
+  const mkPg = (cls, txt, dir) => { const b = document.createElement('button'); b.className = 'wv-pg ' + cls; b.textContent = txt; b.setAttribute('aria-label', dir < 0 ? 'Antes' : 'Después'); b.addEventListener('pointerdown', e => { e.preventDefault(); bar.scrollBy({ left: dir * 5 * 88 }); }); return b; };
+  const pgL = mkPg('l', '◀', -1), pgR = mkPg('r', '▶', 1); // en horizontal, una sola fila con flechas
+  const many = () => bar.classList.toggle('many', ids.length > 6);
   const addSlot = id => {
     const s = document.createElement('button'); s.className = 'wv-slot'; s.setAttribute('aria-label', BLOCKS[id].name);
     s.append(icon(atlas, id)); s.addEventListener('pointerdown', e => { e.preventDefault(); onPick(id); });
-    bar.append(s); slots.set(id, s);
+    pgR.parentNode === bar ? pgR.before(s) : bar.append(s); slots.set(id, s);
   };
-  for (const id of ids) addSlot(id);
+  bar.append(pgL, pgR); for (const id of ids) addSlot(id); many();
   host.append(bar);
   return {
     select(id) { for (const [k, s] of slots) s.classList.toggle('on', k === id); },
-    add(id) { if (!slots.has(id)) { if (!ids.includes(id)) ids.push(id); addSlot(id); cols(); } }, // bloque nuevo desbloqueado
+    add(id) { if (!slots.has(id)) { if (!ids.includes(id)) ids.push(id); addSlot(id); cols(); many(); } }, // bloque nuevo desbloqueado
     glow(id) { for (const [k, s] of slots) s.classList.toggle('hint', k === id); }, // brillo de ayuda
     dispose() { bar.remove(); st.remove(); },
   };

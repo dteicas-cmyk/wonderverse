@@ -4,6 +4,7 @@ import { el, backBtn } from '../core/ui.js';
 import { go } from '../core/router.js';
 import { say, sfx } from '../core/audio.js';
 import * as save from '../core/save.js';
+import * as adapt from '../core/adapt.js';
 import { MILESTONES, totalStars, has as hasReward, pending as pendingRewards, grant } from '../core/rewards.js';
 import { createAtlas } from '../blocks/textures.js';
 import { createSky } from '../race/sky.js';
@@ -186,12 +187,12 @@ export function mount(root) {
     if (mode !== 'garage') return; mode = 'switching';
     swap(() => {
       applyTheme(COURSES[COURSE].theme || 'test');
-      track = buildTrack(THREE, COURSES[COURSE], atlas, scene);
+      track = buildTrack(THREE, COURSES[COURSE], atlas, scene, { easy: !!save.get().settings.easy });
       if (track.friend) { friend = createFriend(THREE, sel.friend); friend.root.position.set(track.friend.x, track.friend.y, -track.friend.d); friend.root.scale.setScalar(1.15); scene.add(friend.root); }
       track.group.visible = true; garage.visible = false; ui.style.display = 'none'; root.querySelector('.corner.tl').style.display = '';
       robot.root.rotation.y = 0; robot.root.scale.setScalar(.9);
       input = new RaceInput(host);
-      runner = createRunner(THREE, { camera, robot, track, fx, lines, input, shadow, bubble, sfx, say, on: { onState: st => { if (st === 'ready') friend?.reset(); else if (st === 'finish' && friend) rescue(); }, onStar: n => { hudN.textContent = n; hud.animate?.([{ transform: 'translateX(-50%) scale(1.25)' }, { transform: 'translateX(-50%) scale(1)' }], 220); }, onFinish: showEnd } });
+      runner = createRunner(THREE, { tune: adapt.raceTune, camera, robot, track, fx, lines, input, shadow, bubble, sfx, say, on: { onState: st => { if (st === 'ready') friend?.reset(); else if (st === 'finish' && friend) rescue(); }, onStar: n => { hudN.textContent = n; hud.animate?.([{ transform: 'translateX(-50%) scale(1.25)' }, { transform: 'translateX(-50%) scale(1)' }], 220); }, onFinish: showEnd } });
       runner.setAspect(aspect); hudN.textContent = '0'; hud.style.display = 'flex'; end.style.display = 'none'; mode = 'run';
     });
   }
@@ -204,6 +205,7 @@ export function mount(root) {
   }
   function showEnd(n) {
     const tot = track.stars.length, best = save.get().race?.stars?.[COURSE] || 0, rec = n > best;
+    adapt.record('race', (runner?.S.fallsTotal || 0) <= 2); // la carrera adapta la dificultad (nunca quita estrellas)
     save.update(s => { s.race = { ...(s.race || {}), stars: { ...(s.race?.stars || {}), [COURSE]: Math.max(best, n) } }; });
     endStar.replaceChildren(el('span', { textContent: '⭐' }), el('span', { textContent: `${n}/${tot}` }), ...(rec && n > 0 ? [el('span', { textContent: '🏆', style: 'font-size:70px' })] : []), ...(friend ? [el('span', { innerHTML: friendSvg(84, COURSE), style: 'display:flex' })] : []));
     if (friend) say('¡Lo has conseguido!');

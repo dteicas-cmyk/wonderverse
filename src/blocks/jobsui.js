@@ -109,7 +109,7 @@ export function createJobs({ scene, world, camera, player, host, atlas, save, sa
     refreshFace();
     if (!hatched()) { wob(jobBtn); say('¡Toca el huevo en la plaza!'); return; }
     if (job) { request(); return; } // ya hay uno: se repite la petición
-    const b = bs(), lvl = adapt.level('jobs'), size = Math.max(1, Math.min(3, lvl - (b.easy ? 1 : 0))), seq = b.jobSeq | 0;
+    const b = bs(), lvl = adapt.level('jobs'), size = save.get().settings.easy ? 1 : Math.max(1, Math.min(3, lvl - (b.easy ? 1 : 0))), seq = b.jobSeq | 0;
     let site = null, kind = KINDS[seq % 3];
     for (const k of [kind, 'casita', 'torre']) { site = planSite(world, k, size, player); if (site) { kind = k; break; } }
     if (!site) { wob(jobBtn); sfx('try'); return; }

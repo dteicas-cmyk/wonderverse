@@ -20,3 +20,9 @@ export function record(gameId, success, maxLevel = 3) {
   });
   return { level: entry(gameId).level, helped };
 }
+
+// Parámetros de carrera según el nivel adaptativo y el modo fácil (de padres).
+export function raceTune() {
+  const easy = !!save.get().settings.easy, lvl = level('race');
+  return { easy, vmax: easy ? 8 : [9.5, 10.5, 11][Math.min(3, Math.max(1, lvl)) - 1], bridgeAfter: easy ? 1 : 3 };
+}

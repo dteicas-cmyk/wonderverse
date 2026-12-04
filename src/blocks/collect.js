@@ -139,6 +139,7 @@ export function createCollect({ scene, world, camera, player, host, atlas, save,
 
   function collect(i) {
     const it = items[i], k = it.k, kind = it.kind;
+    help.idle = 0;
     save.update(s => { s.garden.taken.push(it.id); s.garden.bag[kind] = (s.garden.bag[kind] || 0) + 1; });
     const n = gs().bag[kind], block = UNLOCK[kind];
     sfx('pop'); say(NUM[(n - 1) % PIPS]);
@@ -151,9 +152,15 @@ export function createCollect({ scene, world, camera, player, host, atlas, save,
     if (n >= PIPS && !save.get().unlocked.includes(block)) { save.update(s => { if (!s.unlocked.includes(block)) s.unlocked.push(block); }); later(() => celebrate(block), 1300); }
   }
 
+  // Ayuda: tras ~20 s sin coger nada (o siempre en modo fácil) una columna de luz y una flechita señalan lo más cercano.
+  const bGeo = new THREE.CylinderGeometry(.22, .22, 7, 10, 1, true), bMat = new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(bGeo, bMat), aGeo = new THREE.ConeGeometry(.28, .5, 4), aMat = new THREE.MeshBasicMaterial({ color: 0xffd23f });
+  const arrow = new THREE.Mesh(aGeo, aMat); arrow.rotation.x = Math.PI; beam.frustumCulled = arrow.frustumCulled = false; beam.visible = arrow.visible = false; scene.add(beam, arrow);
+  const help = { idle: 0, on: false, target: -1, said: -99 };
+  const nearest = () => { let b = -1, bd = 1e9; for (let i = 0; i < items.length; i++) { if (taken(i)) continue; const it = items[i], d = (it.x - player.x) ** 2 + (it.z - player.z) ** 2; if (d < bd) { bd = d; b = i; } } return b; };
   const REACH2 = 4.5 * 4.5;
   return {
-    items, get bag() { return gs().bag; }, get taken() { return gs().taken; }, collectAt: collect, day: today,
+    help, items, get bag() { return gs().bag; }, get taken() { return gs().taken; }, collectAt: collect, day: today,
     // Un toque en el botón: coge lo más cercano al alcance; si no hay nada, el botón se menea (devuelve false).
     grab() {
       let b = -1, bd = REACH2;
@@ -161,6 +168,14 @@ export function createCollect({ scene, world, camera, player, host, atlas, save,
       if (b < 0) return false; collect(b); return true;
     },
     update(dt, time) {
+      help.idle += dt;
+      const easy = !!save.get().settings.easy, want = easy || help.idle > 20, tgt = want ? nearest() : -1;
+      help.on = tgt >= 0; help.target = tgt; beam.visible = arrow.visible = help.on;
+      if (help.on) {
+        const it = items[tgt]; beam.position.set(it.x, it.y + 2.6, it.z); beam.scale.x = beam.scale.z = .8 + .25 * Math.sin(time * 4);
+        arrow.position.set(it.x, it.y + .95 + Math.abs(Math.sin(time * 3)) * .3, it.z); arrow.rotation.y = time * 2;
+        if (time - help.said > 25) { help.said = time; say('¡Mira, allí!'); }
+      }
       for (let i = 0; i < items.length; i++) {
         const it = items[i], tk = taken(i), m = meshes[it.k];
         if (!tk) { // caminar cerca basta para cogerlo
@@ -180,6 +195,7 @@ export function createCollect({ scene, world, camera, player, host, atlas, save,
     dispose() {
       timers.forEach(clearTimeout); anims.forEach(a => a.cancel()); document.querySelectorAll('.wv-bag').forEach(n => n.remove()); nodes.forEach(n => n.remove()); st.remove();
       for (const m of [...meshes, sparks]) { scene.remove(m); m.dispose(); }
+      scene.remove(beam, arrow); bGeo.dispose(); bMat.dispose(); aGeo.dispose(); aMat.dispose();
       geos.forEach(g => g.dispose()); mat.dispose(); spGeo.dispose(); spMat.dispose();
     },
   };

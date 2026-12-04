@@ -106,7 +106,7 @@ COURSES.mush = {
   ],
 };
 
-export function buildTrack(THREE, course, atlas, scene) {
+export function buildTrack(THREE, course, atlas, scene, opts = {}) {
   const T = { course, segs: [], bridges: [], stars: [], springs: [], turbos: [], cps: [], finish: course.finish, disposables: [] };
   const group = new THREE.Group(); scene.add(group); T.group = group;
   const tb = new Builder(), db = new Builder();
@@ -243,7 +243,7 @@ export function buildTrack(THREE, course, atlas, scene) {
     const bb = new Builder(); bb.slab(x0, x1, -.6, 0, -d1, -d0, 18, 18, 1.5); const g = bb.build(THREE); T.disposables.push(g);
     const m = new THREE.Mesh(g, tm); m.position.y = top; m.scale.y = .01; group.add(m); br.mesh = m; return br;
   };
-  T.monsters = createMonsters(THREE, course, T, group);
+  T.monsters = createMonsters(THREE, course, T, group, opts);
   T.dispose = () => { T.monsters.dispose(); scene.remove(group); T.disposables.forEach(o => o.dispose?.()); };
   return T;
 }

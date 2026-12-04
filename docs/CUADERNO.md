@@ -1,13 +1,22 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 16: ayuda ante frustración y opción más fácil en todo el juego (ver docs/PLAN.md).
-Notas de la Noche 15:
-- Premios en src/core/rewards.js (MILESTONES: 40 queso, 100 hielo, 170 traje, 240 seta; total = suma de save.race.stars). Para añadir un hito, solo una línea ahí (+ bloque en world.js/textures.js/VOICE de build.js si es bloque).
-- Pendiente: probar con Ian en el iPad real; el traje no se ve aún en la carrera ni en la isla (solo plaza y "A construir"); los premios se dan solo al entrar al garaje.
-- Para Noche 16 siguen pendientes de la Noche 10: la mascota no se ve en el jardín; deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, salir y entrar lo arregla (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
-- Para probar: scratchpad n15.js (puerto 8415, siembra guardado con estrellas; ver premios, traje, bloques colocados).
+Noche 17: accesibilidad (daltonismo, volumen, contraste) (ver docs/PLAN.md).
+Pendiente de noches anteriores:
+- Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
+- La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, salir y entrar lo arregla (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
+- Para probar: scratchpad n16.js (puerto 8516; modo fácil, carreras, jardín, barra de bloques).
 ## Historial
+
+### 2026-12-04 · Noche 16 · Ayuda ante frustración y modo fácil
+- Arreglo tras revisión: en la barra horizontal la flecha ▶ salía junto a ◀; ahora va al final (hotbar.js, comprobado con captura).
+- Zona de padres: casilla "Modo fácil" (save.settings.easy). Efectos: carreras con velocidad máxima 8 m/s (en vez de 11), puente de ayuda tras 1 caída (en vez de 3), monstruos 35 % más pequeños y a mitad de velocidad, encargos de la mascota siempre del tamaño más pequeño y objetos del jardín siempre señalados.
+- Carreras: adapt.raceTune() da vmax según el nivel (1: 9,5 / 2: 10,5 / 3: 11) o 8 en modo fácil; al terminar, adapt.record('race', caídas <= 2). 2 caídas en 40 s: la voz dice "¡Tú puedes!" y aparece el puente en ese hueco (calma). Caer nunca quita estrellas.
+- Jardín: tras 20 s sin coger nada (o siempre en modo fácil) columna de luz y flechita saltarina sobre lo más cercano y la voz dice "¡Mira, allí!" (cada 25 s como mucho). Coger algo reinicia el contador.
+- Encargo de puente: solo si hay estanque a menos de 22 bloques; si no, casita o torre (ya existía el cambio, se ha acortado la distancia).
+- Barra de bloques en horizontal: con más de 6 bloques pasa a una sola fila con flechas de 80 px (◀ ▶, avanzan 5 bloques); en vertical sigue en rejilla.
+- Archivos: adapt.js, save.js, parents.js, runner.js, track.js, monster.js, race.js, collect.js, jobs.js, jobsui.js, hotbar.js; sw.js VERSION wv-0.16.0 (sin archivos nuevos).
+- Probado (Playwright 1180x820 y 820x1180 táctil): modo fácil se guarda desde padres; vmax 8 y puente tras 1 caída; normal vmax 9,5, puente en la 2.ª caída con calma, estrellas intactas; la meta registra games.race; baliza del jardín falsa al principio y activa tras 21 s, se reinicia al coger; barra con 22 bloques en una fila (720 px, flechas 80x80) y desplazamiento; puente lejos del estanque devuelve null; 0 errores de consola, 0 peticiones fallidas. Captura: scratchpad/ayuda-jardin.png. La captura de la barra salió en blanco (render lento); medidas por DOM correctas, sin revisar a ojo.
 
 ### 2026-12-04 · Noche 15 · Recompensas de estrellas
 - Camino de premios en el garaje (arriba, solo iconos y números): ⭐ con el total y 4 regalos con barra que se llena: 40 🧀 bloque de queso, 100 🧊 bloque de hielo, 170 🧑‍🚀 traje espacial, 240 🍄 bloque de seta. Fijo y sin azar; se da una sola vez.

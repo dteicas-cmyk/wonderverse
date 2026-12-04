@@ -19,12 +19,15 @@ function panel(root) {
   const limit = el('select');
   for (const m of [15, 20, 30, 45, 60]) limit.append(el('option', { value: m, textContent: `${m} min`, selected: m === s.settings.dailyLimitMin }));
   limit.onchange = () => save.update(x => { x.settings.dailyLimitMin = +limit.value; });
+  const easy = el('input', { type: 'checkbox', checked: !!s.settings.easy, style: 'width:28px;height:28px;vertical-align:middle;margin-right:10px' });
+  easy.onchange = () => save.update(x => { x.settings.easy = easy.checked; });
   const file = el('input', { type: 'file', accept: 'application/json,.json', style: 'display:none' });
   file.onchange = async () => { try { await save.importBackup(file.files[0]); alert('Copia recuperada'); } catch { alert('Ese archivo no es una copia válida'); } };
   root.append(
     el('h1', { textContent: 'Zona de padres' }),
     el('p', { textContent: `Tiempo jugado hoy: ${session.playedToday()} min` }),
     el('p', {}, 'Límite diario: ', limit),
+    el('p', {}, el('label', {}, easy, 'Modo fácil: carreras más lentas, puente de ayuda tras 1 caída, monstruos más pequeños y lentos, encargos pequeños y objetos del jardín siempre señalados')),
     el('p', { textContent: 'Safari puede borrar los datos si la app no se usa en semanas. Guarda una copia de vez en cuando.' }),
     el('div', {},
       el('button', { textContent: '💾 Guardar copia', onclick: () => save.exportBackup() }),

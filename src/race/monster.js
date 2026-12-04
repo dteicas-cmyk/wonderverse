@@ -36,14 +36,15 @@ function buildGeo(THREE, tint) {
 }
 
 // Crea los monstruos de una pista: course.monsters = [[d, x, amplitud]]
-export function createMonsters(THREE, course, track, group) {
+export function createMonsters(THREE, course, track, group, opts = {}) {
+  const KS = opts.easy ? .65 : 1, KT = opts.easy ? .5 : 1; // modo fácil: más pequeños y lentos
   const list = course.monsters || [], tint = TINTS[course.theme] || TINTS.test;
   if (!list.length) return { list: [], interact() {}, update() {}, reset() {}, dispose() {} };
   const geo = buildGeo(THREE, tint), mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1a30 });
   const ms = list.map(([d, x0, amp = .8], i) => {
     const seg = track.segs.find(s => d >= s.d0 && d <= s.d1), mesh = new THREE.Mesh(geo, mat);
     mesh.scale.setScalar(.9); group.add(mesh);
-    return { d, x0, amp, y: seg ? seg.top : 0, mesh, x: x0, ph: i * 2.1, bumps: 0, gone: false, goneT: 0, jumped: false, wave: 0, bounce: 0, cx: x0 };
+    return { d, x0, amp: amp * KS, y: seg ? seg.top : 0, mesh, x: x0, ph: i * 2.1, bumps: 0, gone: false, goneT: 0, jumped: false, wave: 0, bounce: 0, cx: x0 };
   });
   const api = {
     list: ms,
@@ -54,10 +55,10 @@ export function createMonsters(THREE, course, track, group) {
         if (m.gone) m.goneT = Math.min(1, m.goneT + dt * 1.2);
         const k = m.goneT, e = k * k * (3 - 2 * k), side = m.x0 >= (track.segs.find(s => m.d >= s.d0 && m.d <= s.d1)?.cx ?? 0) ? 1 : -1;
         m.cx = m.x0 + side * 1.6 * e; // al apartarse, se corre hacia un lado
-        m.x = m.cx + (m.gone ? 0 : Math.sin(t * .75 + m.ph) * m.amp);
+        m.x = m.cx + (m.gone ? 0 : Math.sin(t * .75 * KT + m.ph) * m.amp);
         if (m.wave > 0) m.wave -= dt; if (m.bounce > 0) m.bounce -= dt;
         const hop = Math.abs(Math.sin(t * 2.6 + m.ph)) * .1 + (m.bounce > 0 ? Math.sin(m.bounce / .5 * Math.PI) * .45 : 0) + (m.wave > 0 ? Math.abs(Math.sin(m.wave * 9)) * .5 : 0);
-        const sq = 1 + Math.sin(t * 5.2 + m.ph) * .03, sc = .9 * (1 - .55 * e);
+        const sq = 1 + Math.sin(t * 5.2 + m.ph) * .03, sc = .9 * KS * (1 - .55 * e);
         m.mesh.position.set(m.x, m.y + hop, -m.d); m.mesh.scale.set(sc / sq, sc * sq, sc / sq);
         m.mesh.rotation.z = m.wave > 0 ? Math.sin(m.wave * 12) * .18 : Math.sin(t * .75 + m.ph) * .06;
         m.mesh.rotation.y = Math.sin(t * .5 + m.ph) * .15;

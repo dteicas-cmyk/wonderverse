@@ -65,7 +65,7 @@ const finish = (kind, size, t, ox, oy, oz) => ({
 export function planSite(world, kind, size, p) {
   if (kind === 'puente') {
     const t = template(kind, size), oy = SEA + 1, L = t.w, ox0 = POND.x - (L === 8 ? 4 : 3), oz0 = POND.z - (t.d - 1);
-    if (Math.hypot(POND.x - p.x, POND.z - p.z) > 34) return null;
+    if (Math.hypot(POND.x - p.x, POND.z - p.z) > 22) return null; // sin estanque cerca: se cambia por casita o torre
     for (const [a, b] of [[0, 0], [0, 1], [-1, 0], [1, 0], [0, -1], [-1, 1], [1, 1]]) {
       const ox = ox0 + a, oz = oz0 + b;
       if (!t.cells.every(([x, y, z]) => free(world, ox + x, oy + y, oz + z))) continue;

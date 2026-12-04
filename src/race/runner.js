@@ -6,7 +6,7 @@ const GAPCOL = [0xffe27a, 0xffffff, 0xff9ad0, 0x7ff6ff];
 
 export function createRunner(THREE, o) {
   const { camera, robot, track: T, fx, lines, input, shadow, bubble, sfx, say } = o;
-  const S = { state: 'ready', d: 0, x: 0, y: 0, vy: 0, grounded: true, base: V0, speed: V0, boostT: 0, springT: 0, readyT: 0, cp: 0, stars: 0, falls: {}, lastSeg: 0, coyote: 0, holdT: 0, yoff: 0, cd: 0, finishT: 0, bT: 0, time: 0, bridges: 0, fallsTotal: 0, helped: false };
+  const S = { state: 'ready', d: 0, x: 0, y: 0, vy: 0, grounded: true, base: V0, speed: V0, boostT: 0, springT: 0, readyT: 0, cp: 0, stars: 0, falls: {}, lastSeg: 0, coyote: 0, holdT: 0, yoff: 0, cd: 0, finishT: 0, bT: 0, time: 0, bridges: 0, fallsTotal: 0, helped: false, vmax: VMAX, bridgeAfter: 3, fallT: [], calm: false };
   const B = { d0: 0, x0: 0, y0: 0, d1: 0, x1: 0, y1: 0, dur: 1.9 }; // trayecto de la burbuja
   const R = { lo: 0, hi: 0 }, dummy = new THREE.Object3D();
   let camX = 0, camY = 0, fov = 60, aspect = 1.4, callbacks = o.on || {};
@@ -29,6 +29,7 @@ export function createRunner(THREE, o) {
     return best;
   }
   function reset() {
+    const tn = o.tune?.() || {}; S.vmax = tn.vmax || VMAX; S.bridgeAfter = tn.bridgeAfter || 3; S.fallT = []; S.calm = false;
     T.resetStars(); T.monsters?.reset(); S.mcd = 0; S.stars = 0; S.cp = 0; S.falls = {}; S.fallsTotal = 0; S.helped = false;
     spawn(0); S.vy = 0; S.grounded = true; S.base = V0; S.speed = V0; S.boostT = S.springT = 0; S.state = 'ready'; S.readyT = .9; S.yoff = 0; S.finishT = 0; S.done = false; S.helpT = 0;
     bubble.visible = false; camX = S.x * .65; camY = S.y; input.jumpQ = 0; callbacks.onStar?.(0); callbacks.onState?.('ready');
@@ -44,7 +45,10 @@ export function createRunner(THREE, o) {
     sfx('bubble'); bubble.visible = true; S.vy = 0;
     // ¿3 caídas en el mismo hueco? -> aparece un puente de ayuda
     const g = S.lastSeg; S.falls[g] = (S.falls[g] || 0) + 1;
-    if (S.falls[g] >= 3 && g >= 0 && !T.bridges[g]) { const br = T.addBridge(g); if (br) { S.bridges++; S.helped = true; br.age = 0; S.helpT = .9; } }
+    // 2 caídas seguidas en poco tiempo: momento de calma con voz y puente en el siguiente hueco
+    S.fallT.push(S.time); S.fallT = S.fallT.filter(t => S.time - t < 40);
+    const calm = S.fallT.length >= 2; if (calm) { S.calm = true; S.fallT = []; setTimeout(() => say('¡Tú puedes!'), 700); }
+    if ((S.falls[g] >= S.bridgeAfter || calm) && g >= 0 && !T.bridges[g]) { const br = T.addBridge(g); if (br) { S.bridges++; S.helped = true; br.age = 0; S.helpT = .9; } }
     callbacks.onFall?.(g, S.falls[g]);
   }
   function endBubble() {
@@ -71,7 +75,7 @@ export function createRunner(THREE, o) {
     input.tick(dt);
     // Velocidad: sube suave hasta VMAX; turbo y muelle dan un empujón temporal
     if (!fin) {
-      S.base = Math.min(VMAX, S.base + ACC * dt); if (S.boostT > 0) S.boostT -= dt; if (S.springT > 0) S.springT -= dt;
+      S.base = Math.min(S.vmax, S.base + ACC * dt); if (S.boostT > 0) S.boostT -= dt; if (S.springT > 0) S.springT -= dt;
       let sp = S.base + (S.boostT > 0 ? BOOST * Math.min(1, S.boostT / .5) : 0); if (S.springT > 0 && sp < SPRING_MIN) sp = SPRING_MIN;
       S.speed = sp;
     } else S.speed = Math.max(0, S.speed - S.speed * 2.6 * dt - 1.2 * dt);
