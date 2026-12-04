@@ -1,5 +1,5 @@
 ## Próxima tarea
-V1 terminada: Diego la prueba en el iPad con Ian y decide si pasar a la V1.1 (y al multijugador). No empezar nada nuevo sin su visto bueno.
+V1.1 aprobada por Diego (2026-12-04): mejorar mucho el mundo de bloques (ver "Plan de la V1.1" en docs/PLAN.md). Siguiente: Noche 1.1-1 (diseño y estructura del mundo grande, modelo potente).
 Pendiente de noches anteriores:
 - Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
 - La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, desde la Noche 20 la escena se vuelve a montar sola (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.

@@ -43,3 +43,34 @@ Diego quiere que puedan jugar hasta 4 niños a la vez, **cada uno en su iPad** (
 - Va después de la V1, como escalón propio. Necesita conexión entre iPads y algo de servidor: es una excepción a la regla "sin red", decidida por Diego.
 - Antes de programarlo: propuesta sencilla a Diego (cómo se conectan los iPads, qué datos viajan, privacidad sin cuentas ni nombres, coste) y su visto bueno.
 - Mientras tanto, la V1 no se programa pensando en red, pero conviene no cerrar puertas (estado del mundo y del robot separado del dibujo).
+
+---
+
+# Plan de la V1.1 — mundo de bloques mucho más completo (aprobado por Diego 2026-12-04)
+Diego: "lo principal es mejorar [el juego de construcción], que sea muy completo: materiales, el pico, más submundos, más biomas. Prefiero que te centres en mejorar el juego de construcción que en ampliar a más juegos."
+No se añaden juegos nuevos. Carreras y plaza se quedan como están (solo arreglos). Estilo y nombres propios: nada copiado de Minecraft (texturas dibujadas por código o CC0).
+Reglas de siempre: iconos y voz, botones ≥ 80 px, sin límites de tiempo, fallar no quita nada, sin red.
+Ideas base (para un niño de 6 años): los bloques básicos siguen siendo infinitos; los materiales especiales se consiguen picando. El pico nunca se rompe. Nada da miedo (sin monstruos hostiles, la noche es suave).
+
+| Noche | Tarea | Modelo |
+|---|---|---|
+| 1.1-1 | Diseño y estructura: mundo mucho más grande por trozos (cargar/descargar alrededor del jugador), guardado de cambios por trozo, varios mundos (id de mundo) | O |
+| 1.1-2 | Biomas: pradera, bosque, desierto, nieve, bosque de setas, playa; montañas y ríos | S |
+| 1.1-3 | Materiales nuevos: carbón, hierro, oro, gema azul, cristal rosa, arena roja, nieve, hielo, cactus, arcilla, lana de colores (texturas por código) | S |
+| 1.1-4 | El pico: picar tarda según el material (con grietas y sonido); picos de madera, piedra, hierro y gema, cada uno más rápido; nunca se rompe | S |
+| 1.1-5 | Mochila de materiales con cantidades: picar da el material; los especiales se gastan al ponerlos, los básicos son infinitos | S |
+| 1.1-6 | Mesa de trabajo con iconos: recetas sencillas (pico, antorcha, puerta, cofre, cama, cristal…), se ve qué falta | S |
+| 1.1-7 | Cuevas bajo tierra con minerales, y antorchas que iluminan | S |
+| 1.1-8 | Puertas, escaleras, cofres para guardar cosas y camas | S |
+| 1.1-9 | Animales amables (ovejas, vaquitas, pollitos, peces) que pasean; dar de comer y que te sigan | S |
+| 1.1-10 | Revisión intermedia (rendimiento en iPad con el mundo grande) | O |
+| 1.1-11 | Día y noche suave (estrellas y luna; las antorchas lucen) y lluvia/nieve según el bioma | S |
+| 1.1-12 | Portales y primer submundo: el mundo subterráneo (cuevas enormes, lava que no hace daño, setas que brillan) | S |
+| 1.1-13 | Segundo submundo: islas en el cielo (nubes, cascadas, plumas para planear) | S |
+| 1.1-14 | Tercer submundo: la luna de bloques (gravedad baja, cráteres, rocas espaciales, vistas de la Tierra) | S |
+| 1.1-15 | La mascota acompaña en todos los mundos; encargos nuevos con los materiales nuevos | S |
+| 1.1-16 | Mapa sencillo y "volver a casa" con un botón; ayuda para encontrar materiales | S |
+| 1.1-17 | Textos de voz, sonidos y accesibilidad de todo lo nuevo | H |
+| 1.1-18 | Pruebas completas en tamaño iPad y arreglos | S |
+| 1.1-19 | Revisión final con el modelo potente | O |
+| — | Diego prueba y da (o no) el visto bueno para la V1.2 | — |
