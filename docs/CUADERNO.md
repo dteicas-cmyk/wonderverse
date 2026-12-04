@@ -1,5 +1,5 @@
 ## Próxima tarea
-Noche 19: pruebas completas en tamaño iPad y arreglos (ver docs/PLAN.md).
+Noche 20: revisión final con el modelo potente (ver docs/PLAN.md).
 Pendiente de noches anteriores:
 - Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
 - La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, salir y entrar lo arregla (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
@@ -8,6 +8,14 @@ Pendiente de noches anteriores:
 - Noche 18: la voz de iOS (es-ES) no se ha oído en pruebas automáticas; comprobar en el iPad real que la voz suena tras el primer toque y que la voz elegida es la correcta.
 
 ## Historial
+
+### 2026-12-04 · Noche 19 · Pruebas completas
+- Probado con Playwright (scratchpad n19.js, puerto 8819) a 1180x820 y 820x1180 táctil, partida NUEVA: inicio, plaza (romper el huevo con 3 toques, 3 juegos visibles), volver a la isla, A construir (poner y quitar bloque, deshacer, pedir y dejar encargo), jardín (recoger un objeto), garaje (elegir color, carrera del queso hasta la meta con el robot por los ganchos, estrellas y amiguito guardados), regalo (queso con 45 estrellas), pantalla de padres (pregunta, ajustes activados, "Guardar copia" descarga un JSON válido) y recarga: todo se conserva (mascota, color, estrellas, premio, ajustes).
+- Partidas antiguas ({version:1} con solo mascota, sin race/settings/rewards, y con build/garden/race/settings/robot a null): cargan sin errores y entran en plaza, jardín, construir, cohete y padres.
+- Consola: 0 errores/avisos, 0 peticiones fallidas en las 3 tandas. Rendimiento (swiftshader, sin GPU): construir 32-34 llamadas de dibujo, jardín 20-22, carrera 23-27; fps 20-58 según la máquina de pruebas (no es el iPad).
+- sw.js: los 70 archivos de FILES existen y todo .js de src/ (y sus import relativos) está en FILES. Nada que arreglar, no se ha tocado código ni VERSION (sigue wv-0.18.0).
+- Fallos encontrados: ninguno real. Solo detalles de mi script (el premio se concede unos segundos después de entrar al garaje, no al instante; la plaza no tiene canvas).
+- Capturas: scratchpad n19-isla.png (isla) y n19-vertical.png (garaje en vertical).
 
 ### 2026-12-04 · Noche 18 · Sonidos y voz
 - Revisión de todas las frases (grep say( en src/): arreglados signos de exclamación y frases cortas. Cambios: "¡Hi hi!" -> "¡Ji, ji!"; "¡Hola! Soy tu amigo" -> "¡Hola! ¡Soy tu amigo!"; "¡Hola! Vamos a la isla" -> "¡Hola! ¡Vamos a la isla!"; "Estoy un poco cansado. ¿Descansamos?" -> "¡Estoy un poco cansado! ¿Descansamos?"; "Elige tu color" -> "¡Elige tu color!"; "Mira, he crecido!" -> "¡Mira, he crecido!"; contador del jardín "Una, Dos..." -> "¡Una!, ¡Dos!...". Ninguna frase contiene nombres ni datos de la familia.
