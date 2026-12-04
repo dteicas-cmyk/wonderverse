@@ -1,12 +1,21 @@
-# Cuaderno de progreso
-
 ## Próxima tarea
-Noche 17: accesibilidad (daltonismo, volumen, contraste) (ver docs/PLAN.md).
+Noche 18: sonidos y voz (ver docs/PLAN.md).
 Pendiente de noches anteriores:
 - Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
 - La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, salir y entrar lo arregla (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
 - Para probar: scratchpad n16.js (puerto 8516; modo fácil, carreras, jardín, barra de bloques).
+- Noche 17: revisar a ojo en el iPad real el alto contraste y la ayuda de daltonismo; solo los robotitos del garaje llevan forma (●▲■★◆♥) con la ayuda activa; otros cues solo rojo/verde no se han revisado; el volumen de sonidos usa el multiplicador ya existente (settings.volume), no un nodo maestro aparte.
+
 ## Historial
+
+### 2026-12-04 · Noche 17 · Accesibilidad
+- Zona de padres: "Sonido y voz" con botones de 3 pasos (sonidos: sin sonido / bajo / normal = save.settings.volume 0 / 0,4 / 0,8; voz: sin voz / bajo / normal = settings.voiceVol 0 / 0,45 / 1; voz en 0 no habla). Casillas de accesibilidad: alto contraste (settings.contrast), ayuda para daltonismo (settings.colorblind, ya existía) y movimiento reducido (settings.calm).
+- Clases en <html> aplicadas al arrancar y al cambiar (src/core/access.js, nuevo en FILES; main.js lo llama al inicio): hc, cb, calm. Alto contraste: contornos oscuros y gruesos en botones redondos, sombras más marcadas en textos. Movimiento reducido: sin animaciones CSS (html.calm).
+- Garaje de carreras: con ayuda para daltonismo, cada color lleva una forma (● rojo, ▲ azul, ■ verde, ★ amarillo, ◆ naranja, ♥ morado).
+- Ajustes antiguos siguen cargando (save.migrate rellena los campos nuevos; settings.easy se conserva).
+- Archivos: src/core/access.js (nuevo), save.js, audio.js, main.js, parents.js, race.js, style.css; sw.js VERSION wv-0.17.0.
+- Probado (Playwright 1180x820 y 820x1180 táctil): cada casilla guarda, aplica su clase y persiste tras recargar; los niveles de sonido y voz se guardan; con las tres activas el arranque las aplica; con ellas apagadas no quedan clases; formas en el garaje visibles con ayuda activa; 0 errores de consola, 0 peticiones fallidas. Captura: scratchpad/padres-accesibilidad.png.
+
 
 ### 2026-12-04 · Noche 16 · Ayuda ante frustración y modo fácil
 - Arreglo tras revisión: en la barra horizontal la flecha ▶ salía junto a ◀; ahora va al final (hotbar.js, comprobado con captura).

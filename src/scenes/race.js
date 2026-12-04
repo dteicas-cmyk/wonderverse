@@ -164,7 +164,8 @@ export function mount(root) {
   ui.append(pathBox);
   ui.append(css, row, play, plCol);
   root.append(ui);
-  function paintSel() { COLORS.forEach((c, i) => { const on = c.hex === robot.color; swatches[i].style.transform = on ? 'scale(1.2)' : ''; swatches[i].textContent = on ? '✓' : ''; swatches[i].style.zIndex = on ? 2 : 1; }); }
+  const SHAPES = ['●', '▲', '■', '★', '◆', '♥'];
+  function paintSel() { const cb = document.documentElement.classList.contains('cb'); COLORS.forEach((c, i) => { const on = c.hex === robot.color; swatches[i].style.transform = on ? 'scale(1.2)' : ''; swatches[i].textContent = (cb ? SHAPES[i] : '') + (on ? '✓' : ''); swatches[i].style.zIndex = on ? 2 : 1; }); }
   function pick(c) {
     robot.setColor(c.hex); save.update(s => { s.robot = { color: c.hex }; }); paintSel(); sfx('pop'); say(c.id); spinT = .9;
   }

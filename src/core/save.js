@@ -15,7 +15,7 @@ function fresh() {
     robot: { color: 0x3d8bff }, // robotito de las carreras (color principal)
     race: { stars: {}, friends: {} },  // mejor número de estrellas por pista { cheese: n } y amiguitos rescatados { cheese: true }
     unlocked: [],         // ids de bloques especiales desbloqueados (ver blocks/collect.js)
-    settings: { dailyLimitMin: 30, volume: 0.8, voice: true, colorblind: false, easy: false },
+    settings: { dailyLimitMin: 30, volume: 0.8, voice: true, voiceVol: 1, colorblind: false, contrast: false, calm: false, easy: false },
     playLog: {},          // { 'AAAA-MM-DD': minutos }
   };
 }

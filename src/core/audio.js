@@ -19,11 +19,11 @@ if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = pickVoice;
 
 export function say(text) {
   const s = save.get().settings;
-  if (!s.voice || !('speechSynthesis' in window)) return;
+  if (!s.voice || !(s.voiceVol > 0) || !('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'es-ES'; if (voice) u.voice = voice;
-  u.rate = 0.92; u.pitch = 1.15; u.volume = s.volume;
+  u.rate = 0.92; u.pitch = 1.15; u.volume = Math.min(1, s.voiceVol ?? 1);
   speechSynthesis.speak(u);
 }
 

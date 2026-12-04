@@ -32,7 +32,7 @@ Se quitan "Pinta el camino", "Ordena y cuenta" y la cueva. "Encuentra la pareja"
 | 14 | Monstruo amable y pulido de carreras (velocidad, sonidos, ayuda tras fallos) | S ✅ |
 | 15 ✅ | Recompensas de estrellas: piezas para la isla y traje espacial para la mascota | S |
 | 16 | Ayuda ante frustración y opción más fácil en todo el juego | S ✅ |
-| 17 | Accesibilidad: daltonismo, volumen, contraste | H |
+| 17 | Accesibilidad: daltonismo, volumen, contraste ✅ | H |
 | 18 | Sonidos y voz | H |
 | 19 | Pruebas completas en tamaño iPad y arreglos | S |
 | 20 | Revisión final con el modelo potente | O |

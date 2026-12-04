@@ -1,5 +1,7 @@
 // Arranque de WonderVerse.
 import { register, go } from './core/router.js';
+import { applyAccess } from './core/access.js';
+applyAccess();
 for (const s of ['start', 'island', 'plaza', 'garden', 'build', 'race', 'game', 'rest', 'goodbye', 'parents'])
   register(s, () => import(`./scenes/${s}.js`));
 

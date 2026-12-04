@@ -147,3 +147,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family
   .pet .fx>*{opacity:0}
 }
 .egg-svg{transform:scale(.78);transform-origin:50% 95%}
+
+/* Accesibilidad (Noche 17): alto contraste (html.hc), ayuda para daltonismo (html.cb), movimiento reducido (html.calm) */
+html.hc .big-btn,html.hc .card-btn,html.hc .small-btn,html.hc .mem-face,html.hc .mem-back{border:6px solid #2b2d42;box-shadow:0 0 0 4px #fff,0 0 0 9px #2b2d42,0 10px 0 #2b2d42}
+html.hc .zone .badge{border:5px solid #2b2d42;box-shadow:0 0 0 3px #fff,0 6px 0 #2b2d42}
+html.hc button,html.hc .big-btn,html.hc .parents h1{text-shadow:0 2px 0 #fff,0 0 4px #000,0 0 2px #000}
+html.hc .big-btn{color:#2b2d42}
+html.hc .parents button{border:3px solid #2b2d42;font-weight:800}
+html.hc .scenery .sun{filter:drop-shadow(0 0 4px #2b2d42)}
+html.calm *,html.calm *::before,html.calm *::after{animation:none!important;transition-duration:.01s!important}
+html.calm .pet-svg *{animation:none!important}
