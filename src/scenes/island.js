@@ -3,6 +3,11 @@ import { el, bigBtn } from '../core/ui.js';
 import { go } from '../core/router.js';
 import { sfx, say } from '../core/audio.js';
 import { backdrop, tileImg } from '../core/scenery.js';
+import * as save from '../core/save.js';
+import { friendSvg } from '../race/friend.js';
+
+// Cohete dibujado con código (SVG): cuerpo crema, nariz roja, ventana azul, aletas y llama.
+const ROCKET = `<svg viewBox="0 0 100 130" width="100" height="130" style="pointer-events:none;display:block;overflow:visible"><g class="flame"><path d="M36 100Q50 150 64 100Z" fill="#ff9a1f"/><path d="M42 100Q50 132 58 100Z" fill="#ffe27a"/></g><path d="M30 78 8 108 8 92 20 62Z" fill="#e84a6a"/><path d="M70 78 92 108 92 92 80 62Z" fill="#e84a6a"/><path d="M50 4C72 22 76 60 72 102L28 102C24 60 28 22 50 4Z" fill="#fffdf6" stroke="#e3c996" stroke-width="3"/><path d="M50 4C60 12 67 24 70 36L30 36C33 24 40 12 50 4Z" fill="#ff5f7e"/><circle cx="50" cy="62" r="13" fill="#5aa8f0" stroke="#fff" stroke-width="5"/><circle cx="46" cy="58" r="4" fill="#fff" opacity=".8"/><rect x="28" y="92" width="44" height="10" rx="4" fill="#9aa7cf"/></svg>`;
 
 // Hexágono "pointy-top" de 240x281 px dibujado a TW px de ancho:
 // paso horizontal = TW; paso vertical entre filas = 0.75 * alto del hex (277/240 * TW).
@@ -42,12 +47,26 @@ export function mount(root) {
     // Zona: botón con todo el hexágono como área de toque
     const b = el('button', { className: 'zone', ariaLabel: z.label });
     b.style.cssText = `left:${x - TW * 0.05}px;top:${y - TH * 0.1}px;width:${TW * 1.1}px;height:${TH * 1.1}px;--l:${z.l}s;z-index:${5 + r}`;
-    b.append(el('div', { className: 'art' }, tileImg(z.tile, TW, 0, 0), el('div', { className: 'badge', textContent: z.icon })));
+    const isRocket = z.scene === 'race';
+    const badge = isRocket ? el('div', { className: 'rocket', innerHTML: ROCKET }) : el('div', { className: 'badge', textContent: z.icon });
+    if (isRocket) { // amiguitos rescatados: caritas pequeñas junto al cohete
+      const fr = save.get().race?.friends || {};
+      ['cheese', 'ice', 'mush'].filter(k => fr[k]).forEach((k, i) => badge.append(el('div', { className: 'rfriend', innerHTML: friendSvg(34, k), style: `left:${i % 2 ? 112 : -22}px;top:${72 + Math.floor(i / 2) * 36 + (i % 2) * 6}px` })));
+    }
+    b.append(el('div', { className: 'art' }, tileImg(z.tile, TW, 0, 0), badge));
     b.firstChild.firstChild.style.cssText = '';
     let busy = false;
     b.addEventListener('pointerup', () => {
       if (busy) return; busy = true;
-      sfx('pop'); say(z.label); b.classList.add('pressed');
+      sfx('pop'); say(z.label);
+      if (isRocket) { // el cohete tiembla y despega (~1 s) antes de ir al garaje
+        const rk = badge.firstChild, art = b.firstChild; art.style.animation = 'none'; art.style.zIndex = 30;
+        rk.animate?.([{ transform: 'translate(0,0)' }, { transform: 'translate(-4px,2px) rotate(-3deg)' }, { transform: 'translate(4px,-2px) rotate(3deg)' }, { transform: 'translate(-4px,2px) rotate(-3deg)' }, { transform: 'translate(4px,-2px) rotate(3deg)' }, { transform: 'translate(0,0)' }], { duration: 380 });
+        rk.querySelector('.flame')?.animate?.([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.7)' }], { duration: 160, iterations: 6, direction: 'alternate' });
+        setTimeout(() => { sfx('ok'); (badge.animate?.([{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(-900px) scale(.6)', opacity: 0 }], { duration: 650, easing: 'cubic-bezier(.5,0,1,.6)', fill: 'forwards' })); }, 380);
+        setTimeout(() => go(z.scene), 1050); return;
+      }
+      b.classList.add('pressed');
       setTimeout(() => go(z.scene), 380);
     });
     land.append(b);

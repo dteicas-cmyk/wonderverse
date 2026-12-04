@@ -35,7 +35,8 @@ export function createSky(THREE, o = {}) {
   // Planeta con bandas y luz horneada
   const pg = new THREE.SphereGeometry(80, 40, 24), pp = pg.attributes.position, pc = [], L = new THREE.Vector3(-.5, .6, .6).normalize();
   const earth = o.planet === 'earth', earthC = [0x2b6fd6, 0x4cb86a, 0xd9c98a, 0xf4f8ff].map(c => hexC(THREE, c));
-  const bands = [0xf3b27a, 0xe58a5c, 0xf7d3a1, 0xd9704e, 0xf0c08a].map(c => hexC(THREE, c));
+  const PAL = { ice: [0xe4f6ff, 0x9fd4f5, 0xf8fcff, 0x7fb8e8, 0xc2e4fa], mush: [0xd69cff, 0xff8fd0, 0x9a6cf0, 0xf0b8ff, 0x7fd68a] };
+  const bands = (PAL[o.planet] || [0xf3b27a, 0xe58a5c, 0xf7d3a1, 0xd9704e, 0xf0c08a]).map(c => hexC(THREE, c));
   for (let i = 0; i < pp.count; i++) {
     const nx = pp.getX(i) / 80, ny = pp.getY(i) / 80, nz = pp.getZ(i) / 80;
     const lit = .32 + .78 * Math.max(0, nx * L.x + ny * L.y + nz * L.z);
@@ -53,7 +54,7 @@ export function createSky(THREE, o = {}) {
   for (let i = 0; i < rp.count; i++) { const k = (Math.hypot(rp.getX(i), rp.getY(i)) - 105) / 45, v = .55 + .4 * Math.abs(Math.sin(k * 9)); rc.push(.95 * v, .8 * v, .6 * v); }
   rg.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
   const rm = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide, transparent: true, opacity: .75, depthWrite: false });
-  const ring = new THREE.Mesh(rg, rm); ring.position.copy(planet.position); ring.rotation.set(-1.25, .25, .25); ring.visible = !earth; group.add(ring);
+  const ring = new THREE.Mesh(rg, rm); ring.position.copy(planet.position); ring.rotation.set(-1.25, .25, .25); ring.visible = !earth && !PAL[o.planet]; group.add(ring);
   const mg = new THREE.SphereGeometry(18, 20, 12), mp = mg.attributes.position, mc = [];
   for (let i = 0; i < mp.count; i++) { const nx = mp.getX(i) / 18, ny = mp.getY(i) / 18, nz = mp.getZ(i) / 18, l = .3 + .8 * Math.max(0, nx * -.5 + ny * .5 + nz * .7), crater = Math.sin(nx * 9) * Math.sin(ny * 8 + nz * 5) > .55 ? .82 : 1; mc.push(.86 * l * crater, .9 * l * crater, 1 * l * crater); }
   mg.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3));

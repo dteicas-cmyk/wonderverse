@@ -87,29 +87,41 @@ export function mount(root) {
   // Planetas: botones redondos con icono (sin texto). Bloqueados = silueta gris con candado. Amiguito rescatado y mejor marca junto al botón.
   const planetBtns = PLANETS.map(p => {
     const b = el('button', { ariaLabel: p.id }); b.className = 'wv-pl';
-    b.style.cssText = `width:104px;height:104px;border-radius:50%;border:6px solid #fff;padding:0;cursor:pointer;background:${p.bg};font-size:58px;box-shadow:0 7px 0 rgba(0,0,0,.35),0 10px 18px rgba(0,0,0,.35);position:relative;pointer-events:auto;touch-action:manipulation;transition:transform .15s;font-family:inherit;${p.locked ? 'filter:grayscale(1) brightness(.5);' : ''}`;
+    b.style.cssText = `width:104px;height:104px;border-radius:50%;border:6px solid #fff;padding:0;cursor:pointer;background:${p.bg};font-size:58px;box-shadow:0 7px 0 rgba(0,0,0,.35),0 10px 18px rgba(0,0,0,.35);position:relative;pointer-events:auto;touch-action:manipulation;transition:transform .15s;font-family:inherit;${p.need ? 'filter:grayscale(1) brightness(.5);' : ''}`;
     b.textContent = p.icon;
-    const lock = el('span', { textContent: '🔒', style: 'position:absolute;right:-6px;bottom:-6px;font-size:34px;filter:none' }); if (p.locked) b.append(lock);
-    const badge = el('div', { style: 'position:absolute;right:-16px;top:-16px;width:62px;height:62px;border-radius:50%;background:#fff;display:none;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.35)', innerHTML: friendSvg(52) });
+    const lock = el('span', { textContent: '🔒', style: 'position:absolute;right:-6px;bottom:-6px;font-size:34px;filter:none;display:none' }); b.append(lock);
+    const badge = el('div', { style: 'position:absolute;right:-16px;top:-16px;width:62px;height:62px;border-radius:50%;background:#fff;display:none;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.35)', innerHTML: friendSvg(52, p.friend) });
     const pill = el('div', { style: 'height:34px;font:900 28px/34px system-ui,sans-serif;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.6);visibility:hidden' });
     b.append(badge);
     b.addEventListener('pointerup', () => pickPlanet(p, b));
-    return { p, b, badge, pill, wrap: el('div', { style: 'display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none' }, b, pill) };
+    return { p, b, badge, pill, lock, wrap: el('div', { style: 'display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none' }, b, pill) };
   });
   const plCol = el('div', { className: 'wv-plcol', style: 'position:absolute;display:flex;gap:18px;pointer-events:none;z-index:7' }, ...planetBtns.map(o => o.wrap));
   css.textContent += '.wv-plcol{left:max(30px,4vw);top:50%;transform:translateY(-50%);flex-direction:column}@media (orientation:portrait){.wv-plcol{left:auto;right:24px;top:20px;transform:none;flex-direction:row}}';
+  // Un planeta se abre al rescatar al amiguito del anterior. Los cerrados se ven grises ("¡Pronto!"), sin ningún aviso más.
+  const isLocked = (p) => !!p.need && !save.get().race?.friends?.[p.need];
   function paintPlanets() {
     const r = save.get().race || {};
-    planetBtns.forEach(({ p, b, badge, pill }) => {
+    planetBtns.forEach(({ p, b, badge, pill, lock }) => {
+      const lk = isLocked(p); b.style.filter = lk ? 'grayscale(1) brightness(.5)' : ''; lock.style.display = lk ? '' : 'none';
       const on = p === sel; b.style.transform = on ? 'scale(1.14)' : ''; b.style.borderColor = on ? '#45e6ff' : '#fff'; b.style.zIndex = on ? 2 : 1;
-      badge.style.display = p.friend && r.friends?.[p.course] ? 'flex' : 'none';
+      badge.style.display = r.friends?.[p.course] ? 'flex' : 'none';
       const n = r.stars?.[p.course] || 0; pill.textContent = n ? `⭐${n}` : ''; pill.style.visibility = n ? 'visible' : 'hidden';
     });
   }
   function pickPlanet(p, b) {
     if (mode !== 'garage') return;
-    if (p.locked) { sfx('try'); say(p.voice); b.animate?.([{ transform: 'rotate(-6deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }], 260); return; }
+    if (isLocked(p)) { sfx('try'); say('¡Pronto!'); b.animate?.([{ transform: 'rotate(-6deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }], 260); return; }
     sel = p; COURSE = p.course; sfx('pop'); say(p.voice); paintPlanets();
+  }
+  // Planeta recién abierto: salta contento con brillitos y la voz dice "¡Nuevo planeta!" (una sola vez por planeta)
+  function announceNew() {
+    const r = save.get().race || {}, p = PLANETS.find(q => q.need && !isLocked(q) && !r.seen?.[q.id]); if (!p || mode !== 'garage') return;
+    save.update(s => { s.race = { ...(s.race || {}), seen: { ...(s.race?.seen || {}), [p.id]: true } }; });
+    const o = planetBtns.find(q => q.p === p); sfx('ok'); say('¡Nuevo planeta!');
+    o.b.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.35) rotate(-8deg)', offset: .25 }, { transform: 'scale(.95) rotate(7deg)', offset: .5 }, { transform: 'scale(1.25) rotate(-4deg)', offset: .75 }, { transform: 'scale(1)' }], { duration: 1100, iterations: 2 });
+    const rc = o.b.getBoundingClientRect(), root0 = root.getBoundingClientRect();
+    for (let i = 0; i < 10; i++) { const sp = el('div', { textContent: ['✨', '⭐', '💫'][i % 3], style: `position:absolute;left:${rc.left - root0.left + rc.width / 2}px;top:${rc.top - root0.top + rc.height / 2}px;font-size:34px;pointer-events:none;z-index:9` }); root.append(sp); const a = i / 10 * 6.283; sp.animate?.([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * 110}px),calc(-50% + ${Math.sin(a) * 110}px)) scale(1.2)`, opacity: 0 }], { duration: 1200, easing: 'ease-out' }); setTimeout(() => sp.remove(), 1250); }
   }
   ui.append(css, row, play, plCol);
   root.append(ui);
@@ -137,7 +149,7 @@ export function mount(root) {
     swap(() => {
       applyTheme(COURSES[COURSE].theme || 'test');
       track = buildTrack(THREE, COURSES[COURSE], atlas, scene);
-      if (track.friend) { friend = createFriend(THREE); friend.root.position.set(track.friend.x, track.friend.y, -track.friend.d); friend.root.scale.setScalar(1.15); scene.add(friend.root); }
+      if (track.friend) { friend = createFriend(THREE, sel.friend); friend.root.position.set(track.friend.x, track.friend.y, -track.friend.d); friend.root.scale.setScalar(1.15); scene.add(friend.root); }
       track.group.visible = true; garage.visible = false; ui.style.display = 'none'; root.querySelector('.corner.tl').style.display = '';
       robot.root.rotation.y = 0; robot.root.scale.setScalar(.9);
       input = new RaceInput(host);
@@ -155,7 +167,7 @@ export function mount(root) {
   function showEnd(n) {
     const tot = track.stars.length, best = save.get().race?.stars?.[COURSE] || 0, rec = n > best;
     save.update(s => { s.race = { ...(s.race || {}), stars: { ...(s.race?.stars || {}), [COURSE]: Math.max(best, n) } }; });
-    endStar.replaceChildren(el('span', { textContent: '⭐' }), el('span', { textContent: `${n}/${tot}` }), ...(rec && n > 0 ? [el('span', { textContent: '🏆', style: 'font-size:70px' })] : []), ...(friend ? [el('span', { innerHTML: friendSvg(84), style: 'display:flex' })] : []));
+    endStar.replaceChildren(el('span', { textContent: '⭐' }), el('span', { textContent: `${n}/${tot}` }), ...(rec && n > 0 ? [el('span', { textContent: '🏆', style: 'font-size:70px' })] : []), ...(friend ? [el('span', { innerHTML: friendSvg(84, COURSE), style: 'display:flex' })] : []));
     if (friend) say('¡Lo has conseguido!');
     hud.style.display = 'none'; end.style.display = 'flex'; mode = 'end';
   }
@@ -164,7 +176,7 @@ export function mount(root) {
     if (mode !== 'end') return; mode = 'switching';
     swap(() => {
       input.dispose(); input = null; runner = null; track.dispose(); track = null; if (friend) { scene.remove(friend.root); friend.dispose(); friend = null; } applyTheme('test'); paintPlanets(); end.style.display = 'none'; hud.style.display = 'none'; shadow.visible = false; bubble.visible = false;
-      garage.visible = true; ui.style.display = ''; robot.root.position.set(0, 0, 0); robot.root.scale.setScalar(1.25); mode = 'garage'; layout();
+      garage.visible = true; ui.style.display = ''; robot.root.position.set(0, 0, 0); robot.root.scale.setScalar(1.25); mode = 'garage'; layout(); timer = setTimeout(announceNew, 700);
     });
   }
 
@@ -210,6 +222,7 @@ export function mount(root) {
   }
   raf = requestAnimationFrame(frame);
   setTimeout(() => { if (!dead && mode === 'garage') say('Elige tu color'); }, 500);
+  timer = setTimeout(announceNew, 1800);
 
   return () => {
     dead = true; cancelAnimationFrame(raf); clearTimeout(timer); save.saveNow(); try { speechSynthesis?.cancel(); } catch {}

@@ -1,17 +1,23 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 13: planetas 2 y 3 y el cohete en la isla (ver docs/PLAN.md).
-Notas de la Noche 12 para hacerlo rápido:
-- Un planeta nuevo = (1) tema en src/race/themes.js (THEMES.<id>: bg, fog, sky {lo,hi,blobs,planet:'earth'|otro}, ground {kind, colores, cell}, rim, decor) y, si hace falta otra textura de suelo, ampliar groundTexture(); (2) pista en track.js: COURSES.<id> = { id, theme, finish, friend:{d,x}, segs, cps, springs, turbos, stars } (hay ayudas L/Z/A para estrellas); (3) quitar locked:true y poner course:'<id>' en PLANETS (themes.js), cambiando el icono/voz si procede; (4) un amiguito distinto: src/race/friend.js tiene la ratita lunar (createFriend + friendSvg); para otro bicho, pasar un parámetro de tipo o copiar el archivo.
-- Decoración: en track.js, rama `theme.decor === 'cheese'` (trozos con textura del suelo + ruedas con agujeros fusionadas). Añadir ramas 'ice' y 'mush' ahí. Llamadas de dibujo ~23 en total.
-- Pruebas: window.__wvRace.start('<idCurso>') salta el garaje; .input, .friend, .runner, .track disponibles. El piloto automático de prueba (salta si no hay suelo delante, apunta al muelle) cruza la pista entera; ver scratchpad n12.js si sigue ahí.
-- "El cohete en la isla": hoy la zona R de la isla ya abre la escena race (garaje con planetas). Falta, si se quiere, que el cohete sea un dibujo/ icono propio en la isla y que muestre cuántos amiguitos hay rescatados.
-- Pendiente: sensación del muelle de 9 m y de la curva de dificultad hay que validarla en el iPad real con Ian; sonidos/voz no se pueden probar en automático.
-Pendiente anotado en la revisión (Noche 10), para la Noche 16 (ayuda) o la 19 (pulido): ayuda en el jardín para encontrar cosas; el puente sigue pidiéndose solo junto al estanque (si está lejos se cambia por casita/torre); la barra de bloques tapa bastante vista en horizontal con muchos bloques.
-Plan en docs/PLAN.md.
-
+Noche 14: monstruo amable y pulido de carreras (ver docs/PLAN.md).
+Notas de la Noche 13:
+- Hay 3 planetas (cheese, ice, mush). Para otro: tema en themes.js (con `spring:[base,medio,detalle,plato]` si quieres otro muelle), pista en track.js, entrada en PLANETS (`need` = planeta que abre este, `friend` = tipo de amiguito), rama de decoración en buildTrack y, si hace falta, tipo nuevo en friend.js (cuerpo y cara por tipo).
+- Regla de muelles sobre hueco de 9 m: el tramo de llegada debe estar 0,5 m MÁS BAJO que el de salida (si no, a 11 m/s se queda corto). Con velocidad 5-9 al llegar (tras caerse) tampoco llega: la ayuda del puente aparece a las 3 caídas. Pendiente validar con Ian en el iPad real.
+- Para probar: __wvRace.start('ice'|'mush') salta el garaje. Piloto automático: scratchpad n13.js (variables CRS, PRE, SHOTS, PORT). El bot cae 3 veces en el muelle de 9 m por arrancar lento tras caer; es del bot, no de la pista (a 11 m/s pasa).
+- Pendiente opcional: tramos "resbaladizos" solo visuales (no hecho), caritas de amiguitos junto al cohete ya salen en la isla (probadas solo por código; sin captura con amiguitos).
 ## Historial
+
+### 2026-12-04 · Noche 13 · Planetas de hielo y de setas, cohete en la isla
+- Planeta de hielo (COURSES.ice, ~470 m, 85 estrellas): tramos más estrechos (5-6,5 m), huecos de hasta 3,5 m, escalones de medio metro, curvas, muelle sobre hueco de 9 m, 4 turbos, muelle de estrellas final. Suelo de hielo con textura dibujada por código (manchas, grietas, destellos), borde azul, cielo azul con planeta helado, decoración flotante: cristales, muñecos de nieve sin cara y trozos de hielo. Muelles azules y blancos.
+- Planeta de setas (COURSES.mush, ~480 m, 94 estrellas): tramos de 4,5-5 m, huecos de hasta 4 m, un muelle sobre hueco de 6 m y otro de 9 m, curvas, 4 turbos. Suelo verde con lunares morados, cielo morado con planeta rosa, setas gigantes flotando; los muelles son setas (tronco crema, sombrero morado con lunares).
+- Amiguitos (friend.js ahora por tipo, createFriend(THREE, tipo) y friendSvg(tam, tipo)): pingüinito de nieve azul con gorro rosa y pompón (hielo) y setita de sombrero morado con lunares (setas); diseños propios. Se guardan en save.race.friends.<id>.
+- Desbloqueo: hielo se abre al rescatar al amiguito del queso; setas al del hielo. Cerrados = silueta gris con candado y la voz dice "¡Pronto!". Al abrirse uno, la próxima vez en el garaje salta con brillitos y dice "¡Nuevo planeta!" (una vez; save.race.seen). Voces: "¡El planeta de hielo!", "¡El planeta de setas!".
+- Isla: el cohete es ahora un dibujo SVG propio sobre su zona (cuerpo crema, nariz roja, ventana, aletas, llama que parpadea). Al tocarlo tiembla (0,4 s) y despega hacia arriba (0,65 s) y entra al garaje (~1,1 s). Los amiguitos rescatados aparecen como caritas junto al cohete. Sin texto, zona de toque de todo el hexágono.
+- sw.js VERSION wv-0.13.0 (no hay archivos nuevos). themes.js, sky.js (paletas de planeta), track.js, friend.js, race.js, island.js, style.css.
+- Probado (Playwright, 1180x820 y 820x1180 táctil): carrera completa de hielo y setas con piloto automático hasta la meta, rescate y guardado; desbloqueo queso->hielo->setas; cohete a garaje; sin errores de consola ni peticiones fallidas; 23-25 llamadas de dibujo. Capturas en el scratchpad (hielo.png, setas.png, cohete-isla.png).
+- Problemas/notas: la voz no se oye en pruebas automáticas; tramos resbaladizos no hechos.
 
 ### 2026-12-04 · Noche 12 · Primer planeta: luna de queso
 - Pista nueva COURSES.cheese (~480 m, 16 banderas, 117 estrellas): llano y ancho al principio; muelle con arco de estrellas (d 62); primer turbo (102); curva; huecos de 2 y 2,5 m; escalones de medio metro; muelle sobre un hueco de 9 m (con puente de ayuda tras 3 caídas); curvas con subida, turbo y hueco de 4 m; muelle de estrellas altas antes de la meta (458). Estrellas en zigzag, líneas y arcos que premian saltar y los muelles.

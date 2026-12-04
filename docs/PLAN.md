@@ -28,7 +28,7 @@ Se quitan "Pinta el camino", "Ordena y cuenta" y la cueva. "Encuentra la pareja"
 | 10 | Revisión intermedia: errores, rapidez en el iPad y sensación de juego | O ✅ |
 | 11 | Robotito de Ian (3D sencillo, colores a elegir) y motor de carreras 3D: correr solo, guiar, saltar, burbuja al caer | S ✅ |
 | 12 | Primer planeta completo: muelles, turbos, estrellas, amiguito al final | S ✅ |
-| 13 | Planetas 2 y 3 y el cohete en la isla | S |
+| 13 | Planetas 2 y 3 y el cohete en la isla | S ✅ |
 | 14 | Monstruo amable y pulido de carreras (velocidad, sonidos, ayuda tras fallos) | S |
 | 15 | Recompensas de estrellas: piezas para la isla y traje espacial para la mascota | S |
 | 16 | Ayuda ante frustración y opción más fácil en todo el juego | S |
