@@ -1,13 +1,23 @@
 ## Próxima tarea
-Noche 20: revisión final con el modelo potente (ver docs/PLAN.md).
+V1 terminada: Diego la prueba en el iPad con Ian y decide si pasar a la V1.1 (y al multijugador). No empezar nada nuevo sin su visto bueno.
 Pendiente de noches anteriores:
 - Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
-- La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, salir y entrar lo arregla (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
+- La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, desde la Noche 20 la escena se vuelve a montar sola (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
 - Para probar: scratchpad n16.js (puerto 8516; modo fácil, carreras, jardín, barra de bloques).
 - Noche 17: revisar a ojo en el iPad real el alto contraste y la ayuda de daltonismo; solo los robotitos del garaje llevan forma (●▲■★◆♥) con la ayuda activa; otros cues solo rojo/verde no se han revisado; el volumen de sonidos usa el multiplicador ya existente (settings.volume), no un nodo maestro aparte.
 - Noche 18: la voz de iOS (es-ES) no se ha oído en pruebas automáticas; comprobar en el iPad real que la voz suena tras el primer toque y que la voz elegida es la correcta.
 
 ## Historial
+
+### 2026-12-04 · Noche 20 · Revisión final
+- Revisado (modelo potente): guardado y migración (save.js), premios (rewards.js) y carrera (race.js), audio/voz en iOS, pérdida del contexto 3D, toques/zoom/zonas seguras (style.css, index.html, main.js), service worker (sw.js) y reglas de diseño (sin texto para el niño fuera de padres, botones ≥ 80 px, sin límites de tiempo, sin rachas/notificaciones, sin red: no hay fetch/XMLHttpRequest/WebSocket fuera de sw.js, sin nombres de la familia en src/). Premios: hitos fijos, se dan una vez, sin azar: correcto.
+- Arreglado (cambios pequeños):
+  - save.js: la migración ya no se rompe con partidas raras (pet sin xp, games/playLog/rewards/unlocked/garden a null o de otro tipo): cada campo mal formado se cambia por el de una partida nueva sin perder lo demás. Probado con node y con las 4 partidas antiguas de n19.
+  - audio.js: el audio se despierta en cualquier toque si está dormido (antes solo el primer toque; iOS lo "interrumpe" al volver de segundo plano y se quedaba mudo). La voz se calla al pasar a segundo plano.
+  - Contexto 3D: router.js tiene watchGL(canvas); construir/jardín y cohete lo usan. Si se pierde el contexto WebGL, la escena se vuelve a montar sola (enseguida si la app está visible, o al volver a primer plano). Una carrera a medias vuelve al garaje (no se pierde nada guardado). Probado con WEBGL_lose_context: 0 errores.
+  - sw.js: la instalación descarga los archivos sin la caché HTTP (cache: 'reload'), para que una VERSION nueva no guarde archivos viejos. VERSION wv-0.20.0. Las cachés viejas ya se borraban al activar.
+- Pruebas: n19 (puerto 8920) a 1180x820 y 820x1180 táctil + 4 partidas antiguas: 0 errores/avisos, 0 peticiones fallidas.
+- Riesgos para mirar en el iPad real: (1) que suenen voz y sonidos tras el primer toque, también después de salir a la pantalla de inicio y volver (con el interruptor de silencio del iPad activado los sonidos no suenan; la voz sí puede); (2) salir de la app en mitad de construir o de una carrera y volver: el 3D debe verse (si se queda negro, tocar la flecha de volver y entrar otra vez); (3) al publicar cambios, la app se actualiza al abrirla dos veces (la primera descarga, la segunda usa lo nuevo); "Guardar copia" en padres abre el menú de compartir de iOS.
 
 ### 2026-12-04 · Noche 19 · Pruebas completas
 - Probado con Playwright (scratchpad n19.js, puerto 8819) a 1180x820 y 820x1180 táctil, partida NUEVA: inicio, plaza (romper el huevo con 3 toques, 3 juegos visibles), volver a la isla, A construir (poner y quitar bloque, deshacer, pedir y dejar encargo), jardín (recoger un objeto), garaje (elegir color, carrera del queso hasta la meta con el robot por los ganchos, estrellas y amiguito guardados), regalo (queso con 45 estrellas), pantalla de padres (pregunta, ajustes activados, "Guardar copia" descarga un JSON válido) y recarga: todo se conserva (mascota, color, estrellas, premio, ajustes).

@@ -1,7 +1,7 @@
 // El cohete: garaje del robotito (elegir color) y carrera 3D por el espacio.
 import * as THREE from '../vendor/three/three.module.js';
 import { el, backBtn } from '../core/ui.js';
-import { go } from '../core/router.js';
+import { go, watchGL } from '../core/router.js';
 import { say, sfx } from '../core/audio.js';
 import * as save from '../core/save.js';
 import * as adapt from '../core/adapt.js';
@@ -34,6 +34,7 @@ export function mount(root) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';
   host.prepend(renderer.domElement);
+  const stopGL = watchGL(renderer.domElement);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x070a26);
@@ -266,12 +267,12 @@ export function mount(root) {
   timer = setTimeout(announceNew, 1800);
 
   return () => {
-    dead = true; cancelAnimationFrame(raf); clearTimeout(timer); save.saveNow(); try { speechSynthesis?.cancel(); } catch {}
+    stopGL(); dead = true; cancelAnimationFrame(raf); clearTimeout(timer); save.saveNow(); try { speechSynthesis?.cancel(); } catch {}
     ro.disconnect(); window.removeEventListener('resize', resize); window.removeEventListener('orientationchange', resize);
     input?.dispose(); track?.dispose(); friend?.dispose(); robot.dispose(); sky.dispose(); fx.dispose(); lines.dispose();
     for (const o of [shadow, bubble, shine]) { o.geometry.dispose(); o.material.dispose(); }
     [...gg, ...gm, atlas].forEach(o => o.dispose());
-    renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
+    renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); renderer.domElement.remove();
     THREE.ColorManagement.enabled = oldCM; delete window.__wvRace; delete window.__wvStats;
   };
 }

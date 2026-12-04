@@ -32,11 +32,25 @@ function load() {
 }
 
 function migrate(s) {
-  // Rellena campos nuevos sin perder la partida.
+  // Rellena campos nuevos sin perder la partida. Campos null o de tipo raro se cambian por los de una partida nueva.
   const base = fresh();
-  const build = s.build && s.build.v === 1 && Array.isArray(s.build.edits) ? s.build : base.build; // guardados viejos { blocks: [] } se descartan
-  const race = { ...base.race, ...(s.race || {}), stars: { ...(s.race?.stars || {}) }, friends: { ...(s.race?.friends || {}) } };
-  return { ...base, ...s, build, race, settings: { ...base.settings, ...(s.settings || {}) }, version: VERSION };
+  if (!s || typeof s !== 'object') return base;
+  const obj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  const out = { ...base };
+  for (const k of Object.keys(s)) {
+    const b = base[k], v = s[k];
+    if (b === undefined) out[k] = v;                                   // campo desconocido: se conserva
+    else if (Array.isArray(b)) { if (Array.isArray(v)) out[k] = v; }
+    else if (obj(b)) { if (obj(v)) out[k] = { ...b, ...v }; }
+    else if (v != null && typeof v === typeof b) out[k] = v;
+  }
+  out.pet.xp = { ...base.pet.xp, ...(obj(s.pet?.xp) ? s.pet.xp : {}) };
+  out.build = obj(s.build) && s.build.v === 1 && Array.isArray(s.build.edits) ? s.build : base.build; // guardados viejos { blocks: [] } se descartan
+  out.garden.bag = { ...base.garden.bag, ...(obj(s.garden?.bag) ? s.garden.bag : {}) };
+  if (!Array.isArray(out.garden.taken)) out.garden.taken = [];
+  out.race = { ...out.race, stars: obj(s.race?.stars) ? { ...s.race.stars } : {}, friends: obj(s.race?.friends) ? { ...s.race.friends } : {} };
+  out.version = VERSION;
+  return out;
 }
 
 export function get() { return state; }

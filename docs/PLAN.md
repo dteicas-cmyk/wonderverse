@@ -35,7 +35,7 @@ Se quitan "Pinta el camino", "Ordena y cuenta" y la cueva. "Encuentra la pareja"
 | 17 | Accesibilidad: daltonismo, volumen, contraste ✅ | H |
 | 18 ✅ | Sonidos y voz | H |
 | 19 ✅ | Pruebas completas en tamaño iPad y arreglos | S |
-| 20 | Revisión final con el modelo potente | O |
+| 20 | Revisión final con el modelo potente | O ✅ |
 | — | Diego prueba en su iPad y da (o no) el visto bueno para la V1.1 | — |
 
 ## Siguiente escalón pedido por Diego (2026-12-04): multijugador

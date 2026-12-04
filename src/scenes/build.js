@@ -1,7 +1,7 @@
 // Zona de construcción: mundo de bloques en primera persona (esta noche: mundo + movimiento; poner/quitar bloques, la siguiente).
 import * as THREE from '../vendor/three/three.module.js';
 import { el, backBtn } from '../core/ui.js';
-import { go } from '../core/router.js';
+import { go, watchGL } from '../core/router.js';
 import { say, sfx } from '../core/audio.js';
 import * as save from '../core/save.js';
 import { World, W, D, H, B, BLOCKS, SEA } from '../blocks/world.js';
@@ -48,6 +48,7 @@ export function mount(root, params = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';
   host.prepend(renderer.domElement);
+  const stopGL = watchGL(renderer.domElement);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HORIZON);
@@ -232,11 +233,11 @@ export function mount(root, params = {}) {
   say(garden ? '¡A recoger!' : '¡A explorar!');
 
   return () => {
-    dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); onSelected = null; hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose();
+    stopGL(); dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); onSelected = null; hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose();
     ro.disconnect(); window.removeEventListener('resize', resize); window.removeEventListener('orientationchange', resize);
     controls.dispose(); wm.dispose(); parts.dispose(scene); oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose();
     for (const o of [seaGeo, domeGeo, clouds.geometry, matO, matT, seaMat, domeMat, cloudMat, atlas]) o.dispose();
-    clouds.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
+    clouds.dispose(); renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); renderer.domElement.remove();
     THREE.ColorManagement.enabled = oldCM; delete window.__wvDebug;
   };
 }

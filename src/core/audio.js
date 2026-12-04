@@ -9,8 +9,11 @@ export function unlock() {
   try { ctx?.resume?.()?.catch?.(() => {}); } catch {}
   pickVoice();
 }
-// Primer toque en cualquier sitio: despierta el audio (iOS lo suspende hasta un gesto).
-if (typeof document !== 'undefined') document.addEventListener('pointerdown', unlock, { once: true, capture: true });
+// Cada toque despierta el audio si está dormido (iOS lo suspende hasta un gesto y lo "interrumpe" al volver de segundo plano).
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => { if (!ctx || ctx.state !== 'running') unlock(); }, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { try { speechSynthesis.cancel(); } catch {} } });
+}
 
 function pickVoice() {
   const vs = speechSynthesis?.getVoices?.() || [];
