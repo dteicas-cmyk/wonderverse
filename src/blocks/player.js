@@ -1,5 +1,5 @@
 // Jugador en primera persona: caja (AABB) contra los bloques, gravedad, salto, subida automática de 1 bloque.
-import { B, H, SEA } from './world.js';
+import { B } from './world.js';
 
 const HW = .3, HT = 1.7, EYE = 1.52, SPEED = 4.2, GRAV = 24, JUMP = 8.4, EPS = .001;
 

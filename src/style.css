@@ -12,6 +12,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family
 .big-btn:active{transform:translateY(6px);box-shadow:0 2px 0 #e3c996,0 4px 8px rgba(20,60,90,.25)}
 .corner{position:absolute;z-index:10}
 .corner.tl{top:16px;left:16px}.corner.tr{top:16px;right:16px}
+.wv-saved{position:absolute;top:34px;left:112px;width:44px;height:44px;opacity:0;transition:opacity .35s;pointer-events:none;z-index:11;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}.wv-saved.on{opacity:.9}
 .small-btn{width:80px;height:80px;min-width:80px;min-height:80px;font-size:40px;border-radius:50%}
 
 /* Paisaje: cielo, nubes, mar con olas, gaviotas */

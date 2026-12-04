@@ -1,5 +1,9 @@
-// Datos del mundo de bloques: un Uint8Array con get/set y marcas de "trozo sucio" para volver a mallar solo lo que cambia.
-export const W = 48, D = 48, H = 24, CS = 16, CX = W / CS, CZ = D / CS, SEA = 6; // el agua llega hasta y = SEA-1
+// Datos del mundo de bloques, por trozos de 16x16 columnas y 64 de alto (ver docs/MUNDO.md).
+// Cada trozo se genera al momento desde la semilla del mundo y encima se ponen los cambios del jugador (edits).
+// Solo están en memoria los trozos cerca del jugador; los cambios se guardan aparte (blocks/store.js).
+export const CS = 16, H = 64, CH = CS * CS * H; // CH = celdas de un trozo; índice local: lx + 16*lz + 256*y
+export const SEA = 22; // nivel del mar del mundo de casa: el agua llega hasta y = SEA-1
+export const LIMIT = 30000; // nunca se generan trozos más allá (el mundo de casa acaba antes en mar abierto)
 export const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, LOG: 4, LEAVES: 5, SAND: 6, WATER: 7, PLANK: 8, BRICK: 9, GLASS: 10, FLOWER: 11, LIGHT: 12, FLOWER2: 13, CANDY: 14, MUSH: 15, PEARL: 16, CRYSTAL: 17, TEJADO: 18, BALDOSA: 19, FAROL: 20, QUESO: 21, HIELO: 22, SETA: 23 };
 // kind: 'opaque' cubo lleno · 'trans' semitransparente · 'cross' planta en X. tiles = [arriba, lados, abajo] (índices del atlas, ver textures.js)
 export const BLOCKS = [
@@ -31,32 +35,78 @@ export const BLOCKS = [
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));
 
+// Clave numérica de un trozo (cx, cz entre -4096 y 4095) y vuelta atrás.
+export const ckey = (cx, cz) => (cx + 4096) * 8192 + (cz + 4096);
+export const kcx = k => Math.floor(k / 8192) - 4096, kcz = k => (k % 8192) - 4096;
+
+// Mundo por trozos. gen = generador del mundo ({ sea, spawn, fill(data, cx, cz) }, ver gen.js / worlds.js);
+// edits = Map(clave de trozo -> Map(índice local -> id)) con los cambios del jugador (los carga y guarda store.js).
 export class World {
-  constructor() {
-    this.data = new Uint8Array(W * D * H);
-    this.dirty = new Set(); // claves de trozos (cx + cz*CX) por volver a mallar
-    this.spawn = { x: W / 2, y: SEA + 1, z: D / 2 };
+  constructor({ id, gen, edits }) {
+    this.id = id; this.gen = gen; this.sea = gen.sea; this.spawn = { ...gen.spawn };
+    this.edits = edits || new Map();
+    this.chunks = new Map(); // clave -> { cx, cz, data: Uint8Array(CH), base: Uint8Array | null, top }
+    this.dirty = new Set(); // trozos por volver a mallar (por cambios)
+    this.onEdit = null;     // (cx, cz) => avisa al guardado
+    this._k = -1; this._d = null; // último trozo leído (casi todas las lecturas caen en el mismo)
+    this.generated = 0;     // contador para pruebas
   }
-  idx(x, y, z) { return x + W * (z + D * y); }
-  inside(x, y, z) { return x >= 0 && x < W && z >= 0 && z < D && y >= 0 && y < H; }
-  get(x, y, z) { return this.inside(x, y, z) ? this.data[x + W * (z + D * y)] : 0; }
-  // Para colisiones: fuera por los lados es pared invisible; por debajo/arriba es aire.
-  solidAt(x, y, z) { if (x < 0 || x >= W || z < 0 || z >= D) return true; return y < 0 || y >= H ? false : SOLID[this.data[x + W * (z + D * y)]] === 1; }
+  inside(x, y, z) { return y >= 0 && y < H && x > -LIMIT && x < LIMIT && z > -LIMIT && z < LIMIT; }
+  has(cx, cz) { return this.chunks.has(ckey(cx, cz)); }
+  loaded(x, z) { return this.chunks.has(ckey(x >> 4, z >> 4)); }
+  // Genera el trozo si falta (base del generador + cambios guardados). Devuelve el trozo.
+  ensure(cx, cz) {
+    const k = ckey(cx, cz); let c = this.chunks.get(k);
+    if (c) return c;
+    const data = new Uint8Array(CH);
+    this.gen.fill(data, cx, cz); this.generated++;
+    const em = this.edits.get(k);
+    if (em) for (const [i, id] of em) data[i] = id;
+    c = { cx, cz, data, base: null };
+    this.chunks.set(k, c);
+    return c;
+  }
+  // Asegura los trozos alrededor de un punto (para que el jugador siempre pise suelo generado).
+  ensureAround(x, z, r = 1) {
+    const cx = Math.floor(x) >> 4, cz = Math.floor(z) >> 4;
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) this.ensure(cx + dx, cz + dz);
+  }
+  unload(k) { this.chunks.delete(k); if (this._k === k) { this._k = -1; this._d = null; } }
+  get(x, y, z) {
+    if (y < 0 || y >= H) return 0;
+    const k = ckey(x >> 4, z >> 4);
+    if (k !== this._k) { const c = this.chunks.get(k); if (!c) return 0; this._k = k; this._d = c.data; }
+    return this._d[(x & 15) | ((z & 15) << 4) | (y << 8)];
+  }
+  // Para colisiones: un trozo sin cargar es pared invisible; por debajo/arriba es aire.
+  solidAt(x, y, z) {
+    if (y < 0 || y >= H) return false;
+    const k = ckey(x >> 4, z >> 4);
+    if (k !== this._k) { const c = this.chunks.get(k); if (!c) return true; this._k = k; this._d = c.data; }
+    return SOLID[this._d[(x & 15) | ((z & 15) << 4) | (y << 8)]] === 1;
+  }
+  // Cambia un bloque (solo en trozos cargados). Guarda la diferencia con el mundo generado y avisa para guardar.
   set(x, y, z, id) {
-    if (!this.inside(x, y, z)) return false;
-    const i = x + W * (z + D * y);
-    if (this.data[i] === id) return false;
-    this.data[i] = id;
+    if (y < 0 || y >= H) return false;
+    const cx = x >> 4, cz = z >> 4, k = ckey(cx, cz), c = this.chunks.get(k);
+    if (!c) return false;
+    const i = (x & 15) | ((z & 15) << 4) | (y << 8);
+    if (c.data[i] === id) return false;
+    c.data[i] = id;
+    if (!c.base) { c.base = new Uint8Array(CH); this.gen.fill(c.base, cx, cz); } // base sin cambios, solo si se edita
+    let em = this.edits.get(k);
+    if (c.base[i] === id) { if (em) { em.delete(i); if (!em.size) this.edits.delete(k); } }
+    else { if (!em) this.edits.set(k, em = new Map()); em.set(i, id); }
     this.markDirty(x, z);
+    this.onEdit?.(cx, cz);
     return true;
   }
-  markDirty(x, z) { // también los vecinos si el bloque está en el borde del trozo
+  markDirty(x, z) { // también los vecinos si el bloque está en el borde (caras y sombras de esquina)
     const cx = x >> 4, cz = z >> 4, lx = x & 15, lz = z & 15;
-    this.dirty.add(cx + cz * CX);
-    if (lx === 0 && cx > 0) this.dirty.add(cx - 1 + cz * CX);
-    if (lx === 15 && cx < CX - 1) this.dirty.add(cx + 1 + cz * CX);
-    if (lz === 0 && cz > 0) this.dirty.add(cx + (cz - 1) * CX);
-    if (lz === 15 && cz < CZ - 1) this.dirty.add(cx + (cz + 1) * CX);
+    const ex = lx === 0 ? -1 : lx === 15 ? 1 : 0, ez = lz === 0 ? -1 : lz === 15 ? 1 : 0;
+    this.dirty.add(ckey(cx, cz));
+    if (ex) this.dirty.add(ckey(cx + ex, cz));
+    if (ez) this.dirty.add(ckey(cx, cz + ez));
+    if (ex && ez) this.dirty.add(ckey(cx + ex, cz + ez));
   }
-  markAllDirty() { for (let i = 0; i < CX * CZ; i++) this.dirty.add(i); }
 }

@@ -1,7 +1,7 @@
 // Jardín: cosas para recoger repartidas por la isla (fruta, seta, concha, gema), mochila con puntitos, bloques especiales cada 5.
 // Las posiciones salen de una semilla por día (reaparecen al día siguiente) y siempre sobre una superficie libre del mundo actual.
 import * as THREE from '../vendor/three/three.module.js';
-import { B, BLOCKS, H, SEA } from './world.js';
+import { B, BLOCKS, H } from './world.js';
 import { icon } from './hotbar.js';
 
 export const KINDS = ['fruta', 'seta', 'concha', 'gema'];
@@ -26,7 +26,7 @@ function column(world, x, z) {
   return null;
 }
 
-// Reparte PER objetos de cada tipo con la semilla del día. Devuelve [{ id, kind, k, x, y, z, ph }].
+// Reparte PER objetos de cada tipo con la semilla del día, solo en la isla de casa (columnas 0..47). Devuelve [{ id, kind, k, x, y, z, ph }].
 export function placeItems(world, seed) {
   const logs = [], cand = [[], [], [], []];
   for (let z = 0; z < 48; z++) for (let x = 0; x < 48; x++) {
@@ -38,8 +38,8 @@ export function placeItems(world, seed) {
     const { gy, id, leaves } = c;
     if (id === B.GRASS && leaves) cand[0].push([x, z, gy]);                                  // fruta: bajo las hojas
     else if (id === B.GRASS && (m => m > 2 && m < 6.5)(nearLog(x, z))) cand[1].push([x, z, gy]); // seta: cerca de los árboles
-    else if (id === B.SAND && gy >= SEA - 1) cand[2].push([x, z, gy]);                       // concha: playa
-    else if (id === B.STONE && gy >= 9) cand[3].push([x, z, gy]);                            // gema: colina de piedra
+    else if (id === B.SAND && gy >= world.sea - 1) cand[2].push([x, z, gy]);                 // concha: playa
+    else if (id === B.STONE && gy >= world.sea + 3) cand[3].push([x, z, gy]);                // gema: colina de piedra
   }
   const out = [];
   for (let k = 0; k < 4; k++) {

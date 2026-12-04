@@ -54,7 +54,7 @@ Ideas base (para un niño de 6 años): los bloques básicos siguen siendo infini
 
 | Noche | Tarea | Modelo |
 |---|---|---|
-| 1.1-1 | Diseño y estructura: mundo mucho más grande por trozos (cargar/descargar alrededor del jugador), guardado de cambios por trozo, varios mundos (id de mundo) | O |
+| 1.1-1 | Diseño y estructura: mundo mucho más grande por trozos (cargar/descargar alrededor del jugador), guardado de cambios por trozo, varios mundos (id de mundo) | O ✅ |
 | 1.1-2 | Biomas: pradera, bosque, desierto, nieve, bosque de setas, playa; montañas y ríos | S |
 | 1.1-3 | Materiales nuevos: carbón, hierro, oro, gema azul, cristal rosa, arena roja, nieve, hielo, cactus, arcilla, lana de colores (texturas por código) | S |
 | 1.1-4 | El pico: picar tarda según el material (con grietas y sonido); picos de madera, piedra, hierro y gema, cada uno más rápido; nunca se rompe | S |

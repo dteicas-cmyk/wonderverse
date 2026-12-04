@@ -1,19 +1,22 @@
-// Genera la isla: colinas suaves, anillo de arena, agua alrededor, árboles, flores, colina de piedra y estanque. Determinista.
-import { B, W, D, H, SEA } from './world.js';
+// Generador del mundo de casa: la isla hecha a mano de la V1 (igual, bloque a bloque) y, alrededor, un paisaje de colinas
+// suaves que se genera por trozos según se necesita. Todo determinista: la misma semilla da siempre el mismo mundo.
+import { B, CS, H, SEA } from './world.js';
+import { hash, noise, sm, clamp } from './noise.js';
 
-const hash = (x, z, s) => { let h = (Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s, 1274126177)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const sm = t => t * t * (3 - 2 * t);
-function noise(x, z, s) { // ruido de valor suave
-  const xi = Math.floor(x), zi = Math.floor(z), fx = sm(x - xi), fz = sm(z - zi);
-  const a = hash(xi, zi, s), b = hash(xi + 1, zi, s), c = hash(xi, zi + 1, s), d = hash(xi + 1, zi + 1, s);
-  return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
-}
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// ---- Isla de la V1: 48x48 columnas, en sus coordenadas antiguas (24 de alto, agua hasta y=5) ----
+const IW = 48, ID = 48, IH = 24, ISEA = 6;
+export const ISLAND = { x0: 0, z0: 0, w: IW, d: ID, dy: SEA - ISEA, cx: 23.5, cz: 23.5 }; // dy: la isla sube 16 bloques en el mundo grande
 const CEN = 23.5, R = 22;
 const HILL = { x: 31, z: 16, r: 8 }, POND = { x: 15, z: 32, r: 4.2 };
 
-export function genIsland(world) {
-  const top = new Int8Array(W * D), inl = new Float32Array(W * D), pond = new Uint8Array(W * D), stoneTop = new Uint8Array(W * D), data = world.data;
+// Devuelve { data: Uint8Array(48*48*24) en índice x + 48*(z + 48*y), spawn } con la isla exactamente como en la V1.
+export function genIsland() {
+  const data = new Uint8Array(IW * ID * IH);
+  const inside = (x, y, z) => x >= 0 && x < IW && z >= 0 && z < ID && y >= 0 && y < IH;
+  const get = (x, y, z) => inside(x, y, z) ? data[x + IW * (z + ID * y)] : 0;
+  const set = (x, y, z, id) => { if (inside(x, y, z)) data[x + IW * (z + ID * y)] = id; };
+  const W = IW, D = ID, H = IH, SEA = ISEA;
+  const top = new Int8Array(W * D), inl = new Float32Array(W * D), pond = new Uint8Array(W * D), stoneTop = new Uint8Array(W * D);
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
     let d = Math.hypot(x - CEN, z - CEN) / R;
     d *= 1 + .2 * (noise(x * .11, z * .11, 3) - .5);
@@ -60,13 +63,13 @@ export function genIsland(world) {
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 2 || trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 8)) continue;
     trees.push([x, z]);
     const th = 4 + (hash(i, 3, 11) > .5 ? 1 : 0);
-    for (let k = 1; k <= th; k++) world.set(x, h + k, z, B.LOG);
+    for (let k = 1; k <= th; k++) set(x, h + k, z, B.LOG);
     for (let dy = th - 1; dy <= th + 1; dy++) {
       const r = dy === th + 1 ? 1 : 2;
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
         if (r === 2 && Math.abs(dx) === 2 && Math.abs(dz) === 2) continue;
         if (!dx && !dz && dy <= th) continue;
-        if (world.get(x + dx, h + dy, z + dz) === B.AIR) world.set(x + dx, h + dy, z + dz, B.LEAVES);
+        if (get(x + dx, h + dy, z + dz) === B.AIR) set(x + dx, h + dy, z + dz, B.LEAVES);
       }
     }
   }
@@ -74,11 +77,106 @@ export function genIsland(world) {
   for (let i = 0, n = 0; i < 600 && n < 45; i++) {
     const x = 3 + Math.floor(hash(i, 5, 21) * (W - 6)), z = 3 + Math.floor(hash(i, 6, 21) * (D - 6)), h = top[x + W * z];
     if (data[x + W * (z + D * h)] !== B.GRASS || data[x + W * (z + D * (h + 1))] !== B.AIR) continue;
-    world.set(x, h + 1, z, hash(i, 7, 21) > .5 ? B.FLOWER : B.FLOWER2); n++;
+    set(x, h + 1, z, hash(i, 7, 21) > .5 ? B.FLOWER : B.FLOWER2); n++;
   }
   // Salida: en la hierba cerca de la playa del sur, mirando al centro de la isla.
   const sx = 24; let sz = D - 2;
   while (sz > 20 && data[sx + W * (sz + D * top[sx + W * sz])] !== B.GRASS) sz--;
-  world.spawn = { x: sx + .5, y: top[sx + W * sz] + 1, z: sz + .5 };
-  world.dirty.clear();
+  return { data, top, spawn: { x: sx + .5, y: top[sx + W * sz] + 1, z: sz + .5 } };
+}
+
+// ---- Mundo de casa: isla en el centro + paisaje alrededor ----
+const BORDER = 248;        // a partir de aquí (desde el centro de la isla) el terreno baja hasta mar abierto: el mundo mide ~512x512
+const ISLE_FLOOR = SEA - 4; // altura del fondo del mar en el borde del cuadrado de la isla
+const BARS = [0.12, 1.62, 3.3, 4.75]; // ángulos de las barras de arena que unen la isla con tierra firme (E, S, O, N, algo torcidas)
+
+export function createHomeGen(seed = 1) {
+  const isl = genIsland(), DY = ISLAND.dy, s = seed * 101;
+  // Gancho de biomas (Noche 1.1-2): devolverá 'pradera', 'bosque', 'desierto', 'nieve', 'setas', 'playa'... según el ruido.
+  const biome = (x, z) => 'pradera';
+  // Altura del paisaje sin la isla (función pura de x,z: así cada trozo se genera solo, sin mirar a sus vecinos).
+  function land(x, z) {
+    const bio = biome(x, z); // eslint-disable-line no-unused-vars (cada bioma cambiará la forma del terreno)
+    let h = SEA + 2.5 + (noise(x * .021, z * .021, s + 1) - .5) * 11 + (noise(x * .07, z * .07, s + 2) - .5) * 3;
+    const m = noise(x * .009, z * .009, s + 3); h += Math.max(0, m - .55) * 42; // colinas grandes aquí y allá
+    return h;
+  }
+  // ¿Columna sobre una barra de arena? (caminos que salen de la isla hacia el paisaje)
+  function onBar(x, z, d) {
+    if (d < 17 || d > 52) return false;
+    const a = Math.atan2(z + .5 - ISLAND.cz, x + .5 - ISLAND.cx);
+    for (let k = 0; k < BARS.length; k++) {
+      const c = BARS[k] + (noise(d * .07, k * 7, s + 40) - .5) * .9;
+      let da = a - c; da -= Math.round(da / 6.2832) * 6.2832;
+      if (Math.abs(da) < 1.2 && Math.abs(Math.sin(da) * d) < 1.6) return true;
+    }
+    return false;
+  }
+  // Altura (bloque de arriba) y tipo de la superficie de una columna fuera de la isla.
+  function column(x, z) {
+    const dx = Math.max(0, Math.abs(x + .5 - 24) - 24), dz = Math.max(0, Math.abs(z + .5 - 24) - 24), ds = Math.hypot(dx, dz);
+    let h = ISLE_FLOOR + (land(x, z) - ISLE_FLOOR) * sm(clamp((ds - 3) / 16, 0, 1)); // junto a la isla, mar poco hondo
+    const r = Math.max(Math.abs(x + .5 - ISLAND.cx), Math.abs(z + .5 - ISLAND.cz));
+    if (r > BORDER - 28) h += (SEA - 9 - h) * sm(clamp((r - BORDER + 28) / 28, 0, 1)); // borde suave: mar abierto
+    let top = clamp(Math.round(h), 2, H - 4), bar = false;
+    const d = Math.hypot(x + .5 - ISLAND.cx, z + .5 - ISLAND.cz);
+    if (top < SEA - 1 && onBar(x, z, d)) { top = SEA - 1; bar = true; }
+    const surf = top <= SEA || bar ? B.SAND : top > SEA + 13 + noise(x * .2, z * .2, s + 5) * 4 ? B.STONE : B.GRASS;
+    return { top, surf };
+  }
+  // Árbol candidato en la celda (gx, gz) de una rejilla de 7x7: { x, z, h, th } o null.
+  const TG = 7;
+  function treeAt(gx, gz) {
+    const x = gx * TG + Math.floor(hash(gx, gz, s + 10) * (TG - 2)) + 1, z = gz * TG + Math.floor(hash(gx, gz, s + 11) * (TG - 2)) + 1;
+    if (x > -4 && x < IW + 4 && z > -4 && z < ID + 4) return null; // la isla ya tiene sus árboles
+    const dens = noise(x * .018, z * .018, s + 12); // bosquecillos: más árboles donde el ruido es alto
+    if (hash(gx, gz, s + 13) > clamp((dens - .42) * 1.8, .04, .75)) return null;
+    const c = column(x, z);
+    if (c.surf !== B.GRASS || c.top < SEA + 1) return null;
+    return { x, z, h: c.top, th: 4 + (hash(gx, gz, s + 14) > .5 ? 1 : 0) };
+  }
+
+  // Rellena un trozo (data: Uint8Array de CH, índice lx + 16*lz + 256*y). Solo escribe lo que no es aire.
+  function fill(data, cx, cz) {
+    const x0 = cx * CS, z0 = cz * CS;
+    for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
+      const x = x0 + lx, z = z0 + lz, col = lx | (lz << 4);
+      if (x >= 0 && x < IW && z >= 0 && z < ID) { // isla de la V1, copiada tal cual (16 bloques más arriba) con piedra debajo
+        for (let y = 0; y < DY; y++) data[col | (y << 8)] = B.STONE;
+        for (let y = 0; y < IH; y++) { const id = isl.data[x + IW * (z + ID * y)]; if (id) data[col | ((y + DY) << 8)] = id; }
+        const t = isl.top[x + IW * z]; // barras de arena: solo en el agua de fuera de la isla (no en el estanque)
+        if (t < ISEA - 1 && onBar(x, z, Math.hypot(x + .5 - ISLAND.cx, z + .5 - ISLAND.cz)))
+          for (let y = t + 1; y <= ISEA - 1; y++) data[col | ((y + DY) << 8)] = B.SAND;
+        continue;
+      }
+      const { top, surf } = column(x, z), sub = surf === B.SAND ? B.SAND : surf === B.STONE ? B.STONE : B.DIRT;
+      for (let y = 0; y <= top; y++) data[col | (y << 8)] = y === top ? surf : y >= top - 3 ? sub : B.STONE;
+      for (let y = top + 1; y < SEA; y++) data[col | (y << 8)] = B.WATER;
+    }
+    // Árboles cuyo tronco u hojas caen en este trozo (hojas solo donde hay aire).
+    const gx0 = Math.floor((x0 - 3) / TG), gx1 = Math.floor((x0 + CS + 2) / TG), gz0 = Math.floor((z0 - 3) / TG), gz1 = Math.floor((z0 + CS + 2) / TG);
+    const put = (x, y, z, id, onlyAir) => {
+      const lx = x - x0, lz = z - z0; if (lx < 0 || lx >= CS || lz < 0 || lz >= CS || y < 0 || y >= H) return;
+      const i = lx | (lz << 4) | (y << 8); if (!onlyAir || !data[i]) data[i] = id;
+    };
+    for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) {
+      const t = treeAt(gx, gz); if (!t) continue;
+      for (let k = 1; k <= t.th; k++) put(t.x, t.h + k, t.z, B.LOG, false);
+      for (let dy = t.th - 1; dy <= t.th + 1; dy++) {
+        const r = dy === t.th + 1 ? 1 : 2;
+        for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+          if (r === 2 && Math.abs(dx) === 2 && Math.abs(dz) === 2) continue;
+          if (!dx && !dz && dy <= t.th) continue;
+          put(t.x + dx, t.h + dy, t.z + dz, B.LEAVES, true);
+        }
+      }
+    }
+    // Flores sueltas sobre la hierba (fuera de la isla).
+    for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
+      const x = x0 + lx, z = z0 + lz; if (x >= 0 && x < IW && z >= 0 && z < ID) continue;
+      const r = hash(x, z, s + 20); if (r > .03) continue;
+      for (let y = H - 2; y > 0; y--) { const id = data[lx | (lz << 4) | (y << 8)]; if (!id) continue; if (id === B.GRASS) data[lx | (lz << 4) | ((y + 1) << 8)] = r < .015 ? B.FLOWER : B.FLOWER2; break; }
+    }
+  }
+  return { sea: SEA, spawn: { x: isl.spawn.x, y: isl.spawn.y + DY, z: isl.spawn.z }, biome, fill, column, island: ISLAND };
 }

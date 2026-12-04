@@ -1,6 +1,6 @@
 // Edición del mundo: rayo por vóxeles (Amanatides-Woo), reglas de poner/quitar, diferencias con la isla generada y partículas.
 import * as THREE from '../vendor/three/three.module.js';
-import { B, BLOCKS, SOLID, W, D, H, SEA } from './world.js';
+import { B, BLOCKS, SOLID } from './world.js';
 
 export const REACH = 5;
 // Colores de cada bloque para iconos y partículas.
@@ -27,46 +27,32 @@ export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out) {
 // ¿La caja del jugador (x±.3, y..y+1.7, z±.3) solapa la celda?
 export const inPlayer = (x, y, z, p) => p.x + .3 > x && p.x - .3 < x + 1 && p.z + .3 > z && p.z - .3 < z + 1 && p.y + 1.7 > y && p.y < y + 1;
 
-// Gestor de cambios: guarda solo las diferencias con la isla generada (una entrada por celda).
+// Gestor de cambios: deshacer/rehacer (en memoria). Cada cambio pasa por world.set, que guarda la diferencia con el
+// mundo generado en su trozo y avisa al guardado (blocks/store.js).
 export class Edits {
-  constructor(world) { this.world = world; this.base = world.data.slice(); this.map = new Map(); this.cur = null; this.undos = []; this.redos = []; }
+  constructor(world) { this.world = world; this.cur = null; this.undos = []; this.redos = []; }
   // Acción = lista de cambios de celda [x,y,z,antes,después]; begin/commit la agrupan (hasta 50 en la pila).
   begin() { this.cur = []; }
   commit() { if (this.cur?.length) { this.undos.push(this.cur); if (this.undos.length > 50) this.undos.shift(); this.redos.length = 0; } this.cur = null; }
   // Reaplica antes (deshacer) o después (rehacer) por el mismo camino de guardado. false si metería un bloque en el jugador.
   _step(from, to, p, redo) {
     const act = from[from.length - 1]; if (!act) return false;
-    for (const [x, y, z, b, a] of act) if (BLOCKS[redo ? a : b].solid && inPlayer(x, y, z, p)) return false;
+    for (const [x, y, z, b, a] of act) if ((BLOCKS[redo ? a : b].solid && inPlayer(x, y, z, p)) || !this.world.loaded(x, z)) return false;
     from.pop(); const list = redo ? act : act.slice().reverse();
     for (const [x, y, z, b, a] of list) this.setCell(x, y, z, redo ? a : b);
     to.push(act); return true;
   }
   undo(p) { return this._step(this.undos, this.redos, p, false); }
   redo(p) { return this._step(this.redos, this.undos, p, true); }
-  load(b) { // b = save.build; ignora con calma guardados viejos o dañados
-    if (!b || b.v !== 1 || !Array.isArray(b.edits)) return;
-    for (const e of b.edits) {
-      if (!Array.isArray(e) || e.length !== 4 || !e.every(Number.isInteger)) continue;
-      const [x, y, z, id] = e;
-      if (this.world.inside(x, y, z) && id >= 0 && id < BLOCKS.length) this.setCell(x, y, z, id);
-    }
-  }
   setCell(x, y, z, id) {
     const before = this.world.get(x, y, z);
     if (!this.world.set(x, y, z, id)) return;
     this.cur?.push([x, y, z, before, id]);
-    const i = this.world.idx(x, y, z);
-    if (this.base[i] === id) this.map.delete(i); else this.map.set(i, id);
-  }
-  toJSON() {
-    const { world: w, map } = this, out = [];
-    for (const [i, id] of map) out.push([i % W, (i / (W * D)) | 0, ((i / W) | 0) % D, id]);
-    return { v: 1, edits: out };
   }
   // ¿Se puede poner aquí? La caja del jugador (x±.3, y..y+1.7, z±.3) no puede solaparse con un bloque sólido.
   canPlace(x, y, z, id, p) {
     const w = this.world;
-    if (!w.inside(x, y, z) || y >= H) return false;
+    if (!w.inside(x, y, z) || !w.loaded(x, z)) return false;
     const c = w.get(x, y, z);
     if (c !== B.AIR && c !== B.WATER && BLOCKS[c].solid) return false;
     if (c === id) return false;
@@ -88,7 +74,7 @@ export class Edits {
   // Quita el bloque; bajo el nivel del mar junto a agua se llena de agua. Devuelve el id quitado.
   remove(x, y, z) {
     const w = this.world, id = w.get(x, y, z);
-    const wet = y < SEA && (w.get(x + 1, y, z) === B.WATER || w.get(x - 1, y, z) === B.WATER || w.get(x, y, z + 1) === B.WATER || w.get(x, y, z - 1) === B.WATER || w.get(x, y + 1, z) === B.WATER);
+    const wet = y < w.sea && (w.get(x + 1, y, z) === B.WATER || w.get(x - 1, y, z) === B.WATER || w.get(x, y, z + 1) === B.WATER || w.get(x, y, z - 1) === B.WATER || w.get(x, y + 1, z) === B.WATER);
     this.setCell(x, y, z, wet ? B.WATER : B.AIR);
     if (BLOCKS[w.get(x, y + 1, z)]?.kind === 'cross') this.setCell(x, y + 1, z, B.AIR); // la flor de encima no se queda flotando
     return id;

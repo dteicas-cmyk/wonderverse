@@ -1,5 +1,11 @@
 ## Próxima tarea
-V1.1 aprobada por Diego (2026-12-04): mejorar mucho el mundo de bloques (ver "Plan de la V1.1" en docs/PLAN.md). Siguiente: Noche 1.1-1 (diseño y estructura del mundo grande, modelo potente).
+V1.1 Noche 1.1-2: biomas (pradera, bosque, desierto, nieve, bosque de setas, playa; montañas y ríos). Modelo S.
+Notas para hacerlo:
+- Todo en src/blocks/gen.js, dentro de createHomeGen: rellenar biome(x, z) (ruidos de temperatura y humedad, muy anchos) y hacer que land() y column() cambien altura, superficie y árboles por bioma. Leer antes docs/MUNDO.md.
+- La generación debe seguir siendo función pura de (x, z) (cada trozo solo, sin vecinos) y no tocar la isla (columnas 0..47) ni las barras de arena.
+- Montañas: cuidar que no haya paredes de más de 1 bloque donde el niño pase a menudo (el salto sí sube 1). Ríos: agua a nivel del mar (SEA-1).
+- Materiales nuevos (nieve, arena roja, cactus...) son la noche 1.1-3: en biomas usar de momento hierba/arena/piedra/hojas, o añadir solo los imprescindibles.
+- Probar con scratchpad v11/v11.js (puerto 9101) y v11/look.js (capturas desde un punto); rendimiento con v11/walk.js.
 Pendiente de noches anteriores:
 - Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
 - La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, desde la Noche 20 la escena se vuelve a montar sola (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
@@ -8,6 +14,19 @@ Pendiente de noches anteriores:
 - Noche 18: la voz de iOS (es-ES) no se ha oído en pruebas automáticas; comprobar en el iPad real que la voz suena tras el primer toque y que la voz elegida es la correcta.
 
 ## Historial
+
+### 2026-12-04 · V1.1 Noche 1 · Mundo grande y guardado
+- Mundo por trozos de 16x16 columnas y 64 de alto, mar en y=22, unos 500x500 bloques (luego mar abierto). Se genera al momento desde una semilla (ruido propio en src/blocks/noise.js) y se carga/dibuja alrededor del jugador poco a poco (radio 5 trozos, niebla en el borde); los trozos lejanos se liberan. Si un iPad va muy lento, el radio baja solo a 4 o 3.
+- La isla de la V1 sigue en el centro, igual bloque a bloque, 16 bloques más arriba; alrededor, lago poco hondo con 4 barras de arena hacia un paisaje de colinas suaves con árboles y flores. Gancho biome(x, z) listo para la próxima noche.
+- Varios mundos: src/blocks/worlds.js (hoy solo 'home'); cada mundo con su semilla, generador, cambios y posición (save.worlds[id].pos). El jardín sigue usando el de casa.
+- Guardado desde el primer momento (src/blocks/store.js): cambios por trozo en IndexedDB (400 ms tras el último cambio y al momento al ocultar/cerrar), diario síncrono en localStorage por si se recarga o se cierra de golpe, y copia de emergencia en localStorage si IndexedDB falla. Disquete pequeñito junto al botón de volver tras cada guardado (sin texto).
+- Partidas de la V1: cambios, encargo y posición suben 16 bloques y pasan a los trozos (se apuntan en el diario antes de quitarlos de la partida). Copias de padres: ahora llevan los cambios de todos los mundos (campo "mundo"); las copias viejas también se recuperan. "Borrar partida" borra también los mundos.
+- Mallado más rápido (copia con borde de los vecinos, sin caras del fondo del mundo). sw.js VERSION wv-1.1.0 con noise.js, store.js y worlds.js.
+- Archivos: src/blocks/world.js, gen.js, mesher.js, edit.js, jobs.js, collect.js, player.js, noise.js (nuevo), store.js (nuevo), worlds.js (nuevo); src/scenes/build.js, parents.js; src/core/save.js, ui.js; src/style.css; sw.js; docs/MUNDO.md (nuevo).
+- Pruebas (scratchpad v11/v11.js, puerto 9101, 1180x820 y 820x1180 táctil): partida V1 con cambios -> aparecen en la isla; poner y recargar al instante; poner, ocultar y recargar; bloque a 200+ bloques, volver (trozo liberado), recargar e ir: sigue; copia -> borrar todo -> recuperar: todo vuelve (también otro mundo de prueba y una copia V1); sin IndexedDB va a localStorage y luego pasa a IndexedDB; jardín, encargos, agua, subir escalones, deshacer, partidas raras: bien. 0 errores de consola, 0 peticiones fallidas.
+- Rendimiento (swiftshader, no es el iPad): antes 10-31 llamadas de dibujo, 8-14 mil triángulos, 48-60 fps; ahora 42-84 llamadas, 28-65 mil triángulos, 34-60 fps (se ve mucho más lejos). Paseo y viaje rápido de 300 bloques: sin tirones largos (peor fotograma ~33-50 ms), memoria estable (~145-156 trozos, 21 MB).
+- Capturas: scratchpad v11-mundo.png y v11-guardado.png.
+- Pendiente/notas: comprobar en el iPad real fluidez y que IndexedDB guarda tras cerrar la app desde el selector; deshacer sigue sin guardarse al recargar; en el jardín las cosas solo salen en la isla.
 
 ### 2026-12-04 · Noche 20 · Revisión final
 - Revisado (modelo potente): guardado y migración (save.js), premios (rewards.js) y carrera (race.js), audio/voz en iOS, pérdida del contexto 3D, toques/zoom/zonas seguras (style.css, index.html, main.js), service worker (sw.js) y reglas de diseño (sin texto para el niño fuera de padres, botones ≥ 80 px, sin límites de tiempo, sin rachas/notificaciones, sin red: no hay fetch/XMLHttpRequest/WebSocket fuera de sw.js, sin nombres de la familia en src/). Premios: hitos fijos, se dan una vez, sin azar: correcto.

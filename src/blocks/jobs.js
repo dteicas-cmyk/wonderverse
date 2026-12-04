@@ -1,5 +1,5 @@
 // Encargos de la mascota: plantillas de voxels (casita, torre, puente en 3 tamaños) y búsqueda de un sitio libre.
-import { B, BLOCKS, W, D, H, SEA } from './world.js';
+import { B, BLOCKS, H } from './world.js';
 
 export const KINDS = ['casita', 'torre', 'puente'];
 export const EMOJI = { casita: '🏠', torre: '🗼', puente: '🌉' };
@@ -64,7 +64,7 @@ const finish = (kind, size, t, ox, oy, oz) => ({
 // Busca sitio delante del jugador p {x,z,yaw}. Devuelve el encargo { kind, size, origin, cells, pet:[x,z], near:[x,z] } o null.
 export function planSite(world, kind, size, p) {
   if (kind === 'puente') {
-    const t = template(kind, size), oy = SEA + 1, L = t.w, ox0 = POND.x - (L === 8 ? 4 : 3), oz0 = POND.z - (t.d - 1);
+    const t = template(kind, size), oy = world.sea + 1, L = t.w, ox0 = POND.x - (L === 8 ? 4 : 3), oz0 = POND.z - (t.d - 1);
     if (Math.hypot(POND.x - p.x, POND.z - p.z) > 22) return null; // sin estanque cerca: se cambia por casita o torre
     for (const [a, b] of [[0, 0], [0, 1], [-1, 0], [1, 0], [0, -1], [-1, 1], [1, 1]]) {
       const ox = ox0 + a, oz = oz0 + b;

@@ -31,6 +31,7 @@ export function mount(root) {
 
 function panel(root) {
   const s = save.get();
+  save.prepareBackup(); // la copia incluye los mundos (IndexedDB): se prepara ya
   root.replaceChildren();
   root.className = 'scene parents';
   const limit = el('select');
@@ -56,7 +57,7 @@ function panel(root) {
     el('div', {},
       el('button', { textContent: '💾 Guardar copia', onclick: () => save.exportBackup() }),
       el('button', { textContent: '📂 Recuperar copia', onclick: () => file.click() }),
-      el('button', { textContent: '🗑️ Borrar partida', onclick: () => { if (confirm('¿Borrar toda la partida?')) { save.resetAll(); alert('Partida borrada'); } } }),
+      el('button', { textContent: '🗑️ Borrar partida', onclick: async () => { if (confirm('¿Borrar toda la partida?')) { await save.resetAll(); alert('Partida borrada'); } } }),
       file),
     el('div', { style: 'margin-top:30px' }, el('button', { textContent: '← Volver al juego', onclick: () => go('island') })),
   );
