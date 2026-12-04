@@ -27,7 +27,7 @@ Se quitan "Pinta el camino", "Ordena y cuenta" y la cueva. "Encuentra la pareja"
 | 9 | Encargos de la mascota: plano transparente, 3 tamaños, recompensas | S ✅ |
 | 10 | Revisión intermedia: errores, rapidez en el iPad y sensación de juego | O ✅ |
 | 11 | Robotito de Ian (3D sencillo, colores a elegir) y motor de carreras 3D: correr solo, guiar, saltar, burbuja al caer | S ✅ |
-| 12 | Primer planeta completo: muelles, turbos, estrellas, amiguito al final | S |
+| 12 | Primer planeta completo: muelles, turbos, estrellas, amiguito al final | S ✅ |
 | 13 | Planetas 2 y 3 y el cohete en la isla | S |
 | 14 | Monstruo amable y pulido de carreras (velocidad, sonidos, ayuda tras fallos) | S |
 | 15 | Recompensas de estrellas: piezas para la isla y traje espacial para la mascota | S |
@@ -37,3 +37,9 @@ Se quitan "Pinta el camino", "Ordena y cuenta" y la cueva. "Encuentra la pareja"
 | 19 | Pruebas completas en tamaño iPad y arreglos | S |
 | 20 | Revisión final con el modelo potente | O |
 | — | Diego prueba en su iPad y da (o no) el visto bueno para la V1.1 | — |
+
+## Siguiente escalón pedido por Diego (2026-12-04): multijugador
+Diego quiere que puedan jugar hasta 4 niños a la vez, **cada uno en su iPad** (elegido frente a "por turnos" y "pantalla partida").
+- Va después de la V1, como escalón propio. Necesita conexión entre iPads y algo de servidor: es una excepción a la regla "sin red", decidida por Diego.
+- Antes de programarlo: propuesta sencilla a Diego (cómo se conectan los iPads, qué datos viajan, privacidad sin cuentas ni nombres, coste) y su visto bueno.
+- Mientras tanto, la V1 no se programa pensando en red, pero conviene no cerrar puertas (estado del mundo y del robot separado del dibujo).

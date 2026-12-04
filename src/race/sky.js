@@ -2,13 +2,13 @@
 // Todo sigue a la cámara (infinitamente lejos). 5 llamadas de dibujo.
 const hexC = (THREE, c) => new THREE.Color(c);
 
-export function createSky(THREE) {
+export function createSky(THREE, o = {}) {
   const group = new THREE.Group(), disp = [];
   const R = 600;
   // Cúpula con degradado y manchas de nebulosa
   const dg = new THREE.SphereGeometry(R, 48, 24), pa = dg.attributes.position, cols = [], tmp = new THREE.Color();
-  const lo = hexC(THREE, 0x3a2470), hi = hexC(THREE, 0x070a26);
-  const blobs = [[-.55, .15, -.8, 0xff4fa3, .55, .5], [.6, .3, -.75, 0x2fd6e0, .45, .45], [.1, .55, -.8, 0x8a5cff, .5, .55], [-.8, .0, .4, 0x4a7bff, .5, .4], [.7, .1, .6, 0xff8a5c, .4, .3]];
+  const lo = hexC(THREE, o.lo ?? 0x3a2470), hi = hexC(THREE, o.hi ?? 0x070a26);
+  const blobs = o.blobs || [[-.55, .15, -.8, 0xff4fa3, .55, .5], [.6, .3, -.75, 0x2fd6e0, .45, .45], [.1, .55, -.8, 0x8a5cff, .5, .55], [-.8, .0, .4, 0x4a7bff, .5, .4], [.7, .1, .6, 0xff8a5c, .4, .3]];
   for (let i = 0; i < pa.count; i++) {
     const x = pa.getX(i) / R, y = pa.getY(i) / R, z = pa.getZ(i) / R;
     tmp.lerpColors(lo, hi, Math.pow(Math.min(1, Math.abs(y) * 1.4), .7));
@@ -34,10 +34,16 @@ export function createSky(THREE) {
   const stars = new THREE.Points(sg, sm); stars.frustumCulled = false; stars.renderOrder = -2; group.add(stars);
   // Planeta con bandas y luz horneada
   const pg = new THREE.SphereGeometry(80, 40, 24), pp = pg.attributes.position, pc = [], L = new THREE.Vector3(-.5, .6, .6).normalize();
+  const earth = o.planet === 'earth', earthC = [0x2b6fd6, 0x4cb86a, 0xd9c98a, 0xf4f8ff].map(c => hexC(THREE, c));
   const bands = [0xf3b27a, 0xe58a5c, 0xf7d3a1, 0xd9704e, 0xf0c08a].map(c => hexC(THREE, c));
   for (let i = 0; i < pp.count; i++) {
     const nx = pp.getX(i) / 80, ny = pp.getY(i) / 80, nz = pp.getZ(i) / 80;
-    const b = bands[Math.floor((ny * 3.2 + Math.sin(nx * 4 + ny * 6) * .25 + 5) % 5)], lit = .32 + .78 * Math.max(0, nx * L.x + ny * L.y + nz * L.z);
+    const lit = .32 + .78 * Math.max(0, nx * L.x + ny * L.y + nz * L.z);
+    let b;
+    if (earth) { // la Tierra: mar azul, tierra verde y nubes blancas (ruido con senos, dibujado en los vértices)
+      const n = Math.sin(nx * 5 + 1) * Math.sin(ny * 4 + nz * 3) + Math.sin(nz * 6 - nx * 2) * .6 + Math.sin(ny * 9 + nx * 3) * .25, cl = Math.sin(nx * 7 + ny * 3) * Math.sin(nz * 6 + ny * 5);
+      b = cl > .5 ? earthC[3] : n > .45 ? earthC[1] : n > .38 ? earthC[2] : earthC[0];
+    } else b = bands[Math.floor((ny * 3.2 + Math.sin(nx * 4 + ny * 6) * .25 + 5) % 5)];
     pc.push(b.r * lit, b.g * lit, b.b * lit);
   }
   pg.setAttribute('color', new THREE.Float32BufferAttribute(pc, 3));
@@ -47,7 +53,7 @@ export function createSky(THREE) {
   for (let i = 0; i < rp.count; i++) { const k = (Math.hypot(rp.getX(i), rp.getY(i)) - 105) / 45, v = .55 + .4 * Math.abs(Math.sin(k * 9)); rc.push(.95 * v, .8 * v, .6 * v); }
   rg.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
   const rm = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide, transparent: true, opacity: .75, depthWrite: false });
-  const ring = new THREE.Mesh(rg, rm); ring.position.copy(planet.position); ring.rotation.set(-1.25, .25, .25); group.add(ring);
+  const ring = new THREE.Mesh(rg, rm); ring.position.copy(planet.position); ring.rotation.set(-1.25, .25, .25); ring.visible = !earth; group.add(ring);
   const mg = new THREE.SphereGeometry(18, 20, 12), mp = mg.attributes.position, mc = [];
   for (let i = 0; i < mp.count; i++) { const nx = mp.getX(i) / 18, ny = mp.getY(i) / 18, nz = mp.getZ(i) / 18, l = .3 + .8 * Math.max(0, nx * -.5 + ny * .5 + nz * .7), crater = Math.sin(nx * 9) * Math.sin(ny * 8 + nz * 5) > .55 ? .82 : 1; mc.push(.86 * l * crater, .9 * l * crater, 1 * l * crater); }
   mg.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3));

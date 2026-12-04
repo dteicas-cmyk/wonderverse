@@ -6,13 +6,14 @@ import { say, sfx } from '../core/audio.js';
 import * as save from '../core/save.js';
 import { createAtlas } from '../blocks/textures.js';
 import { createSky } from '../race/sky.js';
+import { THEMES, PLANETS, friendSvg } from '../race/themes.js';
+import { createFriend } from '../race/friend.js';
 import { createRobot, COLORS, colorCss } from '../race/robot.js';
 import { buildTrack, COURSES } from '../race/track.js';
 import { createRunner } from '../race/runner.js';
 import { RaceInput } from '../race/input.js';
 import { Particles, SpeedLines } from '../race/fx.js';
 
-const COURSE = 'test';
 const FOG = 0x1a1445;
 const PLAY_SVG = '<svg viewBox="0 0 64 64" width="72" height="72" style="pointer-events:none"><path d="M22 12 54 32 22 52Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg>';
 
@@ -38,7 +39,11 @@ export function mount(root) {
   const camera = new THREE.PerspectiveCamera(45, 1, .1, 1600); scene.add(camera);
   scene.add(new THREE.AmbientLight(0xffffff, 1.75));
   const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(-3, 6, 4); scene.add(sun);
-  const sky = createSky(THREE); scene.add(sky.group);
+  let sky = createSky(THREE); scene.add(sky.group);
+  const applyTheme = (id) => { // fondo, niebla y cielo del planeta (o del garaje con id = 'test')
+    const th = THEMES[id] || THEMES.test; scene.background.setHex(th.bg); scene.fog.color.setHex(th.fog[0]); scene.fog.near = th.fog[1]; scene.fog.far = th.fog[2];
+    scene.remove(sky.group); sky.dispose(); sky = createSky(THREE, th.sky); scene.add(sky.group);
+  };
   const atlas = createAtlas();
   const fx = new Particles(THREE, scene), lines = new SpeedLines(THREE, camera);
 
@@ -62,7 +67,7 @@ export function mount(root) {
   garage.add(plat, ringM, disc);
 
   // ---- Estado ----
-  let mode = 'garage', track = null, runner = null, input = null, dead = false, raf = 0, last = performance.now(), time = 0, spinT = 0, garageYaw = Math.PI, aspect = 1.4, timer = 0;
+  let mode = 'garage', COURSE = 'cheese', sel = PLANETS[0], friend = null, track = null, runner = null, input = null, dead = false, raf = 0, last = performance.now(), time = 0, spinT = 0, garageYaw = Math.PI, aspect = 1.4, timer = 0;
   const stats = window.__wvStats = { fps: 0, drawCalls: 0, triangles: 0 };
 
   // ---- Interfaz del garaje ----
@@ -78,13 +83,41 @@ export function mount(root) {
   play.style.cssText = 'position:absolute;width:132px;height:132px;border-radius:50%;border:7px solid #fff;padding:0;cursor:pointer;background:linear-gradient(#5be07a,#2fb457);box-shadow:0 9px 0 #1f8a40,0 14px 24px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:manipulation;animation:wvpulse 1.6s ease-in-out infinite';
   play.addEventListener('pointerup', () => { sfx('ok'); say('¡Vamos!'); startRun(); });
   const css = el('style', { textContent: '@keyframes wvpulse{50%{transform:scale(1.08)}}.wv-play{right:7vw;top:50%;margin-top:-66px}@media (orientation:portrait){.wv-play{left:50%;margin-left:-66px;top:auto;margin-top:0;bottom:160px}}' });
-  play.className = 'wv-play'; ui.append(css, row, play);
+  play.className = 'wv-play';
+  // Planetas: botones redondos con icono (sin texto). Bloqueados = silueta gris con candado. Amiguito rescatado y mejor marca junto al botón.
+  const planetBtns = PLANETS.map(p => {
+    const b = el('button', { ariaLabel: p.id }); b.className = 'wv-pl';
+    b.style.cssText = `width:104px;height:104px;border-radius:50%;border:6px solid #fff;padding:0;cursor:pointer;background:${p.bg};font-size:58px;box-shadow:0 7px 0 rgba(0,0,0,.35),0 10px 18px rgba(0,0,0,.35);position:relative;pointer-events:auto;touch-action:manipulation;transition:transform .15s;font-family:inherit;${p.locked ? 'filter:grayscale(1) brightness(.5);' : ''}`;
+    b.textContent = p.icon;
+    const lock = el('span', { textContent: '🔒', style: 'position:absolute;right:-6px;bottom:-6px;font-size:34px;filter:none' }); if (p.locked) b.append(lock);
+    const badge = el('div', { style: 'position:absolute;right:-16px;top:-16px;width:62px;height:62px;border-radius:50%;background:#fff;display:none;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.35)', innerHTML: friendSvg(52) });
+    const pill = el('div', { style: 'height:34px;font:900 28px/34px system-ui,sans-serif;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.6);visibility:hidden' });
+    b.append(badge);
+    b.addEventListener('pointerup', () => pickPlanet(p, b));
+    return { p, b, badge, pill, wrap: el('div', { style: 'display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none' }, b, pill) };
+  });
+  const plCol = el('div', { className: 'wv-plcol', style: 'position:absolute;display:flex;gap:18px;pointer-events:none;z-index:7' }, ...planetBtns.map(o => o.wrap));
+  css.textContent += '.wv-plcol{left:max(30px,4vw);top:50%;transform:translateY(-50%);flex-direction:column}@media (orientation:portrait){.wv-plcol{left:auto;right:24px;top:20px;transform:none;flex-direction:row}}';
+  function paintPlanets() {
+    const r = save.get().race || {};
+    planetBtns.forEach(({ p, b, badge, pill }) => {
+      const on = p === sel; b.style.transform = on ? 'scale(1.14)' : ''; b.style.borderColor = on ? '#45e6ff' : '#fff'; b.style.zIndex = on ? 2 : 1;
+      badge.style.display = p.friend && r.friends?.[p.course] ? 'flex' : 'none';
+      const n = r.stars?.[p.course] || 0; pill.textContent = n ? `⭐${n}` : ''; pill.style.visibility = n ? 'visible' : 'hidden';
+    });
+  }
+  function pickPlanet(p, b) {
+    if (mode !== 'garage') return;
+    if (p.locked) { sfx('try'); say(p.voice); b.animate?.([{ transform: 'rotate(-6deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }], 260); return; }
+    sel = p; COURSE = p.course; sfx('pop'); say(p.voice); paintPlanets();
+  }
+  ui.append(css, row, play, plCol);
   root.append(ui);
   function paintSel() { COLORS.forEach((c, i) => { const on = c.hex === robot.color; swatches[i].style.transform = on ? 'scale(1.2)' : ''; swatches[i].textContent = on ? '✓' : ''; swatches[i].style.zIndex = on ? 2 : 1; }); }
   function pick(c) {
     robot.setColor(c.hex); save.update(s => { s.robot = { color: c.hex }; }); paintSel(); sfx('pop'); say(c.id); spinT = .9;
   }
-  paintSel();
+  paintSel(); paintPlanets();
 
   // ---- HUD y pantalla final ----
   const hud = el('div', { style: 'position:absolute;top:18px;left:50%;transform:translateX(-50%);padding:6px 26px;border-radius:44px;background:rgba(20,16,60,.55);border:4px solid rgba(255,255,255,.85);color:#fff;font:900 52px/1.1 system-ui,sans-serif;display:none;align-items:center;gap:12px;z-index:6;pointer-events:none;text-shadow:0 3px 0 rgba(0,0,0,.35)' });
@@ -102,25 +135,35 @@ export function mount(root) {
   function startRun() {
     if (mode !== 'garage') return; mode = 'switching';
     swap(() => {
-      if (!track) track = buildTrack(THREE, COURSES[COURSE], atlas, scene);
+      applyTheme(COURSES[COURSE].theme || 'test');
+      track = buildTrack(THREE, COURSES[COURSE], atlas, scene);
+      if (track.friend) { friend = createFriend(THREE); friend.root.position.set(track.friend.x, track.friend.y, -track.friend.d); friend.root.scale.setScalar(1.15); scene.add(friend.root); }
       track.group.visible = true; garage.visible = false; ui.style.display = 'none'; root.querySelector('.corner.tl').style.display = '';
       robot.root.rotation.y = 0; robot.root.scale.setScalar(.9);
       input = new RaceInput(host);
-      runner = createRunner(THREE, { camera, robot, track, fx, lines, input, shadow, bubble, sfx, say, on: { onStar: n => { hudN.textContent = n; hud.animate?.([{ transform: 'translateX(-50%) scale(1.25)' }, { transform: 'translateX(-50%) scale(1)' }], 220); }, onFinish: showEnd } });
+      runner = createRunner(THREE, { camera, robot, track, fx, lines, input, shadow, bubble, sfx, say, on: { onState: st => { if (st === 'ready') friend?.reset(); else if (st === 'finish' && friend) rescue(); }, onStar: n => { hudN.textContent = n; hud.animate?.([{ transform: 'translateX(-50%) scale(1.25)' }, { transform: 'translateX(-50%) scale(1)' }], 220); }, onFinish: showEnd } });
       runner.setAspect(aspect); hudN.textContent = '0'; hud.style.display = 'flex'; end.style.display = 'none'; mode = 'run';
     });
+  }
+  function rescue() { // la meta explota la burbuja: el amiguito salta y da las gracias
+    const first = !save.get().race?.friends?.[COURSE];
+    friend.rescue(); sfx('pop'); const f = track.friend;
+    fx.burst(f.x, f.y + .9, -f.d, 34, [0xbfeaff, 0xffffff, 0xff9ad0, 0xffe27a], 5, 1, 2);
+    save.update(s => { s.race = { ...(s.race || {}), friends: { ...(s.race?.friends || {}), [COURSE]: true } }; });
+    say(first ? '¡Me has rescatado! ¡Gracias!' : '¡Gracias!');
   }
   function showEnd(n) {
     const tot = track.stars.length, best = save.get().race?.stars?.[COURSE] || 0, rec = n > best;
     save.update(s => { s.race = { ...(s.race || {}), stars: { ...(s.race?.stars || {}), [COURSE]: Math.max(best, n) } }; });
-    endStar.replaceChildren(el('span', { textContent: '⭐' }), el('span', { textContent: `${n}/${tot}` }), ...(rec && n > 0 ? [el('span', { textContent: '🏆', style: 'font-size:70px' })] : []));
+    endStar.replaceChildren(el('span', { textContent: '⭐' }), el('span', { textContent: `${n}/${tot}` }), ...(rec && n > 0 ? [el('span', { textContent: '🏆', style: 'font-size:70px' })] : []), ...(friend ? [el('span', { innerHTML: friendSvg(84), style: 'display:flex' })] : []));
+    if (friend) say('¡Lo has conseguido!');
     hud.style.display = 'none'; end.style.display = 'flex'; mode = 'end';
   }
   function replay() { if (mode !== 'end') return; mode = 'switching'; swap(() => { end.style.display = 'none'; hud.style.display = 'flex'; hudN.textContent = '0'; runner.reset(); mode = 'run'; }); }
   function toGarage() {
     if (mode !== 'end') return; mode = 'switching';
     swap(() => {
-      input.dispose(); input = null; runner = null; track.group.visible = false; end.style.display = 'none'; hud.style.display = 'none'; shadow.visible = false; bubble.visible = false;
+      input.dispose(); input = null; runner = null; track.dispose(); track = null; if (friend) { scene.remove(friend.root); friend.dispose(); friend = null; } applyTheme('test'); paintPlanets(); end.style.display = 'none'; hud.style.display = 'none'; shadow.visible = false; bubble.visible = false;
       garage.visible = true; ui.style.display = ''; robot.root.position.set(0, 0, 0); robot.root.scale.setScalar(1.25); mode = 'garage'; layout();
     });
   }
@@ -142,7 +185,7 @@ export function mount(root) {
     get pos() { return { x: robot.root.position.x, y: robot.root.position.y, z: robot.root.position.z }; },
     get d() { return runner?.S.d; }, get speed() { return runner?.S.speed; }, get stars() { return runner?.S.stars; }, get falls() { return runner?.S.fallsTotal; }, get bridges() { return runner?.S.bridges; },
     get grounded() { return runner?.S.grounded; }, get cp() { return runner?.S.cp; },
-    start: () => startRun(), teleport: (d, x, y) => runner?.teleport(d, x, y), jump: () => input?.press(), pick: i => pick(COLORS[i]),
+    start: (id) => { if (id) { COURSE = id; sel = PLANETS.find(p => p.course === id) || sel; } startRun(); }, get friend() { return friend; }, get input() { return input; }, teleport: (d, x, y) => runner?.teleport(d, x, y), jump: () => input?.press(), pick: i => pick(COLORS[i]),
   };
 
   let acc = 0, frames = 0;
@@ -150,7 +193,7 @@ export function mount(root) {
     if (dead) return;
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - last) / 1000); last = now; time += dt;
-    if (mode === 'run' || mode === 'end') runner.update(dt);
+    if (mode === 'run' || mode === 'end') { runner.update(dt); friend?.update(dt); }
     else {
       // Garaje: el robot gira despacio sobre la plataforma; al elegir un color da una vuelta contento
       if (spinT > 0) { spinT -= dt; robot.update(dt, 'spin', 0, 0); robot.root.rotation.y += garageYaw; }
@@ -171,7 +214,7 @@ export function mount(root) {
   return () => {
     dead = true; cancelAnimationFrame(raf); clearTimeout(timer); save.saveNow(); try { speechSynthesis?.cancel(); } catch {}
     ro.disconnect(); window.removeEventListener('resize', resize); window.removeEventListener('orientationchange', resize);
-    input?.dispose(); track?.dispose(); robot.dispose(); sky.dispose(); fx.dispose(); lines.dispose();
+    input?.dispose(); track?.dispose(); friend?.dispose(); robot.dispose(); sky.dispose(); fx.dispose(); lines.dispose();
     for (const o of [shadow, bubble, shine]) { o.geometry.dispose(); o.material.dispose(); }
     [...gg, ...gm, atlas].forEach(o => o.dispose());
     renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();

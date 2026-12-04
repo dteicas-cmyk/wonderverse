@@ -13,7 +13,7 @@ function fresh() {
     build: { v: 1, edits: [] },// mundo de bloques: diferencias con la isla generada [[x,y,z,id]] + pos {x,y,z,yaw,pitch}
     garden: { day: '', taken: [], bag: { fruta: 0, seta: 0, concha: 0, gema: 0 } }, // cosas recogidas (la mochila no se vacía; 'taken' se reinicia cada día)
     robot: { color: 0x3d8bff }, // robotito de las carreras (color principal)
-    race: { stars: {} },  // mejor número de estrellas por pista { test: n }
+    race: { stars: {}, friends: {} },  // mejor número de estrellas por pista { cheese: n } y amiguitos rescatados { cheese: true }
     unlocked: [],         // ids de bloques especiales desbloqueados (ver blocks/collect.js)
     settings: { dailyLimitMin: 30, volume: 0.8, voice: true, colorblind: false },
     playLog: {},          // { 'AAAA-MM-DD': minutos }
@@ -35,7 +35,8 @@ function migrate(s) {
   // Rellena campos nuevos sin perder la partida.
   const base = fresh();
   const build = s.build && s.build.v === 1 && Array.isArray(s.build.edits) ? s.build : base.build; // guardados viejos { blocks: [] } se descartan
-  return { ...base, ...s, build, settings: { ...base.settings, ...(s.settings || {}) }, version: VERSION };
+  const race = { ...base.race, ...(s.race || {}), stars: { ...(s.race?.stars || {}) }, friends: { ...(s.race?.friends || {}) } };
+  return { ...base, ...s, build, race, settings: { ...base.settings, ...(s.settings || {}) }, version: VERSION };
 }
 
 export function get() { return state; }

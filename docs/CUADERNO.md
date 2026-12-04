@@ -1,12 +1,27 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 12: primer planeta completo (ver docs/PLAN.md).
-Notas de la Noche 11: el motor está en src/race/ (runner.js física y reglas, track.js datos de pista en COURSES, robot.js, input.js, fx.js, sky.js). Para el planeta nuevo: añadir un curso en COURSES (segs [d0,d1,cx,altura,ancho], cps, springs, turbos, stars, finish) y pasar su id a src/scenes/race.js (const COURSE). Ahora el cohete abre solo la pista de prueba. Pendiente: amiguito al final del planeta, sonidos/voz revisados en iPad real, ajustar velocidad tras probar con Ian.
+Noche 13: planetas 2 y 3 y el cohete en la isla (ver docs/PLAN.md).
+Notas de la Noche 12 para hacerlo rápido:
+- Un planeta nuevo = (1) tema en src/race/themes.js (THEMES.<id>: bg, fog, sky {lo,hi,blobs,planet:'earth'|otro}, ground {kind, colores, cell}, rim, decor) y, si hace falta otra textura de suelo, ampliar groundTexture(); (2) pista en track.js: COURSES.<id> = { id, theme, finish, friend:{d,x}, segs, cps, springs, turbos, stars } (hay ayudas L/Z/A para estrellas); (3) quitar locked:true y poner course:'<id>' en PLANETS (themes.js), cambiando el icono/voz si procede; (4) un amiguito distinto: src/race/friend.js tiene la ratita lunar (createFriend + friendSvg); para otro bicho, pasar un parámetro de tipo o copiar el archivo.
+- Decoración: en track.js, rama `theme.decor === 'cheese'` (trozos con textura del suelo + ruedas con agujeros fusionadas). Añadir ramas 'ice' y 'mush' ahí. Llamadas de dibujo ~23 en total.
+- Pruebas: window.__wvRace.start('<idCurso>') salta el garaje; .input, .friend, .runner, .track disponibles. El piloto automático de prueba (salta si no hay suelo delante, apunta al muelle) cruza la pista entera; ver scratchpad n12.js si sigue ahí.
+- "El cohete en la isla": hoy la zona R de la isla ya abre la escena race (garaje con planetas). Falta, si se quiere, que el cohete sea un dibujo/ icono propio en la isla y que muestre cuántos amiguitos hay rescatados.
+- Pendiente: sensación del muelle de 9 m y de la curva de dificultad hay que validarla en el iPad real con Ian; sonidos/voz no se pueden probar en automático.
 Pendiente anotado en la revisión (Noche 10), para la Noche 16 (ayuda) o la 19 (pulido): ayuda en el jardín para encontrar cosas; el puente sigue pidiéndose solo junto al estanque (si está lejos se cambia por casita/torre); la barra de bloques tapa bastante vista en horizontal con muchos bloques.
 Plan en docs/PLAN.md.
 
 ## Historial
+
+### 2026-12-04 · Noche 12 · Primer planeta: luna de queso
+- Pista nueva COURSES.cheese (~480 m, 16 banderas, 117 estrellas): llano y ancho al principio; muelle con arco de estrellas (d 62); primer turbo (102); curva; huecos de 2 y 2,5 m; escalones de medio metro; muelle sobre un hueco de 9 m (con puente de ayuda tras 3 caídas); curvas con subida, turbo y hueco de 4 m; muelle de estrellas altas antes de la meta (458). Estrellas en zigzag, líneas y arcos que premian saltar y los muelles.
+- Temas por planeta (src/race/themes.js): colores, niebla, cielo y suelo por pista; la pista de prueba sigue con el tema antiguo. Suelo de queso con textura dibujada por código (agujeros), una malla; adornos: trozos de queso flotantes y ruedas con agujeros (una malla). Cielo con la Tierra (vértices con mar, tierra y nubes) y lunita; sky.js acepta opciones.
+- Amiguito (src/race/friend.js): ratita lunar redonda de diseño propio (orejas, ojos grandes, barriguita, cola), en burbuja sobre una peana de queso tras la meta. Al cruzar la meta la burbuja explota, salta con vuelta, voz "¡Me has rescatado! ¡Gracias!" (luego "¡Gracias!") y la cámara se pone de lado para ver a los dos; después "¡Lo has conseguido!" y la tarjeta final con su carita. Se guarda en save.race.friends = {cheese:true}; mejores estrellas en save.race.stars[id].
+- Garaje: tras elegir color, tres botones de planeta de 104 px (🧀 abierto; 🧊 y 🍄 en silueta gris con candado, sin presión: dicen "¡Pronto!"). La voz dice "¡La luna de queso!". Junto al botón: carita del amiguito rescatado y ⭐ mejor marca. La pista de prueba ya no sale en el garaje (sigue en el código; __wvRace.start('test')).
+- Runner: cámara lateral con amiguito, retraso de la tarjeta final a 3,6 s, estrellas que quedan atrás se encogen (no tapan la cámara). track.js: Builder.texslab (geo.js), pista sin textura de atlas si el tema trae suelo propio; el puente de ayuda sigue con el atlas.
+- sw.js VERSION wv-0.12.0 (themes.js, friend.js). save.js: race con stars y friends por defecto y mezcla en migrate (guardados viejos valen).
+- Probado con piloto automático (Playwright, 1180x820 y 820x1180, táctil): carrera completa hasta la meta, rescate, guardado tras recargar, sin errores de consola ni peticiones fallidas. Llamadas de dibujo 23-25, ~27 mil triángulos; fps en swiftshader (software) 44 a escala 1 y ~20 a escala 2 (solo emulación).
+- Problemas/notas: la voz no se oye en pruebas automáticas; en iPad real hay que ver si los 117 estrellas y el muelle de 9 m son justos para Ian.
 
 ### 2026-12-04 · Noche 11 · Robotito y motor de carreras
 - Isla: cuarta zona "El cohete" (🚀, casilla de arena arriba a la derecha) -> escena 'race' (src/scenes/race.js).

@@ -47,6 +47,16 @@ export class Builder {
     }
     this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], sh(.4), uvT(1, 1, sideT));
   }
+  // Losa con una textura repetible (UV en metros / cell) y sombreado horneado por cara. Pocas caras: una por lado.
+  texslab(x0, x1, y0, y1, z0, z1, cell = 4) {
+    const k = 1 / cell, sh = v => [v, v, v];
+    this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], sh(1), [x0 * k, z1 * k, x1 * k, z0 * k]);
+    this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], sh(.82), [x0 * k, y0 * k, x1 * k, y1 * k]);
+    this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], sh(.68), [x1 * k, y0 * k, x0 * k, y1 * k]);
+    this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], sh(.6), [z1 * k, y0 * k, z0 * k, y1 * k]);
+    this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], sh(.74), [z0 * k, y0 * k, z1 * k, y1 * k]);
+    this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], sh(.4), [0, 0, 1, 1]);
+  }
   build(THREE) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));

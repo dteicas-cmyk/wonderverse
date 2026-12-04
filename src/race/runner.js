@@ -97,7 +97,7 @@ export function createRunner(THREE, o) {
       if (!was) { robot.land(); sfx('land'); }
     } else S.grounded = false;
     S.yoff += (0 - S.yoff) * (1 - Math.exp(-12 * dt));
-    if (!fin && S.d >= T.finish) { S.state = 'finish'; S.finishT = 0; sfx('fanfare'); say('¡Lo has conseguido!'); callbacks.onState?.('finish'); const a = T.arch; for (let i = 0; i < 4; i++) fx.burst(a.x + (i - 1.5) * 1.5, a.y + 4, -a.d, 40, [0xff5fa0, 0x7ff6ff, 0xffe27a, 0xa75bff, 0x7dff9a], 6, 1.8, 3); }
+    if (!fin && S.d >= T.finish) { S.state = 'finish'; S.finishT = 0; sfx('fanfare'); if (!T.friend) say('¡Lo has conseguido!'); callbacks.onState?.('finish'); const a = T.arch; for (let i = 0; i < 4; i++) fx.burst(a.x + (i - 1.5) * 1.5, a.y + 4, -a.d, 40, [0xff5fa0, 0x7ff6ff, 0xffe27a, 0xa75bff, 0x7dff9a], 6, 1.8, 3); }
     if (S.y < FALL_Y && !fin) startBubble();
   }
 
@@ -107,7 +107,7 @@ export function createRunner(THREE, o) {
     if (S.state === 'ready') { S.readyT -= dt; input.tick(dt); input.jumpQ = 0; if (S.readyT <= 0) { S.state = 'run'; callbacks.onState?.('run'); } }
     else if (S.state === 'run' || S.state === 'finish') {
       stepRun(dt);
-      if (S.state === 'finish') { S.finishT += dt; if (S.finishT > 1.6 && !S.done) { S.done = true; callbacks.onFinish?.(S.stars); } }
+      if (S.state === 'finish') { S.finishT += dt; if (S.finishT > (T.friend ? 3.6 : 1.6) && !S.done) { S.done = true; callbacks.onFinish?.(S.stars); } }
     } else if (S.state === 'bubble') {
       S.bT += dt; const t = clamp(S.bT / B.dur, 0, 1), e = t * t * (3 - 2 * t);
       if (S.bT < .5) { const k = S.bT / .5; S.y = B.y0 + k * (2 - k) * 2.6; } else {
@@ -133,7 +133,7 @@ export function createRunner(THREE, o) {
     const inst = T.inst;
     for (let i = 0; i < T.stars.length; i++) {
       const st = T.stars[i];
-      dummy.position.set(st.x, st.y + Math.sin(S.time * 3 + i) * .1, -st.d); dummy.rotation.set(0, S.time * 2.4 + i, 0); dummy.scale.setScalar(st.got ? 0 : 1.05 + Math.sin(S.time * 5 + i) * .06); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(st.x, st.y + Math.sin(S.time * 3 + i) * .1, -st.d); dummy.rotation.set(0, S.time * 2.4 + i, 0); const behind = clamp((S.d - st.d - 3.5) / 1.5, 0, 1); dummy.scale.setScalar(st.got ? 0 : (1.05 + Math.sin(S.time * 5 + i) * .06) * (1 - behind)); // las estrellas que se quedan atrás se encogen (no tapan la cámara) dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
     }
     inst.instanceMatrix.needsUpdate = true;
     // Cámara detrás y arriba, siguiendo con suavidad; el campo de visión se abre con la velocidad
@@ -142,8 +142,13 @@ export function createRunner(THREE, o) {
     const sp = S.speed, back = 6.6 + clamp((sp - 5) * .12, 0, 1.2);
     let fk = S.state === 'finish' ? clamp(S.finishT / 1.1, 0, 1) : 0; fk = fk * fk * (3 - 2 * fk); // al llegar, la cámara pasa delante para verle la cara
     const bz = back + (aspect < 1 ? 2.2 : 0);
-    camera.position.set(camX + (S.x * .5 - camX) * fk, camY + 3.3 + (S.y + 2.3 - camY - 3.3) * fk, -S.d + bz + (-bz - 6.6) * fk);
-    camera.lookAt(S.x * (.8 + .2 * fk), camY + .9 + (S.y + 1.1 - camY - .9) * fk, -S.d - 7 + 7 * fk);
+    let px = camX + (S.x * .5 - camX) * fk, py = camY + 3.3 + (S.y + 2.3 - camY - 3.3) * fk, pz = -S.d + bz + (-bz - 6.6) * fk;
+    let lx = S.x * (.8 + .2 * fk), ly = camY + .9 + (S.y + 1.1 - camY - .9) * fk, lz = -S.d - 7 + 7 * fk;
+    if (T.friend && fk > 0) { // con amiguito: la cámara se pone de lado y mira al robot y al amiguito a la vez
+      const fr = T.friend, mx = (S.x + fr.x) / 2, mz = -(S.d + fr.d) / 2, sx = mx + (aspect < 1 ? 8.5 : 7), sy = S.y + 2.4, sz = mz + (aspect < 1 ? 4 : 1.5);
+      px += (sx - px) * fk; py += (sy - py) * fk; pz += (sz - pz) * fk; lx += (mx - lx) * fk; ly += (S.y + 1.2 - ly) * fk; lz += (mz - lz) * fk;
+    }
+    camera.position.set(px, py, pz); camera.lookAt(lx, ly, lz);
     const tf = (aspect < 1 ? 74 : 60) + clamp((sp - 5) * 1.6, 0, 14); fov += (tf - fov) * (1 - Math.exp(-5 * dt));
     if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
     lines.update(dt, sp, bub ? 0 : clamp((sp - 7.5) / 3.5, 0, 1));
