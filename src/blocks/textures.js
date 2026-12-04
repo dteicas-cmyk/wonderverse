@@ -54,6 +54,12 @@ const PAINT = [
   (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const edge = x % 8 === 0 || y % 8 === 0; p(x, y, base(edge ? 0xb9b09a : ((x >> 3) + (y >> 3)) % 2 ? 0x4fc3b5 : 0xfff1d0, 4)); } },
   // 22 farol: marco oscuro con luz amarilla dentro
   (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)), bar = x === 7 || x === 8 || y === 7 || y === 8; p(x, y, base(d > 6.5 ? 0x4a3a2a : d > 5 ? 0x7a5a38 : bar ? 0xe0a020 : d > 2.5 ? 0xffd75a : 0xfffbd0, 5)); } },
+  // 23 queso: amarillo con agujeros
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0xffd24a, 8)); for (const [cx, cy, rr] of [[4, 4, 2.4], [11, 6, 1.8], [6, 11, 2.2], [13, 13, 1.6], [2, 13, 1.4]]) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= rr * rr) p(cx + x, cy + y, base(0xe0a21f, 4)); for (let k = 0; k < TS; k++) { p(k, 0, base(0xf2b92e, 0)); p(0, k, base(0xf2b92e, 0)); } },
+  // 24 hielo: azul clarito semitransparente con vetas blancas
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, [...base(0xa9e3ff, 8), 185]); for (let k = 0; k < 7; k++) { p(2 + k, 12 - k, [255, 255, 255, 235]); p(3 + k, 12 - k, [235, 250, 255, 220]); } for (let i = 0; i < 6; i++) p(r() * TS | 0, r() * TS | 0, [255, 255, 255, 230]); for (let k = 0; k < TS; k++) { p(k, 0, [225, 248, 255, 245]); p(k, 15, [225, 248, 255, 245]); p(0, k, [225, 248, 255, 245]); p(15, k, [225, 248, 255, 245]); } },
+  // 25 seta: morado con lunares crema
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x9a5fd0, 8)); for (const [cx, cy, rr] of [[4, 4, 2.2], [11, 5, 2.6], [6, 11, 2.6], [13, 12, 1.8], [1, 13, 1.5]]) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= rr * rr) p(cx + x, cy + y, base(0xfff0d6, 4)); },
 ];
 
 export function createAtlas() {

@@ -4,6 +4,7 @@ import { el, backBtn } from '../core/ui.js';
 import { go } from '../core/router.js';
 import { say, sfx } from '../core/audio.js';
 import * as save from '../core/save.js';
+import { MILESTONES, totalStars, has as hasReward, pending as pendingRewards, grant } from '../core/rewards.js';
 import { createAtlas } from '../blocks/textures.js';
 import { createSky } from '../race/sky.js';
 import { THEMES, PLANETS, friendSvg } from '../race/themes.js';
@@ -116,20 +117,57 @@ export function mount(root) {
   }
   // Planeta recién abierto: salta contento con brillitos y la voz dice "¡Nuevo planeta!" (una sola vez por planeta)
   function announceNew() {
-    const r = save.get().race || {}, p = PLANETS.find(q => q.need && !isLocked(q) && !r.seen?.[q.id]); if (!p || mode !== 'garage') return;
+    const r = save.get().race || {}, p = PLANETS.find(q => q.need && !isLocked(q) && !r.seen?.[q.id]); if (mode !== 'garage') return;
+    if (!p) return announceReward();
+    timer = setTimeout(announceReward, 3800);
     save.update(s => { s.race = { ...(s.race || {}), seen: { ...(s.race?.seen || {}), [p.id]: true } }; });
     const o = planetBtns.find(q => q.p === p); sfx('ok'); say('¡Nuevo planeta!');
     o.b.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.35) rotate(-8deg)', offset: .25 }, { transform: 'scale(.95) rotate(7deg)', offset: .5 }, { transform: 'scale(1.25) rotate(-4deg)', offset: .75 }, { transform: 'scale(1)' }], { duration: 1100, iterations: 2 });
     const rc = o.b.getBoundingClientRect(), root0 = root.getBoundingClientRect();
     for (let i = 0; i < 10; i++) { const sp = el('div', { textContent: ['✨', '⭐', '💫'][i % 3], style: `position:absolute;left:${rc.left - root0.left + rc.width / 2}px;top:${rc.top - root0.top + rc.height / 2}px;font-size:34px;pointer-events:none;z-index:9` }); root.append(sp); const a = i / 10 * 6.283; sp.animate?.([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * 110}px),calc(-50% + ${Math.sin(a) * 110}px)) scale(1.2)`, opacity: 0 }], { duration: 1200, easing: 'ease-out' }); setTimeout(() => sp.remove(), 1250); }
   }
+  // Camino de premios: ⭐ y cuatro regalos con su número de estrellas; la barra se llena con el total. Sin texto.
+  const pathBar = el('div', { style: 'position:absolute;left:40px;right:40px;top:40px;height:16px;border-radius:8px;background:rgba(255,255,255,.28)' });
+  const pathFill = el('div', { style: 'height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,#ffe27a,#ffb02e);transition:width .6s' }); pathBar.append(pathFill);
+  const nodes = [{ at: 0, icon: '⭐' }, ...MILESTONES].map((m, i) => {
+    const ic = el('div', { textContent: m.icon, style: 'width:80px;height:80px;border-radius:50%;border:5px solid #fff;background:#46508f;display:flex;align-items:center;justify-content:center;font-size:44px;box-shadow:0 5px 0 rgba(0,0,0,.35);position:relative;z-index:1' });
+    const num = el('div', { style: 'font:900 26px/1 system-ui,sans-serif;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.6);height:28px' });
+    return { m, ic, num, wrap: el('div', { style: 'display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;z-index:1' }, ic, num) };
+  });
+  const pathRow = el('div', { style: 'position:relative;display:flex;justify-content:space-between;width:100%' }, ...nodes.map(n => n.wrap));
+  const pathBox = el('div', { className: 'wv-path', style: 'position:absolute;pointer-events:none;z-index:5;display:flex;flex-direction:column;align-items:center' }, el('div', { style: 'position:relative;width:100%' }, pathBar, pathRow));
+  css.textContent += '.wv-path{left:50%;top:14px;width:min(540px,52vw);transform:translateX(-50%)}@media (orientation:portrait){.wv-path{top:200px;width:min(560px,80vw)}}';
+  function paintPath() {
+    const t = totalStars(); let k = 0; for (const m of MILESTONES) if (t >= m.at) k++;
+    const prev = k ? MILESTONES[k - 1].at : 0, frac = k >= MILESTONES.length ? 1 : (t - prev) / (MILESTONES[k].at - prev);
+    pathFill.style.width = Math.min(100, ((k + Math.max(0, frac)) / MILESTONES.length) * 100) + '%';
+    nodes.forEach(({ m, ic, num }, i) => {
+      const got = i === 0 || hasReward(m.id), reached = i === 0 || t >= m.at;
+      ic.style.background = got ? 'linear-gradient(#fff3b0,#ffc93f)' : '#46508f'; ic.style.borderColor = got ? '#fff' : 'rgba(255,255,255,.6)';
+      ic.style.filter = reached ? '' : 'grayscale(1) brightness(.75)'; ic.style.opacity = reached ? 1 : .8;
+      num.textContent = i === 0 ? String(t) : String(m.at);
+    });
+  }
+  // Regalo nuevo: icono grande con brillitos, "¡Un regalo!" y luego el nombre. Se da una sola vez; sin azar.
+  function announceReward() {
+    const m = pendingRewards()[0]; if (!m || mode !== 'garage') return;
+    grant(m); paintPath(); sfx('party'); say('¡Un regalo!');
+    const big = el('div', { textContent: m.icon, style: 'position:absolute;left:50%;top:46%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;border:8px solid #fff;background:linear-gradient(#fff3b0,#ffc93f);display:flex;align-items:center;justify-content:center;font-size:110px;z-index:15;pointer-events:none;box-shadow:0 12px 30px rgba(0,0,0,.45)' });
+    big.animate?.([{ transform: 'scale(.2) rotate(-20deg)', opacity: 0 }, { transform: 'scale(1.25) rotate(8deg)', opacity: 1, offset: .35 }, { transform: 'scale(1) rotate(0)', opacity: 1 }], { duration: 700, easing: 'ease-out', fill: 'forwards' });
+    root.append(big);
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, sp = el('div', { textContent: ['✨', '⭐', '💫'][i % 3], style: 'position:absolute;left:50%;top:46%;font-size:38px;z-index:16;pointer-events:none' }); sp.animate?.([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: `translate(${Math.cos(a) * 240 - 20}px,${Math.sin(a) * 200 - 20}px) scale(1.2)`, opacity: 0 }], { duration: 1300, easing: 'ease-out', fill: 'forwards' }); root.append(sp); setTimeout(() => sp.remove(), 1400); }
+    setTimeout(() => { if (!dead) say(m.voice); }, 1500);
+    setTimeout(() => { big.animate?.([{ opacity: 1 }, { opacity: 0, transform: 'scale(.6)' }], { duration: 400, fill: 'forwards' }); setTimeout(() => big.remove(), 450); }, 3300);
+    timer = setTimeout(announceReward, 4200);
+  }
+  ui.append(pathBox);
   ui.append(css, row, play, plCol);
   root.append(ui);
   function paintSel() { COLORS.forEach((c, i) => { const on = c.hex === robot.color; swatches[i].style.transform = on ? 'scale(1.2)' : ''; swatches[i].textContent = on ? '✓' : ''; swatches[i].style.zIndex = on ? 2 : 1; }); }
   function pick(c) {
     robot.setColor(c.hex); save.update(s => { s.robot = { color: c.hex }; }); paintSel(); sfx('pop'); say(c.id); spinT = .9;
   }
-  paintSel(); paintPlanets();
+  paintSel(); paintPlanets(); paintPath();
 
   // ---- HUD y pantalla final ----
   const hud = el('div', { style: 'position:absolute;top:18px;left:50%;transform:translateX(-50%);padding:6px 26px;border-radius:44px;background:rgba(20,16,60,.55);border:4px solid rgba(255,255,255,.85);color:#fff;font:900 52px/1.1 system-ui,sans-serif;display:none;align-items:center;gap:12px;z-index:6;pointer-events:none;text-shadow:0 3px 0 rgba(0,0,0,.35)' });
@@ -175,7 +213,7 @@ export function mount(root) {
   function toGarage() {
     if (mode !== 'end') return; mode = 'switching';
     swap(() => {
-      input.dispose(); input = null; runner = null; track.dispose(); track = null; if (friend) { scene.remove(friend.root); friend.dispose(); friend = null; } applyTheme('test'); paintPlanets(); end.style.display = 'none'; hud.style.display = 'none'; shadow.visible = false; bubble.visible = false;
+      input.dispose(); input = null; runner = null; track.dispose(); track = null; if (friend) { scene.remove(friend.root); friend.dispose(); friend = null; } applyTheme('test'); paintPlanets(); paintPath(); end.style.display = 'none'; hud.style.display = 'none'; shadow.visible = false; bubble.visible = false;
       garage.visible = true; ui.style.display = ''; robot.root.position.set(0, 0, 0); robot.root.scale.setScalar(1.25); mode = 'garage'; layout(); timer = setTimeout(announceNew, 700);
     });
   }

@@ -1,13 +1,21 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 15: recompensas de estrellas: piezas para la isla y traje espacial para la mascota (ver docs/PLAN.md).
-Notas de la Noche 14:
-- Monstruos: `monsters: [[d, x, amplitud]]` en cada pista (track.js), sobre tramos anchos y a más de 8 m de los huecos (así el empujón hacia atrás nunca cae). Tinte por planeta en monster.js (TINTS). Se crean en buildTrack (T.monsters).
-- Muelles: velocidad mínima 13 m/s y el muelle coloca al robot justo en su centro al activarse; la física va con paso fijo (1/60) aunque bajen los fps. Para pistas nuevas: el tramo de llegada debe estar a ≤ 16 m del muelle.
-- Pendiente: probar con Ian en el iPad real (sensación del empujón, tamaño del monstruo); estrella extra al saltar por encima (no hecha); voz del monstruo (solo hay sonido).
-- Para probar: scratchpad n14.js (MODE=unit muelles/monstruos, MODE=run carrera completa; PORT, CRS, W, H, SHOT) y fall14.js (caídas y puente).
+Noche 16: ayuda ante frustración y opción más fácil en todo el juego (ver docs/PLAN.md).
+Notas de la Noche 15:
+- Premios en src/core/rewards.js (MILESTONES: 40 queso, 100 hielo, 170 traje, 240 seta; total = suma de save.race.stars). Para añadir un hito, solo una línea ahí (+ bloque en world.js/textures.js/VOICE de build.js si es bloque).
+- Pendiente: probar con Ian en el iPad real; el traje no se ve aún en la carrera ni en la isla (solo plaza y "A construir"); los premios se dan solo al entrar al garaje.
+- Para Noche 16 siguen pendientes de la Noche 10: la mascota no se ve en el jardín; deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, salir y entrar lo arregla (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
+- Para probar: scratchpad n15.js (puerto 8415, siembra guardado con estrellas; ver premios, traje, bloques colocados).
 ## Historial
+
+### 2026-12-04 · Noche 15 · Recompensas de estrellas
+- Camino de premios en el garaje (arriba, solo iconos y números): ⭐ con el total y 4 regalos con barra que se llena: 40 🧀 bloque de queso, 100 🧊 bloque de hielo, 170 🧑‍🚀 traje espacial, 240 🍄 bloque de seta. Fijo y sin azar; se da una sola vez.
+- Al volver al garaje (o entrar con estrellas ya ganadas) sale el regalo grande con brillitos y la voz dice "¡Un regalo!" y luego su nombre; si hay varios, uno tras otro (después del aviso de planeta nuevo, si lo hay). Guardado en save.rewards (ids) y los bloques en save.unlocked.
+- Bloques nuevos (ids 21-23, tiles 23-25 del atlas): queso (amarillo con agujeros), hielo (translúcido, azulado con vetas) y seta (morado con lunares). Aparecen en la barra de "A construir" y se pueden poner.
+- Traje: petSVG(form, emo, {suit}) dibuja burbuja de cristal con brillo, collar naranja y antenita; por defecto lo lleva si está ganado y save.pet.suit !== false. Se ve en la plaza y en el encargo de la mascota de "A construir". En la plaza, botón de casco 96 px (arriba a la derecha) lo pone o quita.
+- Archivos: src/core/rewards.js (nuevo, en FILES), pet.js, plaza.js, race.js, world.js, textures.js, build.js; sw.js VERSION wv-0.15.0.
+- Probado (Playwright 1180x820 y 820x1180 táctil): con 175 estrellas se dan queso, hielo y traje; subiendo a 265 la seta; persisten tras recargar; bloques en la barra y colocados con doPlace; traje en plaza y quitar/poner; 0 errores de consola, 0 peticiones fallidas. Capturas: scratchpad premios-garaje.png, mascota-traje.png.
 
 ### 2026-12-04 · Noche 14 · Monstruo amable y pulido de carreras
 - Monstruo amable (src/race/monster.js): bola esponjosa de diseño propio (cuerpo redondo, pelusa clara, orejitas, ojazos, sonrisa, bracitos), una malla por monstruo, tinte por planeta (naranja queso, azul hielo, lila setas). 3 por planeta, se mece de lado a lado y rebota suave.

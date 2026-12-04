@@ -97,7 +97,17 @@ function deco(emo, form, { rx, ry, cy }) {
 }
 
 // emo: 'happy' | 'excited' | 'sleepy' | 'surprised'. form: 0, 1 o 2.
-export function petSVG(form = 0, emo = 'happy') {
+// Traje espacial (premio de estrellas): burbuja de cristal con brillo, collar y antenita.
+function suit({ rx, ry, cy }) {
+  const cx = 100, R = rx + 12, Ry = ry + 14, by = cy + ry - 6;
+  return `<g class="suit"><ellipse cx="${cx}" cy="${cy - 2}" rx="${R}" ry="${Ry}" fill="#bfeaff" fill-opacity=".28" stroke="#fff" stroke-width="5"/><ellipse cx="${cx}" cy="${cy - 2}" rx="${R}" ry="${Ry}" fill="none" stroke="#7fc8ee" stroke-width="2" stroke-opacity=".8"/>
+<path d="M${cx - R * .72} ${cy - Ry * .55}Q${cx - R * .5} ${cy - Ry * .86} ${cx - R * .1} ${cy - Ry * .92}" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" stroke-opacity=".85"/>
+<rect x="${cx - R * .62}" y="${by}" width="${R * 1.24}" height="17" rx="8.5" fill="#f4f6fb" stroke="${OUT}" stroke-width="3"/><rect x="${cx - R * .62 + 8}" y="${by + 6}" width="${R * 1.24 - 16}" height="5" rx="2.5" fill="#ff7a45"/>
+<path d="M${cx + R * .55} ${cy - Ry * .8}L${cx + R * .7} ${cy - Ry - 14}" stroke="${OUT}" stroke-width="3.5" stroke-linecap="round"/><circle cx="${cx + R * .7}" cy="${cy - Ry - 16}" r="6" fill="#ff5a5a" stroke="${OUT}" stroke-width="3"/></g>`;
+}
+
+export function petSVG(form = 0, emo = 'happy', opts = {}) {
+  const wear = opts.suit ?? (save.get().rewards?.includes('traje') && save.get().pet?.suit !== false);
   form = Math.max(0, Math.min(2, form | 0));
   const S = SIZES[form], { rx, ry, cy } = S, cx = 100, [light, shade] = SKIN[form], id = 'p' + (uid++);
   const { back, front } = parts(form, S, SKIN[form]);
@@ -111,5 +121,5 @@ export function petSVG(form = 0, emo = 'happy') {
 <g clip-path="url(#${id})"><ellipse cx="${cx - 9}" cy="${cy - 3}" rx="${rx}" ry="${ry}" fill="${light}"/><ellipse cx="${cx - 2}" cy="${cy + ry * 0.58}" rx="${rx * 0.58}" ry="${ry * 0.52}" fill="${CREAM}"/>
 <path d="M${cx - rx * 0.75} ${cy - ry * 0.72}Q${cx - rx * 0.55} ${cy - ry * 0.92} ${cx - rx * 0.2} ${cy - ry * 0.95}" stroke="#fff" stroke-opacity=".55" stroke-width="6" stroke-linecap="round" fill="none"/></g>
 <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${OUT}" stroke-width="3.2"/>
-${arm(-1)}${arm(1)}${front}${face(emo, form, S)}</g>${deco(emo, form, S)}</g></svg>`);
+${arm(-1)}${arm(1)}${front}${face(emo, form, S)}${wear ? suit(S) : ''}</g>${deco(emo, form, S)}</g></svg>`);
 }

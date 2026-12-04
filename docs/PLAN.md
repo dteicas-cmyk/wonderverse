@@ -30,7 +30,7 @@ Se quitan "Pinta el camino", "Ordena y cuenta" y la cueva. "Encuentra la pareja"
 | 12 | Primer planeta completo: muelles, turbos, estrellas, amiguito al final | S ✅ |
 | 13 | Planetas 2 y 3 y el cohete en la isla | S ✅ |
 | 14 | Monstruo amable y pulido de carreras (velocidad, sonidos, ayuda tras fallos) | S ✅ |
-| 15 | Recompensas de estrellas: piezas para la isla y traje espacial para la mascota | S |
+| 15 ✅ | Recompensas de estrellas: piezas para la isla y traje espacial para la mascota | S |
 | 16 | Ayuda ante frustración y opción más fácil en todo el juego | S |
 | 17 | Accesibilidad: daltonismo, volumen, contraste | H |
 | 18 | Sonidos y voz | H |

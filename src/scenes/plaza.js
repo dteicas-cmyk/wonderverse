@@ -4,6 +4,7 @@ import { go } from '../core/router.js';
 import { GAMES } from '../games/index.js';
 import { sfx, say, pop } from '../core/audio.js';
 import * as save from '../core/save.js';
+import { suitOn, hasSuit, setSuit } from '../core/rewards.js';
 import { petSVG, eggSVG, shellPiece, starPiece, formFor } from '../core/pet.js';
 
 const PHRASES = ['¡Hi hi!', '¡Me gusta jugar contigo!', '¡Qué divertido!', '¡Eres mi amigo!'];
@@ -90,6 +91,14 @@ export function mount(root) {
     busy = true; fx(5, starPiece, 'st'); feel('excited', 'happy', 1800);
     later(() => { busy = false; }, 1800);
   });
+  // Casco: solo si ya se ganó el traje. Un toque grande lo pone o lo quita.
+  if (p.hatched && hasSuit()) {
+    const hb = el('button', { ariaLabel: 'Traje', textContent: '🧑‍🚀', className: 'suit-btn' });
+    hb.style.cssText = 'position:absolute;right:24px;top:24px;width:96px;height:96px;border-radius:50%;border:6px solid #fff;padding:0;font-size:56px;cursor:pointer;z-index:6;touch-action:manipulation;background:linear-gradient(#bfeaff,#7fc8ee);box-shadow:0 7px 0 #4f93bd,0 10px 18px rgba(0,0,0,.25)';
+    const paint = () => { hb.style.opacity = suitOn() ? 1 : .55; };
+    hb.addEventListener('pointerup', () => { setSuit(!suitOn()); paint(); sfx('pop'); say(suitOn() ? '¡Traje espacial!' : '¡Sin traje!'); if (!busy) showPet(form, emo); });
+    paint(); root.append(hb);
+  }
   const row = el('div', { className: 'cards' });
   for (const g of GAMES) row.append(bigBtn(g.icon, () => go('game', { id: g.id }), { label: g.name, cls: 'card-btn' }));
   root.append(el('div', { className: 'plaza-bg' }), backBtn(() => go('island')), stage, row);
