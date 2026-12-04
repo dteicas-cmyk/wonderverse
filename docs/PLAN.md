@@ -38,7 +38,7 @@ Se quitan "Pinta el camino", "Ordena y cuenta" y la cueva. "Encuentra la pareja"
 | 20 | Revisión final con el modelo potente | O ✅ |
 | — | Diego prueba en su iPad y da (o no) el visto bueno para la V1.1 | — |
 
-## Siguiente escalón pedido por Diego (2026-12-04): multijugador
+## Multijugador (pedido por Diego 2026-12-04) — EN ESPERA desde el 2026-12-04 por decisión de Diego
 Diego quiere que puedan jugar hasta 4 niños a la vez, **cada uno en su iPad** (elegido frente a "por turnos" y "pantalla partida").
 - Va después de la V1, como escalón propio. Necesita conexión entre iPads y algo de servidor: es una excepción a la regla "sin red", decidida por Diego.
 - Antes de programarlo: propuesta sencilla a Diego (cómo se conectan los iPads, qué datos viajan, privacidad sin cuentas ni nombres, coste) y su visto bueno.
