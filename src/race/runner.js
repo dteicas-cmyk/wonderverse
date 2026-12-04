@@ -1,6 +1,6 @@
 // Motor de carrera: el robotito corre solo hacia -Z; guiar, saltar (coyote + buffer), muelles, turbos, estrellas,
 // puntos de control, burbuja al caer (sin perder nada), puente de ayuda tras 3 caídas en el mismo hueco y meta.
-export const V0 = 5, VMAX = 11, ACC = .3, BOOST = 4.5, G = 26, JV = 9.4, SPRING_V = 16, FALL_Y = -3, STEP = .55, COY = .12;
+export const V0 = 5, VMAX = 11, ACC = .3, BOOST = 4.5, G = 26, JV = 9.4, SPRING_V = 16, SPRING_MIN = 13, FALL_Y = -3, STEP = .55, COY = .12;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const GAPCOL = [0xffe27a, 0xffffff, 0xff9ad0, 0x7ff6ff];
 
@@ -29,7 +29,7 @@ export function createRunner(THREE, o) {
     return best;
   }
   function reset() {
-    T.resetStars(); S.stars = 0; S.cp = 0; S.falls = {}; S.fallsTotal = 0; S.helped = false;
+    T.resetStars(); T.monsters?.reset(); S.mcd = 0; S.stars = 0; S.cp = 0; S.falls = {}; S.fallsTotal = 0; S.helped = false;
     spawn(0); S.vy = 0; S.grounded = true; S.base = V0; S.speed = V0; S.boostT = S.springT = 0; S.state = 'ready'; S.readyT = .9; S.yoff = 0; S.finishT = 0; S.done = false; S.helpT = 0;
     bubble.visible = false; camX = S.x * .65; camY = S.y; input.jumpQ = 0; callbacks.onStar?.(0); callbacks.onState?.('ready');
   }
@@ -51,6 +51,16 @@ export function createRunner(THREE, o) {
     bubble.visible = false; sfx('pop'); fx.burst(S.x, S.y + .9, -S.d, 26, [0xbfeaff, 0xffffff, 0x9ff1ff], 4, .7, 1.5);
     spawn(S.cp); S.base = V0; S.speed = V0; S.boostT = S.springT = 0; S.vy = 0; S.grounded = false; S.state = 'run'; S.yoff = 0; callbacks.onState?.('run');
   }
+  // Monstruo amable: toque suave (boing y empujoncito de lado, nunca hacia un hueco) o salto por encima (saluda y ríe)
+  function monsterHit(h) {
+    const m = h.m;
+    if (h.type === 'jump') { sfx('giggle'); fx.burst(m.x, m.y + 1.8, -m.d, 14, [0xffe27a, 0xff9ad0, 0xffffff], 3, .7, 2); return; }
+    S.mcd = 1; sfx('boing'); setTimeout(() => sfx('giggle'), 160); fx.burst(S.x, S.y + 1, -S.d, 12, [0xffffff, 0xffe27a, 0xff9ad0], 3, .5, 1);
+    range(S.d); S.x = clamp(S.x + h.dir * .9, R.lo, R.hi); input.tx = clamp(S.x + h.dir * .6, R.lo, R.hi);
+    const nd = S.d - .6; if (ground(nd, S.x, S.y) > -1e8) S.d = nd; // un paso atrás solo si hay suelo
+    S.vy = 6; S.grounded = false; S.coyote = 0; S.base = Math.max(V0, Math.min(S.base, 7)); robot.jumpSquash();
+    if (h.left) { S.helped = true; sfx('help'); }
+  }
   function collect(st) {
     st.got = true; S.stars++; sfx('star'); fx.burst(st.x, st.y, -st.d, 12, [0xffe27a, 0xffffff, 0xffb347], 3.2, .6, 1);
     callbacks.onStar?.(S.stars); if (S.stars === 1 || S.stars % 9 === 0) say('¡Estrella!');
@@ -62,7 +72,7 @@ export function createRunner(THREE, o) {
     // Velocidad: sube suave hasta VMAX; turbo y muelle dan un empujón temporal
     if (!fin) {
       S.base = Math.min(VMAX, S.base + ACC * dt); if (S.boostT > 0) S.boostT -= dt; if (S.springT > 0) S.springT -= dt;
-      let sp = S.base + (S.boostT > 0 ? BOOST * Math.min(1, S.boostT / .5) : 0); if (S.springT > 0 && sp < 9) sp = 9;
+      let sp = S.base + (S.boostT > 0 ? BOOST * Math.min(1, S.boostT / .5) : 0); if (S.springT > 0 && sp < SPRING_MIN) sp = SPRING_MIN;
       S.speed = sp;
     } else S.speed = Math.max(0, S.speed - S.speed * 2.6 * dt - 1.2 * dt);
     const dOld = S.d; S.d += S.speed * dt;
@@ -78,12 +88,15 @@ export function createRunner(THREE, o) {
     if (S.cd > 0) S.cd -= dt;
     if (!fin) {
       for (const sp of T.springs) if (S.cd <= 0 && Math.abs(S.d - sp.d) < .9 && Math.abs(S.x - sp.x) < 1.1 && S.y <= sp.y + 1.2 && S.y >= sp.y - .4) {
-        S.vy = SPRING_V; S.grounded = false; S.coyote = 0; S.springT = 1.3; S.cd = .6; sfx('spring'); robot.jumpSquash(); fx.burst(sp.x, sp.y + .8, -sp.d, 18, [0xffd23f, 0x3d8bff, 0xffffff], 3, .6, 1.5);
+        S.d = sp.d; S.vy = SPRING_V; S.grounded = false; S.coyote = 0; S.springT = 1.45; S.cd = .6; sfx('spring'); robot.jumpSquash(); fx.burst(sp.x, sp.y + .8, -sp.d, 18, [0xffd23f, 0x3d8bff, 0xffffff], 3, .6, 1.5);
       }
       for (const t of T.turbos) if (Math.abs(S.d - t.d) < 1.6 && Math.abs(S.x - t.x) < 1.35 && S.y < t.y + 1.5 && S.boostT < .9) {
         S.boostT = 1.6; sfx('turbo'); fx.burst(S.x, S.y + .6, -S.d, 16, [0xffe27a, 0xff9a1f, 0xffffff], 3.5, .5, .5);
       }
       for (const st of T.stars) if (!st.got && Math.abs(st.d - S.d) < 1.3) { const dx = st.x - S.x, dy = st.y - (S.y + .9); if (dx * dx + dy * dy < 1.7) collect(st); }
+      if (S.mcd > 0) S.mcd -= dt;
+      const hit = S.mcd > 0 ? null : T.monsters?.interact(S);
+      if (hit) monsterHit(hit);
       const nx = T.cps[S.cp + 1]; if (nx && S.d >= nx.d) { S.cp++; sfx('flag'); fx.burst(nx.x, nx.y + 1.8, -nx.d, 14, [0xff5fa0, 0xffffff, 0x7ff6ff], 3, .7, 1); }
     }
     // Vertical: gravedad (menor mientras se mantiene el salto subiendo) y suelo
@@ -106,7 +119,7 @@ export function createRunner(THREE, o) {
     if (S.helpT > 0 && (S.helpT -= dt) <= 0) { sfx('help'); say('¡Mira, un puente!'); }
     if (S.state === 'ready') { S.readyT -= dt; input.tick(dt); input.jumpQ = 0; if (S.readyT <= 0) { S.state = 'run'; callbacks.onState?.('run'); } }
     else if (S.state === 'run' || S.state === 'finish') {
-      stepRun(dt);
+      const n = Math.max(1, Math.ceil(dt / .0167)); for (let i = 0; i < n; i++) stepRun(dt / n); // paso fijo: el resultado no cambia con los fps
       if (S.state === 'finish') { S.finishT += dt; if (S.finishT > (T.friend ? 3.6 : 1.6) && !S.done) { S.done = true; callbacks.onFinish?.(S.stars); } }
     } else if (S.state === 'bubble') {
       S.bT += dt; const t = clamp(S.bT / B.dur, 0, 1), e = t * t * (3 - 2 * t);
@@ -119,6 +132,7 @@ export function createRunner(THREE, o) {
       const grow = Math.min(1, S.bT / .3), wob = 1 + Math.sin(S.bT * 7) * .03;
       bubble.position.set(S.x, S.y + .9, -S.d); bubble.scale.setScalar((.2 + .8 * grow) * wob * 1.15); S.speed = 0;
     }
+    T.monsters?.update(dt, S.time, S.d);
     // Puentes: aparecen creciendo
     for (const b of T.segs) if (b.bridge && b.age < 1) { b.age = Math.min(1, b.age + dt * 1.6); const k = b.age; b.mesh.scale.y = Math.max(.01, k * (2 - k)); }
     // Robot

@@ -1,13 +1,21 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 14: monstruo amable y pulido de carreras (ver docs/PLAN.md).
-Notas de la Noche 13:
-- Hay 3 planetas (cheese, ice, mush). Para otro: tema en themes.js (con `spring:[base,medio,detalle,plato]` si quieres otro muelle), pista en track.js, entrada en PLANETS (`need` = planeta que abre este, `friend` = tipo de amiguito), rama de decoración en buildTrack y, si hace falta, tipo nuevo en friend.js (cuerpo y cara por tipo).
-- Regla de muelles sobre hueco de 9 m: el tramo de llegada debe estar 0,5 m MÁS BAJO que el de salida (si no, a 11 m/s se queda corto). Con velocidad 5-9 al llegar (tras caerse) tampoco llega: la ayuda del puente aparece a las 3 caídas. Pendiente validar con Ian en el iPad real.
-- Para probar: __wvRace.start('ice'|'mush') salta el garaje. Piloto automático: scratchpad n13.js (variables CRS, PRE, SHOTS, PORT). El bot cae 3 veces en el muelle de 9 m por arrancar lento tras caer; es del bot, no de la pista (a 11 m/s pasa).
-- Pendiente opcional: tramos "resbaladizos" solo visuales (no hecho), caritas de amiguitos junto al cohete ya salen en la isla (probadas solo por código; sin captura con amiguitos).
+Noche 15: recompensas de estrellas: piezas para la isla y traje espacial para la mascota (ver docs/PLAN.md).
+Notas de la Noche 14:
+- Monstruos: `monsters: [[d, x, amplitud]]` en cada pista (track.js), sobre tramos anchos y a más de 8 m de los huecos (así el empujón hacia atrás nunca cae). Tinte por planeta en monster.js (TINTS). Se crean en buildTrack (T.monsters).
+- Muelles: velocidad mínima 13 m/s y el muelle coloca al robot justo en su centro al activarse; la física va con paso fijo (1/60) aunque bajen los fps. Para pistas nuevas: el tramo de llegada debe estar a ≤ 16 m del muelle.
+- Pendiente: probar con Ian en el iPad real (sensación del empujón, tamaño del monstruo); estrella extra al saltar por encima (no hecha); voz del monstruo (solo hay sonido).
+- Para probar: scratchpad n14.js (MODE=unit muelles/monstruos, MODE=run carrera completa; PORT, CRS, W, H, SHOT) y fall14.js (caídas y puente).
 ## Historial
+
+### 2026-12-04 · Noche 14 · Monstruo amable y pulido de carreras
+- Monstruo amable (src/race/monster.js): bola esponjosa de diseño propio (cuerpo redondo, pelusa clara, orejitas, ojazos, sonrisa, bracitos), una malla por monstruo, tinte por planeta (naranja queso, azul hielo, lila setas). 3 por planeta, se mece de lado a lado y rebota suave.
+- Si el robotito lo toca: "boing" + risita, empujón de lado, saltito y un poco más despacio; nunca pierde estrellas ni cae. Si lo salta por encima: saluda, se ríe y salen chispitas. Tras 3 toques se aparta y se encoge (ayuda adaptativa).
+- Muelles más tolerantes: velocidad mínima 13 m/s mientras dura el muelle, el robot se centra en el muelle al activarse y la física va con paso fijo (1/60 s). El arreglo real: antes se activaba hasta 0,9 m antes y a 12 m/s no llegaba al hueco de 6 m de setas.
+- Sonidos nuevos en audio.js: boing y giggle (los demás eventos ya tenían: salto, muelle, turbo, estrella, burbuja...).
+- sw.js VERSION wv-0.14.0 y monster.js en FILES.
+- Probado (Playwright 1180x820 y 820x1180 táctil): todos los muelles de los 3 planetas aterrizan a 5 y 11 m/s a 60 y 20 fps; carreras completas de los 3 planetas con piloto automático (0 caídas, monstruos tocados sin perder estrellas); 3 caídas -> burbuja y puente en los 3 planetas; 0 errores de consola, 0 peticiones fallidas, 25-29 llamadas de dibujo. Captura: scratchpad/monstruo.png.
 
 ### 2026-12-04 · Noche 13 · Planetas de hielo y de setas, cohete en la isla
 - Planeta de hielo (COURSES.ice, ~470 m, 85 estrellas): tramos más estrechos (5-6,5 m), huecos de hasta 3,5 m, escalones de medio metro, curvas, muelle sobre hueco de 9 m, 4 turbos, muelle de estrellas final. Suelo de hielo con textura dibujada por código (manchas, grietas, destellos), borde azul, cielo azul con planeta helado, decoración flotante: cristales, muñecos de nieve sin cara y trozos de hielo. Muelles azules y blancos.

@@ -3,6 +3,7 @@
 import { Builder, mergeGeos } from './geo.js';
 import { createStarGeometry } from './stars.js';
 import { THEMES, groundTexture } from './themes.js';
+import { createMonsters } from './monster.js';
 
 export const THICK = 2;
 // Pista de prueba (~250 m). segs: [d0, d1, centroX, altura, ancho]
@@ -46,6 +47,7 @@ COURSES.cheese = {
     [399, 440, 1, 1, 6.5], [440, 480, 0, 1, 7],
   ],
   cps: [3, 32, 62, 92, 122, 150, 180, 210, 238, 262, 300, 330, 355, 382, 408, 436],
+  monsters: [[76, 0, .8], [178, -1.5, .8], [430, 1, .8]], // [d, x, amplitud] sobre tramos anchos, lejos de los huecos
   springs: [[62, 0], [282, 0], [418, 1]],
   turbos: [[102, 1.2], [318, 0], [385, -1]],
   stars: [
@@ -69,6 +71,7 @@ COURSES.ice = {
     [377, 402, 0, 1, 5], [405.5, 430, 1.5, .5, 5], [430, 456, 0, .5, 5.5], [456, 492, 0, .5, 7],
   ],
   cps: [3, 35, 65, 95, 125, 155, 185, 212, 238, 264, 292, 325, 360, 390, 418, 445],
+  monsters: [[125, -2.5, .8], [235, -1.5, .8], [390, 0, .8]],
   springs: [[60, 0], [308, 1], [440, 0]],
   turbos: [[96, -1], [212, 0], [335, 0], [418, 1.5]],
   stars: [
@@ -91,6 +94,7 @@ COURSES.mush = {
     [344, 386, 2, 1, 5], [395, 420, 0, .5, 5], [423.5, 448, -1.5, .5, 4.5], [448, 470, 0, .5, 5], [470, 500, 0, .5, 7],
   ],
   cps: [3, 30, 55, 85, 112, 140, 165, 192, 215, 240, 272, 300, 332, 360, 405, 432, 460],
+  monsters: [[112, -1, .7], [238, 0, .8], [358, 2, .7]],
   springs: [[58, 0], [254, 0], [382, 2], [455, 0]],
   turbos: [[85, 1.5], [210, -2], [330, 0], [408, 0]],
   stars: [
@@ -239,7 +243,8 @@ export function buildTrack(THREE, course, atlas, scene) {
     const bb = new Builder(); bb.slab(x0, x1, -.6, 0, -d1, -d0, 18, 18, 1.5); const g = bb.build(THREE); T.disposables.push(g);
     const m = new THREE.Mesh(g, tm); m.position.y = top; m.scale.y = .01; group.add(m); br.mesh = m; return br;
   };
-  T.dispose = () => { scene.remove(group); T.disposables.forEach(o => o.dispose?.()); };
+  T.monsters = createMonsters(THREE, course, T, group);
+  T.dispose = () => { T.monsters.dispose(); scene.remove(group); T.disposables.forEach(o => o.dispose?.()); };
   return T;
 }
 
