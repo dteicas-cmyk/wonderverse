@@ -61,7 +61,7 @@ Ideas base (para un niño de 6 años): los bloques básicos siguen siendo infini
 | 1.1-5 | Mochila de materiales con cantidades: picar da el material; los especiales se gastan al ponerlos, los básicos son infinitos | S |
 | 1.1-6 | Mesa de trabajo con iconos: recetas sencillas (pico, antorcha, puerta, cofre, cama, cristal…), se ve qué falta | S |
 | 1.1-7 | Cuevas bajo tierra con minerales, y antorchas que iluminan | S |
-| 1.1-8 | Puertas, escaleras, cofres para guardar cosas y camas | S |
+| 1.1-8 | Puertas que se abren al tocarlas (madera, hierro, de colores), ventanas con marco y contraventanas que se abren, cristal de colores, escaleras, cofres para guardar cosas y camas | S |
 | 1.1-9 | Animales amables (ovejas, vaquitas, pollitos, peces) que pasean; dar de comer y que te sigan | S |
 | 1.1-10 | Revisión intermedia (rendimiento en iPad con el mundo grande) | O |
 | 1.1-11 | Día y noche suave (estrellas y luna; las antorchas lucen) y lluvia/nieve según el bioma | S |
