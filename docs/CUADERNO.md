@@ -1,11 +1,23 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 11: robotito de Ian (3D sencillo, colores a elegir) y motor de carreras 3D: correr solo, guiar, saltar, burbuja al caer (ver docs/PLAN.md).
+Noche 12: primer planeta completo (ver docs/PLAN.md).
+Notas de la Noche 11: el motor está en src/race/ (runner.js física y reglas, track.js datos de pista en COURSES, robot.js, input.js, fx.js, sky.js). Para el planeta nuevo: añadir un curso en COURSES (segs [d0,d1,cx,altura,ancho], cps, springs, turbos, stars, finish) y pasar su id a src/scenes/race.js (const COURSE). Ahora el cohete abre solo la pista de prueba. Pendiente: amiguito al final del planeta, sonidos/voz revisados en iPad real, ajustar velocidad tras probar con Ian.
 Pendiente anotado en la revisión (Noche 10), para la Noche 16 (ayuda) o la 19 (pulido): ayuda en el jardín para encontrar cosas; el puente sigue pidiéndose solo junto al estanque (si está lejos se cambia por casita/torre); la barra de bloques tapa bastante vista en horizontal con muchos bloques.
 Plan en docs/PLAN.md.
 
 ## Historial
+
+### 2026-12-04 · Noche 11 · Robotito y motor de carreras
+- Isla: cuarta zona "El cohete" (🚀, casilla de arena arriba a la derecha) -> escena 'race' (src/scenes/race.js).
+- Garaje: robotito girando despacio en una plataforma, cielo de espacio con planeta con anillo, 6 círculos de color (96 px; la voz dice rojo, azul, verde, amarillo, naranja, morado; da una vuelta contento) y botón redondo de jugar (132 px). Color guardado en save.robot = {color}.
+- Robotito propio (robot.js): cuerpo redondo, visor ancho con dos ojos brillantes, antena con bolita y hélice, mochila, brazos y piernas cortos. Animaciones: correr, salto (estirar/aplastar), giro de contento, flotar en burbuja, reposo con parpadeo.
+- Carrera (runner.js, track.js, input.js): velocidad 5 -> 11 m/s suave, rayas de viento y campo de visión que se abre al ir rápido; guiar arrastrando en los 2/3 de abajo (relativo, suave; nunca se cae por los lados), toque corto = salto, botón de saltar de 124 px (mantener = algo más alto), teclado; coyote y buffer. Muelles, turbos, 43 estrellas (una malla instanciada, voz "¡Estrella!" de vez en cuando), banderas cada ~30 m. Caída = burbuja que flota hasta la última bandera, velocidad lenta, sin perder nada; 3 caídas en el mismo hueco = aparece un puente de ayuda. Pista de prueba ~250 m flotando en el espacio, meta con arco, confeti, "¡Lo has conseguido!", cámara que pasa delante, estrellas/total y botones 🔄 y 🔧. Mejor resultado en save.race = {stars:{test:n}}.
+- Sonidos por código (audio.js): boing, aterrizaje, ding, muelle, turbo, burbuja, pop, bandera, ayuda, fanfarria.
+- Rendimiento (swiftshader): 21-24 llamadas de dibujo, ~9-15 mil triángulos, 58-60 fps horizontal. Ganchos de prueba: window.__wvStats y window.__wvRace.
+- sw.js VERSION wv-0.11.0 con los archivos nuevos. save.js: robot y race por defecto.
+- Probado en 1180x820 y 820x1180 con toque (CDP) y teclado: guiado, saltos, estrellas, caída con burbuja, puente tras 3 caídas, meta, repetir, volver; color y mejor marca persisten tras recargar; sin errores de consola ni peticiones fallidas.
+- Problemas/notas: el parpadeo de pantalla/voz no se prueba en automático; la sensación del salto y la velocidad hay que validarla en el iPad real. Con swiftshader el vertical bajó a ~43 fps (solo emulación).
 
 ### 2026-12-04 · Noche 10 · Revisión intermedia (modelo potente)
 - Revisado: mundo de bloques, jugador, controles, edición, encargos, guardado y tiempo de juego. Rendimiento en tamaño iPad: 60 fps, 6-31 llamadas de dibujo; volver a mallar un trozo ~1,6 ms en ordenador (sin problema).

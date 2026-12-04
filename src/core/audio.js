@@ -38,6 +38,7 @@ export function sfx(name) {
   if (name === 'pop') return pop();
   if (name === 'place') return place();
   if (name === 'break') return brk();
+  if (RACE[name]) return synth(RACE[name]);
   if (!ctx) return;
   const vol = save.get().settings.volume * 0.25;
   let t = ctx.currentTime;
@@ -84,4 +85,29 @@ function brk() {
   o.type = 'sine'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
   g2.gain.setValueAtTime(vol * .8, t); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
   o.connect(g2).connect(ctx.destination); o.start(t); o.stop(t + 0.15);
+}
+
+// Sonidos de las carreras, generados por código: [tipo, f inicial, f final, duración, volumen, retardo]. Suaves y agradables.
+const RACE = {
+  jump:   [['sine', 300, 620, .16, .9, 0]],                                  // boing
+  land:   [['sine', 200, 110, .09, .6, 0]],
+  star:   [['triangle', 988, 988, .09, .8, 0], ['triangle', 1319, 1319, .22, .8, .07]], // ding
+  spring: [['sine', 180, 900, .32, .9, 0], ['triangle', 360, 1500, .3, .4, .02]],
+  turbo:  [['sawtooth', 200, 900, .45, .22, 0], ['sine', 300, 1200, .45, .5, 0]],     // whoosh
+  bubble: [['sine', 700, 380, .12, .7, 0], ['sine', 500, 800, .25, .4, .1]],          // burbuja que se forma
+  pop:    [['sine', 420, 1100, .1, .9, 0]],
+  flag:   [['triangle', 660, 660, .1, .6, 0], ['triangle', 880, 880, .18, .6, .09]],
+  float:  [['sine', 392, 440, .5, .35, 0], ['sine', 494, 523, .5, .3, .25]],
+  help:   [['triangle', 523, 523, .12, .6, 0], ['triangle', 659, 659, .12, .6, .12], ['triangle', 784, 784, .25, .6, .24]],
+  fanfare:[['triangle', 523, 523, .16, .8, 0], ['triangle', 659, 659, .16, .8, .16], ['triangle', 784, 784, .16, .8, .32], ['triangle', 1047, 1047, .5, .9, .48], ['sine', 1319, 1319, .5, .5, .5], ['sine', 784, 784, .6, .4, .48]],
+};
+function synth(steps) {
+  if (!ctx) return;
+  const vol = save.get().settings.volume * 0.28, t0 = ctx.currentTime;
+  for (const [type, f0, f1, d, v, dl] of steps) {
+    const t = t0 + dl, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + d + 0.02);
+  }
 }

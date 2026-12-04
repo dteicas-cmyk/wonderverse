@@ -1,6 +1,6 @@
 // Arranque de WonderVerse.
 import { register, go } from './core/router.js';
-for (const s of ['start', 'island', 'plaza', 'garden', 'build', 'game', 'rest', 'goodbye', 'parents'])
+for (const s of ['start', 'island', 'plaza', 'garden', 'build', 'race', 'game', 'rest', 'goodbye', 'parents'])
   register(s, () => import(`./scenes/${s}.js`));
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

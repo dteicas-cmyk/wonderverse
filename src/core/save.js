@@ -12,6 +12,8 @@ function fresh() {
     rewards: [],          // ids de objetos/ropa desbloqueados
     build: { v: 1, edits: [] },// mundo de bloques: diferencias con la isla generada [[x,y,z,id]] + pos {x,y,z,yaw,pitch}
     garden: { day: '', taken: [], bag: { fruta: 0, seta: 0, concha: 0, gema: 0 } }, // cosas recogidas (la mochila no se vacía; 'taken' se reinicia cada día)
+    robot: { color: 0x3d8bff }, // robotito de las carreras (color principal)
+    race: { stars: {} },  // mejor número de estrellas por pista { test: n }
     unlocked: [],         // ids de bloques especiales desbloqueados (ver blocks/collect.js)
     settings: { dailyLimitMin: 30, volume: 0.8, voice: true, colorblind: false },
     playLog: {},          // { 'AAAA-MM-DD': minutos }

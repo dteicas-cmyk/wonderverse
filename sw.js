@@ -1,6 +1,6 @@
 // Funciona sin conexión: guarda una copia de los archivos del juego en el iPad.
 // Al cambiar archivos, sube VERSION para que el iPad descargue la nueva versión.
-const VERSION = 'wv-0.10.0';
+const VERSION = 'wv-0.11.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'src/style.css', 'src/main.js',
   'src/core/save.js', 'src/core/audio.js', 'src/core/session.js', 'src/core/adapt.js', 'src/core/router.js', 'src/core/ui.js', 'src/core/scenery.js', 'src/core/pet.js',
@@ -8,6 +8,7 @@ const FILES = [
   'src/scenes/game.js', 'src/scenes/rest.js', 'src/scenes/goodbye.js', 'src/scenes/parents.js',
   'src/games/index.js', 'src/games/memory.js', 'src/games/path.js', 'src/games/count.js',
   'src/blocks/world.js', 'src/blocks/textures.js', 'src/blocks/mesher.js', 'src/blocks/gen.js', 'src/blocks/player.js', 'src/blocks/controls.js', 'src/blocks/edit.js', 'src/blocks/hotbar.js', 'src/blocks/collect.js', 'src/blocks/jobs.js', 'src/blocks/jobsui.js',
+  'src/scenes/race.js', 'src/race/geo.js', 'src/race/sky.js', 'src/race/fx.js', 'src/race/robot.js', 'src/race/stars.js', 'src/race/track.js', 'src/race/runner.js', 'src/race/input.js',
   'src/vendor/three/three.module.js', 'src/vendor/three/three.core.js',
   'assets/tiles/tile5.png', 'assets/tiles/tile7.png', 'assets/tiles/tile10.png', 'assets/tiles/tile11.png', 'assets/tiles/tile12.png', 'assets/tiles/tile13.png', 'assets/tiles/tile14.png', 'assets/tiles/tile15.png', 'assets/tiles/tile49.png', 'assets/tiles/tile92.png', 'assets/tiles/tile125.png', 'assets/tiles/tile126.png', 'assets/tiles/tile127.png', 'assets/tiles/tile141.png', 'assets/tiles/tile157.png',
   'assets/icons/icon-180.png', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',

@@ -12,7 +12,7 @@ const W = COLS * TW + TW / 2, H = (ROWS - 1) * STEP_Y + TH;
 
 // Mapa por filas (las impares van desplazadas media casilla). 0 = mar. Letras = zonas.
 const MAP = [
-  [0,  7, 11,  7,  0,  0],
+  [0,  7, 11,  7, 'R', 0],
   [7, 10, 'G', 13,  7,  0],
   [7, 14,  5, 'P', 12,  7],
   [0,  7, 125, 15, 'B', 7],
@@ -22,6 +22,7 @@ const ZONES = {
   P: { scene: 'plaza',  icon: '🏠', label: 'La plaza',    tile: 157, l: 0 },
   G: { scene: 'garden', icon: '🌳', label: 'El jardín',   tile: 126, l: -1 },
   B: { scene: 'build',  icon: '🧱', label: 'A construir', tile: 141, l: -2 },
+  R: { scene: 'race',   icon: '🚀', label: 'El cohete',   tile: 49,  l: -3 },
 };
 
 export function mount(root) {
