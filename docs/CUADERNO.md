@@ -1,4 +1,5 @@
 ## Próxima tarea
+**EN PAUSA (2026-12-04 18:15): Diego lo está probando en el iPad. La tarea nocturna NO debe programar nada hasta que Diego diga que se sigue; solo terminar sin cambios y avisar en una frase.**
 V1.1 Noche 1.1-2: biomas (pradera, bosque, desierto, nieve, bosque de setas, playa; montañas y ríos). Modelo S.
 Notas para hacerlo:
 - Todo en src/blocks/gen.js, dentro de createHomeGen: rellenar biome(x, z) (ruidos de temperatura y humedad, muy anchos) y hacer que land() y column() cambien altura, superficie y árboles por bioma. Leer antes docs/MUNDO.md.
