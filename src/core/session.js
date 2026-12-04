@@ -3,7 +3,7 @@ import * as save from './save.js';
 const REST_AT = 20, END_AT = 30;
 let minutes = 0, tick = null, handlers = {}, restShown = false;
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; // día local (no UTC)
 export const playedToday = () => save.get().playLog[today()] || 0;
 export function overDailyLimit() { return playedToday() >= save.get().settings.dailyLimitMin; }
 

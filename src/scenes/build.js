@@ -199,9 +199,9 @@ export function mount(root, params = {}) {
     const jump = controls.read(mv);
     if (fading) { mv.x = mv.y = 0; }
     player.update(dt, mv, jump && !fading, controls.turn * 1.8);
-    if (player.lost && !fading) { // se cae al agua: vuelve suavemente a la salida
+    if (player.lost && !fading) { // se cae al agua: vuelve suavemente al último sitio seco cercano
       fading = true; fade.style.opacity = 1;
-      timer = setTimeout(() => { player.respawn(); fade.style.opacity = 0; timer = setTimeout(() => { fading = false; }, 300); }, 450);
+      timer = setTimeout(() => { player.respawn(true); fade.style.opacity = 0; timer = setTimeout(() => { fading = false; }, 300); }, 450);
     }
     camera.position.set(player.x, player.eyeY, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0);

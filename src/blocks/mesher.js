@@ -11,7 +11,7 @@ for (let a = 0; a < 3; a++) for (const s of [1, -1]) {
   const c = s > 0 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [0, 1], [1, 1], [1, 0]]; // antihorario visto desde fuera
   FACES.push({ a, s, u, v, c, light: a === 1 && s < 0 ? .5 : AXL[a], slot: a === 1 ? (s > 0 ? 0 : 2) : 1 });
 }
-const cell = [0, 0, 0];
+const cell = [0, 0, 0], A = [0, 0, 0];
 const mk = () => ({ pos: [], col: [], uv: [], idx: [] });
 
 function toGeometry(m) {
@@ -34,7 +34,7 @@ function quad(m, p, c, uv, ao) { // p: 4 posiciones, c: brillo base ×4 (ya con 
 // Devuelve { o, t }: geometrías opaca (incluye plantas) y transparente del trozo (cx, cz).
 export function buildChunk(world, cx, cz) {
   const O = mk(), T = mk(), x0 = cx * CS, z0 = cz * CS;
-  const gt = world.get.bind(world);
+  const gt = (x, y, z) => world.get(x, y, z);
   const P = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], UV = [0, 0, 0, 0], AO = [0, 0, 0, 0], C = [0, 0, 0, 0];
   for (let y = 0; y < H; y++) for (let z = z0; z < z0 + CS; z++) for (let x = x0; x < x0 + CS; x++) {
     const id = world.data[x + W * (z + D * y)];
@@ -65,8 +65,10 @@ export function buildChunk(world, cx, cz) {
         // AO: vecinos de lado y de esquina en el plano de la cara
         let ao = 3;
         if (!bright) {
-          const du = pu * 2 - 1, dv = pv * 2 - 1, b = [nx, ny, nz];
-          const s1 = OPAQUE[gt(...off(b, f.u, du))], s2 = OPAQUE[gt(...off(b, f.v, dv))], c = OPAQUE[gt(...off(off(b, f.u, du), f.v, dv))];
+          const du = pu * 2 - 1, dv = pv * 2 - 1; // sin crear arrays: más rápido al volver a mallar en el iPad
+          A[0] = nx; A[1] = ny; A[2] = nz; A[f.u] += du; const s1 = OPAQUE[gt(A[0], A[1], A[2])];
+          A[f.v] += dv; const c = OPAQUE[gt(A[0], A[1], A[2])];
+          A[f.u] -= du; const s2 = OPAQUE[gt(A[0], A[1], A[2])];
           ao = s1 && s2 ? 0 : 3 - (s1 + s2 + c);
         }
         AO[k] = ao;
@@ -79,8 +81,6 @@ export function buildChunk(world, cx, cz) {
   }
   return { o: toGeometry(O), t: toGeometry(T) };
 }
-const _o = [0, 0, 0];
-function off(b, axis, d) { _o[0] = b[0]; _o[1] = b[1]; _o[2] = b[2]; _o[axis] += d; return _o.slice(); }
 
 // Gestiona las mallas del mundo: crea/actualiza solo los trozos sucios.
 export class WorldMesh {

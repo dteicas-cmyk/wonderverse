@@ -170,8 +170,13 @@ export function createJobs({ scene, world, camera, player, host, atlas, save, sa
     get job() { return job; }, get pet() { return pet; }, ask, cancel, onPlace, onRemove, onSelect, sync,
     update(dt, time) {
       // mascota: camina hacia su sitio dando saltitos, respira, salta de alegría
+      // sin encargo, acompaña al jugador: si se aleja más de 5 bloques, va a ponerse a 2,5 de él (solo sobre tierra seca)
+      if (!job && hatched()) {
+        const fx = pet.x - player.x, fz = pet.z - player.z, fd = Math.hypot(fx, fz);
+        if (fd > 5) { const tx = player.x + fx / fd * 2.5, tz = player.z + fz / fd * 2.5; if (surface(world, Math.floor(tx), Math.floor(tz)) >= 0) { pet.tx = tx; pet.tz = tz; } }
+      }
       const dx = pet.tx - pet.x, dz = pet.tz - pet.z, dist = Math.hypot(dx, dz);
-      if (dist > .05) { const s = Math.min(dist, (dist > 14 ? 14 : 3.2) * dt); pet.x += dx / dist * s; pet.z += dz / dist * s; }
+      if (dist > .05) { const s = Math.min(dist, (dist > 14 ? 14 : dist > 3 ? 5.2 : 3.2) * dt); pet.x += dx / dist * s; pet.z += dz / dist * s; }
       pet.y += (groundY(pet.x, pet.z) - pet.y) * Math.min(1, 10 * dt);
       if (pet.emoT > 0 && (pet.emoT -= dt) <= 0) { pet.emo = 'happy'; refreshPet(); }
       let hop = dist > .1 ? Math.abs(Math.sin(time * 11)) * .22 : (Math.sin(time * 2.4) * .5 + .5) * .06;

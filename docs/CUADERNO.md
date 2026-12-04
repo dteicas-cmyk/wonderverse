@@ -1,12 +1,22 @@
 # Cuaderno de progreso
 
 ## Próxima tarea
-Noche 10: revisión intermedia con el modelo potente (errores, rapidez en iPad, sensación de juego). Hacerla sin subagentes.
-Pendiente de revisar: el puente solo existe junto al estanque (lejos de la salida; si el estanque queda a más de 34 bloques se pide casita/torre); la mascota no sigue al jugador (espera en su sitio o junto al encargo); ayuda en el jardín para encontrar cosas (Noche 8).
-Notas: el historial de deshacer no se guarda al recargar (aceptable); para hacer torres hay que pulsar "poner" cerca de lo alto del salto.
+Noche 11: robotito de Ian (3D sencillo, colores a elegir) y motor de carreras 3D: correr solo, guiar, saltar, burbuja al caer (ver docs/PLAN.md).
+Pendiente anotado en la revisión (Noche 10), para la Noche 16 (ayuda) o la 19 (pulido): ayuda en el jardín para encontrar cosas; el puente sigue pidiéndose solo junto al estanque (si está lejos se cambia por casita/torre); la barra de bloques tapa bastante vista en horizontal con muchos bloques.
 Plan en docs/PLAN.md.
 
 ## Historial
+
+### 2026-12-04 · Noche 10 · Revisión intermedia (modelo potente)
+- Revisado: mundo de bloques, jugador, controles, edición, encargos, guardado y tiempo de juego. Rendimiento en tamaño iPad: 60 fps, 6-31 llamadas de dibujo; volver a mallar un trozo ~1,6 ms en ordenador (sin problema).
+- Arreglos:
+  - Caer al agua (estanque o mar) ya no lleva a la salida: vuelve al último sitio seco donde estuvo (sin agua alrededor), mirando hacia el mismo lado. Si ese sitio ya no vale, a la salida (player.js, build.js).
+  - La mascota acompaña: sin encargo, si el jugador se aleja más de 5 bloques, va a ponerse a 2,5 de él (solo sobre tierra seca; el huevo no se mueve). Con encargo sigue esperando junto a la obra; tras la casita espera en la puerta hasta que el jugador se aleja (jobsui.js).
+  - El tiempo de juego diario contaba por día UTC; ahora por día local (session.js).
+  - Mallado sin crear arrays por vértice (menos trabajo para el recolector de basura en Safari); mismo resultado comprobado (mesher.js).
+  - sw.js VERSION wv-0.10.0.
+- Probado en tamaño iPad (horizontal y vertical): la mascota sigue, caer al estanque devuelve cerca, jardín y vuelta a la isla; sin errores de consola ni peticiones fallidas.
+- Visto y aceptado sin cambiar: deshacer no se guarda al recargar; fantasmas visibles a través de paredes; el contorno del bloque apuntado usa 12 mallas (barato). Si iOS pierde el contexto 3D al volver de segundo plano, salir y entrar en la zona lo arregla (no comprobado en iPad real).
 
 ### 2026-12-04 · Noche 9 · Encargos de la mascota
 - Hecho (en "A construir"): la mascota aparece como dibujo plano que mira siempre a la cámara (huevo si aún no ha nacido), de pie cerca de la salida, con saltitos y caras (contenta, emocionada, sorprendida). Botón redondo grande con su cara (arriba a la derecha, bajo deshacer) = pedir encargo; al lado una equis roja (aparece solo con encargo) = dejarlo ("¡Otro día!", sin castigo).
