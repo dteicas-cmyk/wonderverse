@@ -6,10 +6,11 @@ import * as session from '../core/session.js';
 import { applyAccess } from '../core/access.js';
 
 // Botones de 3 pasos (p. ej. sin sonido / bajo / normal) que marcan el valor actual.
-function stepRow(label, key, steps) {
-  const isOn = (v) => Math.abs((save.get().settings[key] ?? 0) - v) < 0.01;
+function stepRow(label, key, steps, get, set) {
+  const cur = () => get ? get(save.get().settings) : (save.get().settings[key] ?? 0);
+  const isOn = (v) => Math.abs(cur() - v) < 0.01;
   const paint = () => steps.forEach(([, v], i) => { const on = isOn(v); btns[i].style.background = on ? '#2b2d42' : '#fff'; btns[i].style.color = on ? '#fff' : '#2b2d42'; });
-  const btns = steps.map(([name, v]) => el('button', { textContent: name, onclick: () => { save.update(x => { x.settings[key] = v; }); paint(); } }));
+  const btns = steps.map(([name, v]) => el('button', { textContent: name, onclick: () => { save.update(x => { if (set) set(x.settings, v); else x.settings[key] = v; }); paint(); } }));
   paint();
   return el('p', {}, label + ': ', ...btns);
 }
@@ -48,7 +49,7 @@ function panel(root) {
     el('p', {}, el('label', {}, easy, 'Modo fácil: carreras más lentas, puente de ayuda tras 1 caída, monstruos más pequeños y lentos, encargos pequeños y objetos del jardín siempre señalados')),
     el('h2', { textContent: 'Sonido y voz' }),
     stepRow('Sonidos', 'volume', [['🔇 Sin sonido', 0], ['🔉 Bajo', 0.4], ['🔊 Normal', 0.8]]),
-    stepRow('Voz', 'voiceVol', [['🔇 Sin voz', 0], ['🔉 Bajo', 0.45], ['🔊 Normal', 1]]),
+    stepRow('Voz (apagada por defecto; los dibujos y bocadillos la sustituyen)', 'voiceVol', [['🔇 Sin voz', 0], ['🔉 Bajo', 0.45], ['🔊 Normal', 1]], s => (s.voice ? s.voiceVol : 0), (s, v) => { s.voice = v > 0; if (v > 0) s.voiceVol = v; }),
     el('h2', { textContent: 'Accesibilidad' }),
     toggle('Alto contraste: contornos más gruesos y oscuros, sombras más marcadas', 'contrast'),
     toggle('Ayuda para daltonismo: cada color del robotito lleva también una forma', 'colorblind'),

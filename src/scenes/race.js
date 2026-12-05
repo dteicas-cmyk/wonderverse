@@ -1,6 +1,6 @@
 // El cohete: garaje del robotito (elegir color) y carrera 3D por el espacio.
 import * as THREE from '../vendor/three/three.module.js';
-import { el, backBtn } from '../core/ui.js';
+import { el, backBtn, pointIdle } from '../core/ui.js';
 import { go, watchGL } from '../core/router.js';
 import { say, sfx } from '../core/audio.js';
 import * as save from '../core/save.js';
@@ -84,7 +84,7 @@ export function mount(root) {
   const row = el('div', { style: 'position:absolute;left:0;right:0;bottom:max(28px,env(safe-area-inset-bottom));display:flex;gap:20px;justify-content:center;pointer-events:none' }, ...swatches);
   const play = el('button', { ariaLabel: 'Jugar', innerHTML: PLAY_SVG });
   play.style.cssText = 'position:absolute;width:132px;height:132px;border-radius:50%;border:7px solid #fff;padding:0;cursor:pointer;background:linear-gradient(#5be07a,#2fb457);box-shadow:0 9px 0 #1f8a40,0 14px 24px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:manipulation;animation:wvpulse 1.6s ease-in-out infinite';
-  play.addEventListener('pointerup', () => { sfx('ok'); say('¡Vamos!'); startRun(); });
+  play.addEventListener('pointerup', () => { sfx('ok'); say('¡Vamos!', { icons: ['🚀'], duration: 1200 }); startRun(); });
   const css = el('style', { textContent: '@keyframes wvpulse{50%{transform:scale(1.08)}}.wv-play{right:7vw;top:50%;margin-top:-66px}@media (orientation:portrait){.wv-play{left:50%;margin-left:-66px;top:auto;margin-top:0;bottom:160px}}' });
   play.className = 'wv-play';
   // Planetas: botones redondos con icono (sin texto). Bloqueados = silueta gris con candado. Amiguito rescatado y mejor marca junto al botón.
@@ -114,8 +114,8 @@ export function mount(root) {
   }
   function pickPlanet(p, b) {
     if (mode !== 'garage') return;
-    if (isLocked(p)) { sfx('try'); say('¡Pronto!'); b.animate?.([{ transform: 'rotate(-6deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }], 260); return; }
-    sel = p; COURSE = p.course; sfx('pop'); say(p.voice); paintPlanets();
+    if (isLocked(p)) { sfx('try'); say('¡Pronto!', { icons: ['🔒', '⏳'] }); b.animate?.([{ transform: 'rotate(-6deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }], 260); return; }
+    sel = p; COURSE = p.course; sfx('pop'); say(p.voice, { icons: [p.icon], duration: 1400 }); paintPlanets();
   }
   // Planeta recién abierto: salta contento con brillitos y la voz dice "¡Nuevo planeta!" (una sola vez por planeta)
   function announceNew() {
@@ -123,7 +123,7 @@ export function mount(root) {
     if (!p) return announceReward();
     timer = setTimeout(announceReward, 3800);
     save.update(s => { s.race = { ...(s.race || {}), seen: { ...(s.race?.seen || {}), [p.id]: true } }; });
-    const o = planetBtns.find(q => q.p === p); sfx('ok'); say('¡Nuevo planeta!');
+    const o = planetBtns.find(q => q.p === p); sfx('ok'); say('¡Nuevo planeta!', { icons: ['🪐', '✨'] });
     o.b.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.35) rotate(-8deg)', offset: .25 }, { transform: 'scale(.95) rotate(7deg)', offset: .5 }, { transform: 'scale(1.25) rotate(-4deg)', offset: .75 }, { transform: 'scale(1)' }], { duration: 1100, iterations: 2 });
     const rc = o.b.getBoundingClientRect(), root0 = root.getBoundingClientRect();
     for (let i = 0; i < 10; i++) { const sp = el('div', { textContent: ['✨', '⭐', '💫'][i % 3], style: `position:absolute;left:${rc.left - root0.left + rc.width / 2}px;top:${rc.top - root0.top + rc.height / 2}px;font-size:34px;pointer-events:none;z-index:9` }); root.append(sp); const a = i / 10 * 6.283; sp.animate?.([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * 110}px),calc(-50% + ${Math.sin(a) * 110}px)) scale(1.2)`, opacity: 0 }], { duration: 1200, easing: 'ease-out' }); setTimeout(() => sp.remove(), 1250); }
@@ -153,12 +153,12 @@ export function mount(root) {
   // Regalo nuevo: icono grande con brillitos, "¡Un regalo!" y luego el nombre. Se da una sola vez; sin azar.
   function announceReward() {
     const m = pendingRewards()[0]; if (!m || mode !== 'garage') return;
-    grant(m); paintPath(); sfx('party'); say('¡Un regalo!');
+    grant(m); paintPath(); sfx('party'); say('¡Un regalo!', { icons: ['🎁'] });
     const big = el('div', { textContent: m.icon, style: 'position:absolute;left:50%;top:46%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;border:8px solid #fff;background:linear-gradient(#fff3b0,#ffc93f);display:flex;align-items:center;justify-content:center;font-size:110px;z-index:15;pointer-events:none;box-shadow:0 12px 30px rgba(0,0,0,.45)' });
     big.animate?.([{ transform: 'scale(.2) rotate(-20deg)', opacity: 0 }, { transform: 'scale(1.25) rotate(8deg)', opacity: 1, offset: .35 }, { transform: 'scale(1) rotate(0)', opacity: 1 }], { duration: 700, easing: 'ease-out', fill: 'forwards' });
     root.append(big);
     for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, sp = el('div', { textContent: ['✨', '⭐', '💫'][i % 3], style: 'position:absolute;left:50%;top:46%;font-size:38px;z-index:16;pointer-events:none' }); sp.animate?.([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: `translate(${Math.cos(a) * 240 - 20}px,${Math.sin(a) * 200 - 20}px) scale(1.2)`, opacity: 0 }], { duration: 1300, easing: 'ease-out', fill: 'forwards' }); root.append(sp); setTimeout(() => sp.remove(), 1400); }
-    setTimeout(() => { if (!dead) say(m.voice); }, 1500);
+    setTimeout(() => { if (!dead) say(m.voice, { icons: [m.icon, '✨'] }); }, 1500);
     setTimeout(() => { big.animate?.([{ opacity: 1 }, { opacity: 0, transform: 'scale(.6)' }], { duration: 400, fill: 'forwards' }); setTimeout(() => big.remove(), 450); }, 3300);
     timer = setTimeout(announceReward, 4200);
   }
@@ -203,14 +203,14 @@ export function mount(root) {
     friend.rescue(); sfx('pop'); const f = track.friend;
     fx.burst(f.x, f.y + .9, -f.d, 34, [0xbfeaff, 0xffffff, 0xff9ad0, 0xffe27a], 5, 1, 2);
     save.update(s => { s.race = { ...(s.race || {}), friends: { ...(s.race?.friends || {}), [COURSE]: true } }; });
-    say(first ? '¡Me has rescatado! ¡Gracias!' : '¡Gracias!');
+    say(first ? '¡Me has rescatado! ¡Gracias!' : '¡Gracias!', { icons: [friendSvg(84, COURSE), '❤️'], duration: 3200 });
   }
   function showEnd(n) {
     const tot = track.stars.length, best = save.get().race?.stars?.[COURSE] || 0, rec = n > best;
     adapt.record('race', (runner?.S.fallsTotal || 0) <= 2); // la carrera adapta la dificultad (nunca quita estrellas)
     save.update(s => { s.race = { ...(s.race || {}), stars: { ...(s.race?.stars || {}), [COURSE]: Math.max(best, n) } }; });
     endStar.replaceChildren(el('span', { textContent: '⭐' }), el('span', { textContent: `${n}/${tot}` }), ...(rec && n > 0 ? [el('span', { textContent: '🏆', style: 'font-size:70px' })] : []), ...(friend ? [el('span', { innerHTML: friendSvg(84, COURSE), style: 'display:flex' })] : []));
-    if (friend) say('¡Lo has conseguido!');
+    if (friend) say('¡Lo has conseguido!', { icons: ['🎉', '⭐'] });
     hud.style.display = 'none'; end.style.display = 'flex'; mode = 'end';
   }
   function replay() { if (mode !== 'end') return; mode = 'switching'; swap(() => { end.style.display = 'none'; hud.style.display = 'flex'; hudN.textContent = '0'; runner.reset(); mode = 'run'; }); }
@@ -263,11 +263,12 @@ export function mount(root) {
     if (acc >= .5) { stats.fps = Math.round(frames / acc); stats.drawCalls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles; acc = 0; frames = 0; }
   }
   raf = requestAnimationFrame(frame);
-  setTimeout(() => { if (!dead && mode === 'garage') say('¡Elige tu color!'); }, 500);
+  const idleHand = pointIdle(() => (mode === 'garage' && play.isConnected ? play : null), { after: 6000, hand: true }); // sin voz: una manita pulsa el botón de jugar
+  setTimeout(() => { if (!dead && mode === 'garage') say('¡Elige tu color!', { icons: ['🎨', '👇'] }); }, 500);
   timer = setTimeout(announceNew, 1800);
 
   return () => {
-    stopGL(); dead = true; cancelAnimationFrame(raf); clearTimeout(timer); save.saveNow(); try { speechSynthesis?.cancel(); } catch {}
+    stopGL(); dead = true; idleHand.cancel(); cancelAnimationFrame(raf); clearTimeout(timer); save.saveNow(); try { speechSynthesis?.cancel(); } catch {}
     ro.disconnect(); window.removeEventListener('resize', resize); window.removeEventListener('orientationchange', resize);
     input?.dispose(); track?.dispose(); friend?.dispose(); robot.dispose(); sky.dispose(); fx.dispose(); lines.dispose();
     for (const o of [shadow, bubble, shine]) { o.geometry.dispose(); o.material.dispose(); }

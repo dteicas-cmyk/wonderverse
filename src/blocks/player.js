@@ -1,10 +1,12 @@
 // Jugador en primera persona: caja (AABB) contra los bloques, gravedad, salto, subida automática de 1 bloque.
 import { B } from './world.js';
 
-const HW = .3, HT = 1.7, EYE = 1.52, SPEED = 4.2, GRAV = 24, JUMP = 8.4, EPS = .001;
+const HW = .3, HT = 1.7, EYE = 1.52, EPS = .001;
+// V1.1: más ágil (andar +40 %, salto más seco con la misma altura, correr x1,6). El modo fácil conserva lo de antes.
+const FAST = { speed: 5.9, grav: 32, jump: 9.7, run: 1.6 }, EASY = { speed: 4.2, grav: 24, jump: 8.4, run: 1 };
 
 export class Player {
-  constructor(world) { this.world = world; this.stepOff = 0; this.respawn(); }
+  constructor(world, easy = false) { this.world = world; this.stepOff = 0; this.tune = easy ? EASY : FAST; this.respawn(); }
   // nearSafe: vuelve al último sitio seco donde estuvo (no a la salida), si sigue siendo válido.
   respawn(nearSafe = false) {
     const q = nearSafe && this.safe, ok = q && !this.hit(q.x, q.y, q.z) && this.world.solidAt(Math.floor(q.x), Math.floor(q.y) - 1, Math.floor(q.z));
@@ -33,7 +35,8 @@ export class Player {
       this.x = nx; this.z = nz; this.y += 1; this.stepOff -= 1; // la cámara sube suave (stepOff decae)
     }
   }
-  update(dt, move, jump, yawIn = 0) {
+  update(dt, move, jump, yawIn = 0, run = false) {
+    const K = this.tune, SPEED = K.speed * (run ? K.run : 1), GRAV = K.grav, JUMP = K.jump;
     this.yaw += yawIn * dt;
     const n = Math.ceil(dt / .02), h = dt / n, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const wx = (move.x * c - move.y * s) * SPEED, wz = (-move.x * s - move.y * c) * SPEED;

@@ -20,8 +20,9 @@ function fresh() {
     robot: { color: 0x3d8bff }, // robotito de las carreras (color principal)
     race: { stars: {}, friends: {} },  // mejor número de estrellas por pista { cheese: n } y amiguitos rescatados { cheese: true }
     unlocked: [],         // ids de bloques especiales desbloqueados (ver blocks/collect.js)
-    settings: { dailyLimitMin: 30, volume: 0.8, voice: true, voiceVol: 1, colorblind: false, contrast: false, calm: false, easy: false },
+    settings: { dailyLimitMin: 30, volume: 0.8, voice: false, voiceVol: 1, colorblind: false, contrast: false, calm: false, easy: false },
     playLog: {},          // { 'AAAA-MM-DD': minutos }
+    voiceOff1: true,      // migración V1.1: la voz pasa a apagada por defecto una sola vez (en padres se puede volver a encender)
   };
 }
 
@@ -56,6 +57,8 @@ function migrate(s) {
   out.garden.bag = { ...base.garden.bag, ...(obj(s.garden?.bag) ? s.garden.bag : {}) };
   if (!Array.isArray(out.garden.taken)) out.garden.taken = [];
   out.race = { ...out.race, stars: obj(s.race?.stars) ? { ...s.race.stars } : {}, friends: obj(s.race?.friends) ? { ...s.race.friends } : {} };
+  if (!s.voiceOff1) out.settings.voice = false; // una sola vez: las partidas antiguas pasan a sin voz
+  out.voiceOff1 = true;
   out.version = VERSION;
   return out;
 }

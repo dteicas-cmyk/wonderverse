@@ -8,6 +8,7 @@ import { suitOn, hasSuit, setSuit } from '../core/rewards.js';
 import { petSVG, eggSVG, shellPiece, starPiece, formFor } from '../core/pet.js';
 
 const PHRASES = ['¡Ji, ji!', '¡Me gusta jugar contigo!', '¡Qué divertido!', '¡Eres mi amigo!'];
+const PET_ICONS = [['😄'], ['❤️', '🎮'], ['🎈'], ['🤗', '❤️']]; // lo que dicen las frases, en dibujos
 const SLEEP_MS = 20000; // sin toques, la mascota se duerme
 
 // Pequeña escena con hexágonos: plaza con fuente en el centro, casas y árboles detrás.
@@ -52,7 +53,7 @@ export function mount(root) {
   };
 
   const hatch = () => {
-    busy = true; sfx('party'); say('¡Hola! ¡Soy tu amigo!');
+    busy = true; sfx('party'); say('¡Hola! ¡Soy tu amigo!', { icons: ['👋', '❤️'], anchor: holder });
     fx(7, shellPiece); fx(8, starPiece, 'st');
     showPet(0, 'surprised');
     save.update(s => { s.pet.hatched = true; s.pet.form = 0; });
@@ -63,7 +64,7 @@ export function mount(root) {
   // Evolución: brillo + estrellas cuando la forma cambió desde la última visita.
   const evolve = (to) => {
     busy = true; holder.classList.add('glow');
-    later(() => { sfx('party'); say('¡Mira, he crecido!'); fx(10, starPiece, 'st'); showPet(to, 'excited'); save.update(s => { s.pet.form = to; }); }, 700);
+    later(() => { sfx('party'); say('¡Mira, he crecido!', { icons: ['⬆️', '🌟'], anchor: holder }); fx(10, starPiece, 'st'); showPet(to, 'excited'); save.update(s => { s.pet.form = to; }); }, 700);
     later(() => { holder.classList.remove('glow'); showPet(to, 'happy'); busy = false; resetSleep(); }, 3000);
   };
 
@@ -87,7 +88,7 @@ export function mount(root) {
     }
     resetSleep();
     if (emo === 'sleepy') { feel('surprised', 'happy', 1000); sfx('tap'); return; }
-    pop(); say(PHRASES[Math.floor(Math.random() * PHRASES.length)], { key: 'pet', gap: 2500, soft: true });
+    pop(); const pi = Math.floor(Math.random() * PHRASES.length); say(PHRASES[pi], { key: 'pet', gap: 2500, soft: true, icons: PET_ICONS[pi], anchor: holder });
     busy = true; fx(5, starPiece, 'st'); feel('excited', 'happy', 1800);
     later(() => { busy = false; }, 1800);
   });
@@ -96,7 +97,7 @@ export function mount(root) {
     const hb = el('button', { ariaLabel: 'Traje', textContent: '🧑‍🚀', className: 'suit-btn' });
     hb.style.cssText = 'position:absolute;right:24px;top:24px;width:96px;height:96px;border-radius:50%;border:6px solid #fff;padding:0;font-size:56px;cursor:pointer;z-index:6;touch-action:manipulation;background:linear-gradient(#bfeaff,#7fc8ee);box-shadow:0 7px 0 #4f93bd,0 10px 18px rgba(0,0,0,.25)';
     const paint = () => { hb.style.opacity = suitOn() ? 1 : .55; };
-    hb.addEventListener('pointerup', () => { setSuit(!suitOn()); paint(); sfx('pop'); say(suitOn() ? '¡Traje espacial!' : '¡Sin traje!'); if (!busy) showPet(form, emo); });
+    hb.addEventListener('pointerup', () => { setSuit(!suitOn()); paint(); sfx('pop'); say(suitOn() ? '¡Traje espacial!' : '¡Sin traje!', { icons: suitOn() ? ['🧑‍🚀', '✨'] : ['🧑‍🚀', '❌'] }); if (!busy) showPet(form, emo); });
     paint(); root.append(hb);
   }
   const row = el('div', { className: 'cards' });

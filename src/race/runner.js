@@ -1,12 +1,12 @@
 // Motor de carrera: el robotito corre solo hacia -Z; guiar, saltar (coyote + buffer), muelles, turbos, estrellas,
 // puntos de control, burbuja al caer (sin perder nada), puente de ayuda tras 3 caídas en el mismo hueco y meta.
-export const V0 = 5, VMAX = 11, ACC = .3, BOOST = 4.5, G = 26, JV = 9.4, SPRING_V = 16, SPRING_MIN = 13, FALL_Y = -3, STEP = .55, COY = .12;
+export const V0 = 7, VMAX = 14, ACC = .6, BOOST = 4.5, G = 26, JV = 9.4, SPRING_V = 16, SPRING_MIN = 13, FALL_Y = -3, STEP = .55, COY = .12;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const GAPCOL = [0xffe27a, 0xffffff, 0xff9ad0, 0x7ff6ff];
 
 export function createRunner(THREE, o) {
   const { camera, robot, track: T, fx, lines, input, shadow, bubble, sfx, say } = o;
-  const S = { state: 'ready', d: 0, x: 0, y: 0, vy: 0, grounded: true, base: V0, speed: V0, boostT: 0, springT: 0, readyT: 0, cp: 0, stars: 0, falls: {}, lastSeg: 0, coyote: 0, holdT: 0, yoff: 0, cd: 0, finishT: 0, bT: 0, time: 0, bridges: 0, fallsTotal: 0, helped: false, vmax: VMAX, bridgeAfter: 3, fallT: [], calm: false };
+  const S = { state: 'ready', d: 0, x: 0, y: 0, vy: 0, grounded: true, base: V0, speed: V0, boostT: 0, springT: 0, readyT: 0, cp: 0, stars: 0, falls: {}, lastSeg: 0, coyote: 0, holdT: 0, yoff: 0, cd: 0, finishT: 0, bT: 0, time: 0, bridges: 0, fallsTotal: 0, helped: false, vmax: VMAX, v0: V0, acc: ACC, bridgeAfter: 3, fallT: [], calm: false };
   const B = { d0: 0, x0: 0, y0: 0, d1: 0, x1: 0, y1: 0, dur: 1.9 }; // trayecto de la burbuja
   const R = { lo: 0, hi: 0 }, dummy = new THREE.Object3D();
   let camX = 0, camY = 0, fov = 60, aspect = 1.4, callbacks = o.on || {};
@@ -29,9 +29,9 @@ export function createRunner(THREE, o) {
     return best;
   }
   function reset() {
-    const tn = o.tune?.() || {}; S.vmax = tn.vmax || VMAX; S.bridgeAfter = tn.bridgeAfter || 3; S.fallT = []; S.calm = false;
+    const tn = o.tune?.() || {}; S.vmax = tn.vmax || VMAX; S.v0 = tn.v0 || V0; S.acc = tn.acc || ACC; S.bridgeAfter = tn.bridgeAfter || 3; S.fallT = []; S.calm = false;
     T.resetStars(); T.monsters?.reset(); S.mcd = 0; S.stars = 0; S.cp = 0; S.falls = {}; S.fallsTotal = 0; S.helped = false;
-    spawn(0); S.vy = 0; S.grounded = true; S.base = V0; S.speed = V0; S.boostT = S.springT = 0; S.state = 'ready'; S.readyT = .9; S.yoff = 0; S.finishT = 0; S.done = false; S.helpT = 0;
+    spawn(0); S.vy = 0; S.grounded = true; S.base = S.v0; S.speed = S.v0; S.boostT = S.springT = 0; S.state = 'ready'; S.readyT = .9; S.yoff = 0; S.finishT = 0; S.done = false; S.helpT = 0;
     bubble.visible = false; camX = S.x * .65; camY = S.y; input.jumpQ = 0; callbacks.onStar?.(0); callbacks.onState?.('ready');
   }
   function jump() {
@@ -47,13 +47,13 @@ export function createRunner(THREE, o) {
     const g = S.lastSeg; S.falls[g] = (S.falls[g] || 0) + 1;
     // 2 caídas seguidas en poco tiempo: momento de calma con voz y puente en el siguiente hueco
     S.fallT.push(S.time); S.fallT = S.fallT.filter(t => S.time - t < 40);
-    const calm = S.fallT.length >= 2; if (calm) { S.calm = true; S.fallT = []; setTimeout(() => say('¡Tú puedes!'), 700); }
+    const calm = S.fallT.length >= 2; if (calm) { S.calm = true; S.fallT = []; setTimeout(() => say('¡Tú puedes!', { icons: ['💪', '🌈'] }), 700); }
     if ((S.falls[g] >= S.bridgeAfter || calm) && g >= 0 && !T.bridges[g]) { const br = T.addBridge(g); if (br) { S.bridges++; S.helped = true; br.age = 0; S.helpT = .9; } }
     callbacks.onFall?.(g, S.falls[g]);
   }
   function endBubble() {
     bubble.visible = false; sfx('pop'); fx.burst(S.x, S.y + .9, -S.d, 26, [0xbfeaff, 0xffffff, 0x9ff1ff], 4, .7, 1.5);
-    spawn(S.cp); S.base = V0; S.speed = V0; S.boostT = S.springT = 0; S.vy = 0; S.grounded = false; S.state = 'run'; S.yoff = 0; callbacks.onState?.('run');
+    spawn(S.cp); S.base = S.v0; S.speed = S.v0; S.boostT = S.springT = 0; S.vy = 0; S.grounded = false; S.state = 'run'; S.yoff = 0; callbacks.onState?.('run');
   }
   // Monstruo amable: toque suave (boing y empujoncito de lado, nunca hacia un hueco) o salto por encima (saluda y ríe)
   function monsterHit(h) {
@@ -62,7 +62,7 @@ export function createRunner(THREE, o) {
     S.mcd = 1; sfx('boing'); setTimeout(() => sfx('giggle'), 160); fx.burst(S.x, S.y + 1, -S.d, 12, [0xffffff, 0xffe27a, 0xff9ad0], 3, .5, 1);
     range(S.d); S.x = clamp(S.x + h.dir * .9, R.lo, R.hi); input.tx = clamp(S.x + h.dir * .6, R.lo, R.hi);
     const nd = S.d - .6; if (ground(nd, S.x, S.y) > -1e8) S.d = nd; // un paso atrás solo si hay suelo
-    S.vy = 6; S.grounded = false; S.coyote = 0; S.base = Math.max(V0, Math.min(S.base, 7)); robot.jumpSquash();
+    S.vy = 6; S.grounded = false; S.coyote = 0; S.base = Math.max(S.v0, Math.min(S.base, S.v0 + 2)); robot.jumpSquash();
     if (h.left) { S.helped = true; sfx('help'); }
   }
   function collect(st) {
@@ -75,7 +75,7 @@ export function createRunner(THREE, o) {
     input.tick(dt);
     // Velocidad: sube suave hasta VMAX; turbo y muelle dan un empujón temporal
     if (!fin) {
-      S.base = Math.min(S.vmax, S.base + ACC * dt); if (S.boostT > 0) S.boostT -= dt; if (S.springT > 0) S.springT -= dt;
+      S.base = Math.min(S.vmax, S.base + S.acc * dt); if (S.boostT > 0) S.boostT -= dt; if (S.springT > 0) S.springT -= dt;
       let sp = S.base + (S.boostT > 0 ? BOOST * Math.min(1, S.boostT / .5) : 0); if (S.springT > 0 && sp < SPRING_MIN) sp = SPRING_MIN;
       S.speed = sp;
     } else S.speed = Math.max(0, S.speed - S.speed * 2.6 * dt - 1.2 * dt);
@@ -84,7 +84,7 @@ export function createRunner(THREE, o) {
     range(S.d); input.tx = clamp(input.tx, R.lo, R.hi);
     S.x += (clamp(fin ? S.x : input.tx, R.lo, R.hi) - S.x) * (1 - Math.exp(-14 * dt));
     // Choque suave contra un escalón alto (no se atraviesa): se queda delante y cae
-    for (const s of T.segs) if (S.x >= s.x0 - .25 && S.x <= s.x1 + .25 && dOld + .3 <= s.d0 && S.d + .3 > s.d0 && S.y < s.top - STEP) { S.d = s.d0 - .3; S.speed *= .5; S.base = Math.max(V0, S.base * .7); }
+    for (const s of T.segs) if (S.x >= s.x0 - .25 && S.x <= s.x1 + .25 && dOld + .3 <= s.d0 && S.d + .3 > s.d0 && S.y < s.top - STEP) { S.d = s.d0 - .3; S.speed *= .5; S.base = Math.max(S.v0, S.base * .7); }
     // Salto con coyote y buffer
     S.coyote = S.grounded ? COY : S.coyote - dt;
     if (!fin && input.jumpQ > 0 && S.coyote > 0) jump();
@@ -114,13 +114,13 @@ export function createRunner(THREE, o) {
       if (!was) { robot.land(); sfx('land'); }
     } else S.grounded = false;
     S.yoff += (0 - S.yoff) * (1 - Math.exp(-12 * dt));
-    if (!fin && S.d >= T.finish) { S.state = 'finish'; S.finishT = 0; sfx('fanfare'); if (!T.friend) say('¡Lo has conseguido!'); callbacks.onState?.('finish'); const a = T.arch; for (let i = 0; i < 4; i++) fx.burst(a.x + (i - 1.5) * 1.5, a.y + 4, -a.d, 40, [0xff5fa0, 0x7ff6ff, 0xffe27a, 0xa75bff, 0x7dff9a], 6, 1.8, 3); }
+    if (!fin && S.d >= T.finish) { S.state = 'finish'; S.finishT = 0; sfx('fanfare'); if (!T.friend) say('¡Lo has conseguido!', { icons: ['🎉', '⭐'] }); callbacks.onState?.('finish'); const a = T.arch; for (let i = 0; i < 4; i++) fx.burst(a.x + (i - 1.5) * 1.5, a.y + 4, -a.d, 40, [0xff5fa0, 0x7ff6ff, 0xffe27a, 0xa75bff, 0x7dff9a], 6, 1.8, 3); }
     if (S.y < FALL_Y && !fin) startBubble();
   }
 
   function update(dt) {
     S.time += dt;
-    if (S.helpT > 0 && (S.helpT -= dt) <= 0) { sfx('help'); say('¡Mira, un puente!'); }
+    if (S.helpT > 0 && (S.helpT -= dt) <= 0) { sfx('help'); say('¡Mira, un puente!', { icons: ['👀', '🌉'] }); }
     if (S.state === 'ready') { S.readyT -= dt; input.tick(dt); input.jumpQ = 0; if (S.readyT <= 0) { S.state = 'run'; callbacks.onState?.('run'); } }
     else if (S.state === 'run' || S.state === 'finish') {
       const n = Math.max(1, Math.ceil(dt / .0167)); for (let i = 0; i < n; i++) stepRun(dt / n); // paso fijo: el resultado no cambia con los fps

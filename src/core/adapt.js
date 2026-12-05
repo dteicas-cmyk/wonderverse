@@ -24,5 +24,6 @@ export function record(gameId, success, maxLevel = 3) {
 // Parámetros de carrera según el nivel adaptativo y el modo fácil (de padres).
 export function raceTune() {
   const easy = !!save.get().settings.easy, lvl = level('race');
-  return { easy, vmax: easy ? 8 : [9.5, 10.5, 11][Math.min(3, Math.max(1, lvl)) - 1], bridgeAfter: easy ? 1 : 3 };
+  // V1.1 (Ian está acostumbrado a jugar): normal sale a 7 m/s y llega a 12,5-14; el modo fácil conserva lo de antes (máx. 8).
+  return { easy, v0: easy ? 5 : 7, acc: easy ? .3 : .6, vmax: easy ? 8 : [12.5, 13.5, 14][Math.min(3, Math.max(1, lvl)) - 1], bridgeAfter: easy ? 1 : 3 };
 }

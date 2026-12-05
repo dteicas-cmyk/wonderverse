@@ -158,3 +158,29 @@ html.hc .parents button{border:3px solid #2b2d42;font-weight:800}
 html.hc .scenery .sun{filter:drop-shadow(0 0 4px #2b2d42)}
 html.calm *,html.calm *::before,html.calm *::after{animation:none!important;transition-duration:.01s!important}
 html.calm .pet-svg *{animation:none!important}
+
+/* V1.1 · Noche 2: bocadillos con dibujos, flechas y manita (sustituyen a la voz). html.calm los deja quietos. */
+.wv-bubble{position:fixed;z-index:60;transform:translate(-50%,-100%);display:flex;gap:6px;align-items:center;padding:12px 20px;border-radius:44px;background:#fffdf6;border:5px solid #fff;box-shadow:0 0 0 3px #e3c996,0 12px 26px rgba(0,0,0,.3);pointer-events:none;animation:wvBub .55s cubic-bezier(.3,1.7,.5,1);transition:opacity .4s}
+.wv-bubble::after{content:"";position:absolute;left:50%;bottom:-17px;width:26px;height:26px;margin-left:-13px;background:#fffdf6;border-right:5px solid #fff;border-bottom:5px solid #fff;border-radius:0 0 8px 0;transform:rotate(45deg);box-shadow:3px 3px 0 #e3c996}
+.wv-bubble.out{opacity:0}
+.wv-bi{font-size:68px;line-height:1.05;display:flex;align-items:center;justify-content:center}.wv-bi canvas,.wv-bi img,.wv-bi svg{width:68px;height:68px;display:block;image-rendering:pixelated}
+@keyframes wvBub{0%{transform:translate(-50%,-70%) scale(.2);opacity:0}60%{transform:translate(-50%,-108%) scale(1.12);opacity:1}100%{transform:translate(-50%,-100%) scale(1)}}
+.wv-arrow{position:fixed;z-index:61;pointer-events:none;transition:opacity .3s}
+.wv-arrow.out{opacity:0}
+.wv-arrow-in{transform:translate(-50%,-100%);animation:wvAr .9s ease-in-out infinite;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35))}
+.wv-arrow.flip .wv-arrow-in{transform:translate(-50%,0) rotate(180deg);animation-name:wvArF}
+.wv-arrow.hand .wv-arrow-in{transform:translate(-50%,-12%);font-size:92px;line-height:1;animation:wvHand 1.1s ease-in-out infinite}
+.wv-arrow .ring{position:absolute;left:50%;top:6%;width:70px;height:70px;margin-left:-35px;border-radius:50%;border:6px solid #ffd23f;animation:wvRing 1.1s ease-out infinite}
+@keyframes wvAr{50%{transform:translate(-50%,-100%) translateY(-22px)}}
+@keyframes wvArF{50%{transform:translate(-50%,0) rotate(180deg) translateY(-22px)}}
+@keyframes wvHand{0%,100%{transform:translate(-50%,-12%) scale(1)}50%{transform:translate(-50%,-34%) scale(.92)}}
+@keyframes wvRing{from{transform:scale(.4);opacity:1}to{transform:scale(1.5);opacity:0}}
+.wv-edge{position:absolute;left:0;top:0;width:100px;height:100px;margin:-50px 0 0 -50px;z-index:6;pointer-events:none;transform:translate(var(--x),var(--y)) rotate(var(--a));filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+.wv-edge svg{animation:wvEdge .8s ease-in-out infinite}
+.wv-edge-i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;transform:rotate(calc(var(--a) * -1))}
+@keyframes wvEdge{50%{transform:translateX(10px) scale(1.08)}}
+html.calm .wv-bubble,html.calm .wv-arrow-in,html.calm .wv-edge svg,html.calm .wv-arrow .ring{animation:none!important}
+html.calm .wv-arrow .ring{opacity:.8;transform:scale(1)}
+.corner.bl{bottom:16px;left:16px}
+.pet-btn{display:flex;align-items:center;justify-content:center;padding:0}
+.zone.hint .art{filter:drop-shadow(0 0 22px #ffd23f)}

@@ -5,6 +5,7 @@ import { BLOCK_COLOR } from './edit.js';
 import { icon } from './hotbar.js';
 import { petSVG, eggSVG, formFor, addXp } from '../core/pet.js';
 import * as adapt from '../core/adapt.js';
+import { edgeArrow } from '../core/ui.js';
 import { KINDS, EMOJI, NAME, REWARD, planSite, surface } from './jobs.js';
 
 const BTN = 'position:absolute;top:136px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s,opacity .2s;-webkit-tap-highlight-color:transparent';
@@ -34,6 +35,10 @@ export function createJobs({ scene, world, camera, player, host, atlas, save, sa
     };
     im.src = petURL(key);
   }
+  // Bocadillos de la mascota: salen sobre su cabeza (posición de pantalla del sprite).
+  const v3 = new THREE.Vector3();
+  const petAnchor = () => { v3.set(pet.x, pet.y + 1.85, pet.z).project(camera); if (v3.z > 1) return null; const r = host.getBoundingClientRect(); return { x: r.left + (v3.x * .5 + .5) * r.width, y: r.top + (1 - (v3.y * .5 + .5)) * r.height }; };
+  const talk = (text, icons, extra = {}) => say(text, { icons, anchor: petAnchor, ...extra });
   const emote = (emo, secs) => { pet.emo = emo; pet.emoT = secs; refreshPet(); };
   const groundY = (x, z) => { const s = surface(world, Math.floor(x), Math.floor(z)); return (s < 0 ? world.spawn.y - 1 : s) + 1; };
   const placePet = (x, z, snap) => { pet.tx = x; pet.tz = z; if (snap) { pet.x = x; pet.z = z; pet.y = groundY(x, z); } };
@@ -104,10 +109,10 @@ export function createJobs({ scene, world, camera, player, host, atlas, save, sa
     later(() => n.remove(), 2400);
   }
   const setUI = () => { cancelBtn.style.display = job ? 'flex' : 'none'; badge.style.display = job ? 'block' : 'none'; if (job) badge.textContent = EMOJI[job.kind]; };
-  function request() { say('¿Me haces ' + NAME[job.kind] + '?'); emote('excited', 2.6); pet.jumpT = 1; picto(job.kind); }
+  function request() { talk('¿Me haces ' + NAME[job.kind] + '?', [EMOJI[job.kind], '❓'], { duration: 3200 }); emote('excited', 2.6); pet.jumpT = 1; picto(job.kind); }
   function ask() {
     refreshFace();
-    if (!hatched()) { wob(jobBtn); say('¡Toca el huevo en la plaza!'); return; }
+    if (!hatched()) { wob(jobBtn); say('¡Toca el huevo en la plaza!', { icons: ['🥚', '🏠', '👆'] }); return; }
     if (job) { request(); return; } // ya hay uno: se repite la petición
     const b = bs(), lvl = adapt.level('jobs'), size = save.get().settings.easy ? 1 : Math.max(1, Math.min(3, lvl - (b.easy ? 1 : 0))), seq = b.jobSeq | 0;
     let site = null, kind = KINDS[seq % 3];
@@ -120,7 +125,7 @@ export function createJobs({ scene, world, camera, player, host, atlas, save, sa
   function cancel() {
     if (!job) return;
     job = null; keep(); glow(null); sync(); setUI(); placePet(...homeSpot());
-    emote('excited', 2); say('¡Otro día!'); sfx('tap');
+    emote('excited', 2); talk('¡Otro día!', ['👋', '😊'], { duration: 1600 }); sfx('tap');
   }
   function help() { const c = nearestNeeded(); if (c) { setSelected(c[3]); glow(c[3]); } } // tras 3 fallos: ya sale el bloque correcto
   // Llamar tras poner un bloque en la celda c con el tipo id.
@@ -130,7 +135,7 @@ export function createJobs({ scene, world, camera, player, host, atlas, save, sa
     if (cell) {
       if (cell[3] === id) { parts.burst(c[0], c[1], c[2], 0xfff3a0); sfx('ok'); emote('happy', 1.2); if (glowId === id) glow(null); }
       else {
-        job.wrong++; keep(); sfx('try'); emote('surprised', 2.2); glow(cell[3]); say('¡Ese no! Prueba con ' + voice[cell[3]]);
+        job.wrong++; keep(); sfx('try'); emote('surprised', 2.2); glow(cell[3]); talk('¡Ese no! Prueba con ' + voice[cell[3]], ['❌', icon(atlas.image, cell[3])], { duration: 2800 });
       }
     }
     sync(); if (job && job.wrong >= 3) help();
@@ -152,11 +157,11 @@ export function createJobs({ scene, world, camera, player, host, atlas, save, sa
     const first = !save.get().unlocked.includes(block);
     save.update(s => { s.build.job = null; s.build.easy = j.wrong > 2; if (first) s.unlocked.push(block); if (j.kind === 'casita') s.build.petHome = { x: j.pet[0], z: j.pet[1] }; });
     sync(); refreshFace(); refreshPet();
-    burst(w / 2, h / 2, 24, Math.min(w, h) * .45, 48); sfx('party'); say('¡Lo has conseguido! ¡Me encanta!'); emote('excited', 4); pet.jumpT = 2.4;
+    burst(w / 2, h / 2, 24, Math.min(w, h) * .45, 48); sfx('party'); talk('¡Lo has conseguido! ¡Me encanta!', ['🎉', '⭐'], { duration: 3000 }); emote('excited', 4); pet.jumpT = 2.4;
     placePet(...(j.kind === 'casita' ? j.pet : homeSpot()));
     later(() => burst(w / 2, h / 2, 16, Math.min(w, h) * .32, 38), 900);
     if (first) later(() => { // bloque nuevo: sale en la barra y sube al centro
-      hotbar.add(block); sfx('party'); say('¡Nuevo bloque!');
+      hotbar.add(block); sfx('party'); talk('¡Nuevo bloque!', ['🎁', '✨']);
       const big = icon(atlas.image, block); big.style.cssText = 'width:200px;height:200px;image-rendering:pixelated;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35)) drop-shadow(0 0 22px rgba(255,255,255,.8))';
       const n = document.createElement('div'); n.style.cssText = `position:absolute;left:${w / 2}px;top:${h / 2}px;pointer-events:none;z-index:9`; n.append(big); host.append(n);
       burst(w / 2, h / 2, 16, Math.min(w, h) * .35, 40);
@@ -164,6 +169,9 @@ export function createJobs({ scene, world, camera, player, host, atlas, save, sa
     }, 2800);
   }
 
+  // Flecha en el borde de la pantalla hacia el sitio del encargo cuando no se ve.
+  const edge = edgeArrow(host, { icon: '🏠' }); nodes.push(edge.el);
+  let siteJob = null, site = null;
   load(); setUI(); refreshFace(); sync();
   if (job) placePet(job.near[0], job.near[1], true);
   return {
@@ -182,6 +190,11 @@ export function createJobs({ scene, world, camera, player, host, atlas, save, sa
       let hop = dist > .1 ? Math.abs(Math.sin(time * 11)) * .22 : (Math.sin(time * 2.4) * .5 + .5) * .06;
       if (pet.jumpT > 0) { hop += Math.abs(Math.sin(pet.jumpT * 7)) * .55 * Math.min(1, pet.jumpT); pet.jumpT -= dt; }
       sprite.position.set(pet.x, pet.y + hop, pet.z);
+      if (job && job.cells.length) {
+        if (job !== siteJob) { siteJob = job; let sx = 0, sz = 0, sy = 1e9, sY = -1e9; for (const c of job.cells) { sx += c[0] + .5; sz += c[2] + .5; sy = Math.min(sy, c[1]); sY = Math.max(sY, c[1]); } site = { x: sx / job.cells.length, y: (sy + sY) / 2 + .5, z: sz / job.cells.length }; edge.el.querySelector('.wv-edge-i').textContent = EMOJI[job.kind]; }
+        if (Math.hypot(site.x - player.x, site.z - player.z) < 4) edge.hide();
+        else { v3.set(site.x, site.y, site.z).project(camera); edge.update(v3.x, v3.y, v3.z > 1); }
+      } else { siteJob = null; edge.hide(); }
       // fantasmas: pulso suave; los equivocados se mecen
       for (const g of ghosts.values()) g.mat.opacity = .8 + .2 * Math.sin(time * 3.2);
       for (let i = 0; i < wrong.length; i++) {

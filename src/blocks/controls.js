@@ -4,8 +4,8 @@ const BASE = 160, KNOB = 76, JUMP = 120, MAXR = 56, DEAD = .12;
 const css = (e, o) => Object.assign(e.style, o);
 
 export class Controls {
-  constructor(host) {
-    this.host = host;
+  constructor(host, easy = false) {
+    this.host = host; this.easy = easy; this.run = false; this.shift = false;
     this.move = { x: 0, y: 0 }; this.jump = false; this.turn = 0; this.lookX = 0; this.lookY = 0;
     this.keys = new Set();
     this.joy = { id: null, ox: 0, oy: 0 }; this.look = { id: null, x: 0, y: 0 };
@@ -26,8 +26,9 @@ export class Controls {
     css(this.base, { left: o.ox - BASE / 2 + 'px', top: o.oy - BASE / 2 + 'px', bottom: 'auto', opacity: active ? 1 : .55 });
     css(this.knob, { left: o.ox - KNOB / 2 + dx + 'px', top: o.oy - KNOB / 2 + dy + 'px', bottom: 'auto', opacity: active ? 1 : .55 });
   }
+  _paintRun() { const r = this.run || this.shift; this.base.style.borderColor = r ? '#ffd23f' : 'rgba(255,255,255,.7)'; this.base.style.boxShadow = r ? '0 0 22px 6px rgba(255,210,63,.8)' : 'none'; }
   _resetJoy() {
-    this.joy.id = null; this.move.x = this.move.y = 0;
+    this.joy.id = null; this.move.x = this.move.y = 0; this.run = false; this._paintRun();
     css(this.base, { left: '40px', bottom: '40px', top: 'auto', opacity: .55 });
     css(this.knob, { left: 40 + (BASE - KNOB) / 2 + 'px', bottom: 40 + (BASE - KNOB) / 2 + 'px', top: 'auto', opacity: .55 });
   }
@@ -52,6 +53,9 @@ export class Controls {
           const l = Math.hypot(dx, dy); if (l > MAXR) { dx *= MAXR / l; dy *= MAXR / l; }
           const m = Math.min(1, l / MAXR);
           this.move.x = m < DEAD ? 0 : dx / MAXR; this.move.y = m < DEAD ? 0 : -dy / MAXR;
+          // Correr: empujar el joystick hasta el borde (sin botón extra). El modo fácil no corre.
+          if (!this.easy) { if (l >= MAXR * .98) this.run = true; else if (l < MAXR * .8) this.run = false; }
+          this._paintRun();
           this._setKnob(dx, dy, true);
         } else if (t.identifier === this.look.id) {
           this.lookX += t.clientX - this.look.x; this.lookY += t.clientY - this.look.y; this.look.x = t.clientX; this.look.y = t.clientY;
@@ -76,9 +80,9 @@ export class Controls {
     this.on(jb, 'pointerup', up); this.on(jb, 'pointercancel', up); this.on(jb, 'lostpointercapture', up);
     // Teclado
     const K = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', d: 'r', arrowleft: 'tl', arrowright: 'tr', ' ': 'j' };
-    this.on(window, 'keydown', e => { const k = K[e.key.toLowerCase()]; if (k) { this.keys.add(k); e.preventDefault(); } });
-    this.on(window, 'keyup', e => { const k = K[e.key.toLowerCase()]; if (k) this.keys.delete(k); });
-    this.on(window, 'blur', () => this.keys.clear());
+    this.on(window, 'keydown', e => { if (e.key === 'Shift' && !this.easy) { this.shift = true; this._paintRun(); } const k = K[e.key.toLowerCase()]; if (k) { this.keys.add(k); e.preventDefault(); } });
+    this.on(window, 'keyup', e => { if (e.key === 'Shift') { this.shift = false; this._paintRun(); } const k = K[e.key.toLowerCase()]; if (k) this.keys.delete(k); });
+    this.on(window, 'blur', () => { this.keys.clear(); this.shift = false; });
   }
   // Estado combinado para este fotograma.
   read(out) {
@@ -89,6 +93,7 @@ export class Controls {
     this.turn = (k.has('tl') ? 1 : 0) - (k.has('tr') ? 1 : 0);
     return this.jbHeld || k.has('j');
   }
+  get running() { return !this.easy && (this.run || this.shift); }
   consumeLook(out) { out.x = this.lookX; out.y = this.lookY; this.lookX = this.lookY = 0; }
   dispose() { this.off.forEach(f => f()); this.off = []; this.base.remove(); this.knob.remove(); this.jb.remove(); }
 }

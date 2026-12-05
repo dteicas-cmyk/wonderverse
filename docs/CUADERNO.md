@@ -1,12 +1,9 @@
 ## Próxima tarea
-**EN PAUSA (2026-12-04 18:15): Diego lo está probando en el iPad. La tarea nocturna NO debe programar nada hasta que Diego diga que se sigue; solo terminar sin cambios y avisar en una frase.**
-V1.1 Noche 1.1-2: más rápido (construir y carreras, Ian está acostumbrado), sin voz (bocadillos con iconos, sonidos y animaciones; voz apagada por defecto, opción en padres) y guías visuales (flechas, brillos, mano que señala). Ver docs/PLAN.md. Después 1.1-3 cámara desde fuera y 1.1-4 biomas.
-Notas para los biomas (ahora 1.1-4):
-- Todo en src/blocks/gen.js, dentro de createHomeGen: rellenar biome(x, z) (ruidos de temperatura y humedad, muy anchos) y hacer que land() y column() cambien altura, superficie y árboles por bioma. Leer antes docs/MUNDO.md.
-- La generación debe seguir siendo función pura de (x, z) (cada trozo solo, sin vecinos) y no tocar la isla (columnas 0..47) ni las barras de arena.
-- Montañas: cuidar que no haya paredes de más de 1 bloque donde el niño pase a menudo (el salto sí sube 1). Ríos: agua a nivel del mar (SEA-1).
-- Materiales nuevos (nieve, arena roja, cactus...) son la noche 1.1-3: en biomas usar de momento hierba/arena/piedra/hojas, o añadir solo los imprescindibles.
-- Probar con scratchpad v11/v11.js (puerto 9101) y v11/look.js (capturas desde un punto); rendimiento con v11/walk.js.
+V1.1 Noche 1.1-3: cámara desde fuera (tercera persona, personaje dibujado con código, colores a elegir, botón grande para cambiar de vista, la cámara no atraviesa paredes). Ver docs/PLAN.md. Después 1.1-4 biomas.
+Notas:
+- Cámara y jugador: src/scenes/build.js (camera.position/rotation en el bucle frame) y src/blocks/player.js (EYE, hit()). La mascota ya es un sprite (src/blocks/jobsui.js); el personaje puede hacerse igual o con cajas.
+- Los bocadillos (showBubble) y flechas (pointArrow, edgeArrow, pointIdle) están en src/core/ui.js; say(texto, { icons, anchor }) los lanza solos. Todo texto nuevo del niño debe llevar icons.
+- Notas para los biomas (1.1-4): todo en src/blocks/gen.js, createHomeGen, biome(x, z); función pura de (x, z); no tocar la isla (columnas 0..47); ver docs/MUNDO.md. Probar con scratchpad v11/v11.js.
 Pendiente de noches anteriores:
 - Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
 - La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, desde la Noche 20 la escena se vuelve a montar sola (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
@@ -15,6 +12,17 @@ Pendiente de noches anteriores:
 - Noche 18: la voz de iOS (es-ES) no se ha oído en pruebas automáticas; comprobar en el iPad real que la voz suena tras el primer toque y que la voz elegida es la correcta.
 
 ## Historial
+
+### 2026-12-05 · V1.1 Noche 2 · Más rápido, sin voz y con flechas
+- Pedido de Diego (Ian está acostumbrado a jugar): más ágil, sin la voz robótica y con guías visuales.
+- Construir: andar +40 % (5,9 m/s), mirar +30 % (sensibilidad .0065), salto más seco (misma altura, gravedad 32). Correr x1,6: empujar el joystick hasta el borde (se enciende un aro amarillo) o Shift en ordenador; sin botón nuevo. Poner/quitar ya era inmediato (actúa al tocar, sin retardos). Modo fácil: velocidades de antes y sin correr (Player(world, easy), Controls(host, easy)).
+- Carreras: salida 7 m/s, aceleración .6 (antes 5 y .3), máxima 12,5/13,5/14 según nivel (antes 9,5-11); modo fácil igual que antes (5, .3, máx. 8). adapt.raceTune da v0, acc y vmax. Comprobado con el robot de pruebas (n14b): muelles de las 3 pistas aterrizan a 7, 14 y 18,5 m/s (turbo) a 60 y 20 fps; las 3 pistas terminan sin caídas ni burbujas.
+- Voz apagada por defecto (settings.voice=false) y migración única (save.voiceOff1): las partidas antiguas pasan a sin voz una sola vez; en padres "Voz" vuelve a encenderla (Bajo/Normal). Prueba: nada se habla por defecto; al encenderla vuelve a hablar.
+- Bocadillos (ui.js showBubble): globo redondo con 1-3 dibujos, rebotito, sonido "pop" y desvanecer; con ancla sale sobre la mascota (en construir sigue su posición 3D). say(texto, { icons, anchor }) lo muestra siempre (con o sin voz). Cada frase tiene dibujos: encargo 🏠❓ (🗼❓, 🌉❓), "ese no" ❌+bloque, conseguido 🎉⭐, nuevo bloque/regalo 🎁✨, mira allí 👀👉, nuevo planeta 🪐✨, pronto 🔒⏳, rescate carita del amigo+❤️, frases de la mascota ❤️😄🎈🤗, huevo 🥚🏠👆, descanso 😴💤, despedida 👋 y otros.
+- Flechas: pointArrow (flecha que rebota o manita que toca), edgeArrow (flecha en el borde para algo fuera de vista), pointIdle (manita tras rato sin tocar). Isla: botón de la mascota (esquina inferior izquierda, 80 px) -> bocadillo 🏠👉 y flecha sobre La plaza; manita sobre La plaza a los ~2,5 s la primera vez (sin mascota) y sobre una zona tras 8 s sin tocar después. Construir: con encargo y sitio fuera de pantalla, flecha en el borde con el dibujo del encargo (se oculta si se mira o se está a <4 bloques); la baliza del jardín sigue. Garaje: manita sobre jugar tras 6 s. Modo calma (html.calm): sin rebotes ni pulsos, solo aparecen.
+- Archivos: src/core/ui.js, audio.js, save.js, adapt.js; src/blocks/player.js, controls.js, jobsui.js, collect.js; src/scenes/build.js, island.js, plaza.js, race.js, start.js, rest.js, goodbye.js, parents.js; src/games/memory.js; src/race/runner.js; src/style.css; sw.js (VERSION wv-1.1.1, sin archivos nuevos).
+- Pruebas (scratchpad n2.js, puerto 9202, 1180x820 y 820x1180 táctil): 0 errores de consola, 0 peticiones fallidas; bocadillos de encargo, ese no, final, regalo, pronto; flecha de la isla sobre La plaza; flecha de borde; manitas; correr con el joystick. Capturas: scratchpad n2-bocadillo.png y n2-flecha.png.
+- Notas: en 1180x820 la medida de velocidad a pie dio 4,1 (chocó con el plano del encargo), en 820x1180 dio 5,9 a pie y 9,6 corriendo. Los bocadillos usan emojis del iPad. Falta probar en el iPad real el tacto del joystick al correr y la velocidad de las carreras con Ian.
 
 ### 2026-12-04 · V1.1 Noche 1 · Mundo grande y guardado
 - Mundo por trozos de 16x16 columnas y 64 de alto, mar en y=22, unos 500x500 bloques (luego mar abierto). Se genera al momento desde una semilla (ruido propio en src/blocks/noise.js) y se carga/dibuja alrededor del jugador poco a poco (radio 5 trozos, niebla en el borde); los trozos lejanos se liberan. Si un iPad va muy lento, el radio baja solo a 4 o 3.

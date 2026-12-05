@@ -132,7 +132,7 @@ export function createCollect({ scene, world, camera, player, host, atlas, save,
     const w = host.clientWidth, h = host.clientHeight;
     const big = icon(atlas.image, id); big.style.cssText = 'width:230px;height:230px;image-rendering:pixelated;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35)) drop-shadow(0 0 22px rgba(255,255,255,.8))';
     const n = overlay(`left:${w / 2}px;top:${h / 2}px;`); n.append(big);
-    burst(w / 2, h / 2, 22, Math.min(w, h) * .45, 46); sfx('party'); say('¡Nuevo bloque!');
+    burst(w / 2, h / 2, 22, Math.min(w, h) * .45, 46); sfx('party'); say('¡Nuevo bloque!', { icons: ['🎁', '✨'] });
     anim(n, [{ transform: 'translate(-50%,-50%) scale(0) rotate(-20deg)' }, { transform: 'translate(-50%,-50%) scale(1.35) rotate(6deg)', offset: .6 }, { transform: 'translate(-50%,-50%) scale(1) rotate(0)' }], { duration: 700, easing: 'ease-out' });
     later(() => { burst(w / 2, h / 2, 14, Math.min(w, h) * .3, 36); anim(n, [{ transform: 'translate(-50%,-50%) scale(1)', top: h / 2 + 'px', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(.3)', top: h - 60 + 'px', opacity: .1 }], { duration: 700, easing: 'ease-in' }).finished.then(() => n.remove(), () => n.remove()); }, 1900);
   }
@@ -174,7 +174,7 @@ export function createCollect({ scene, world, camera, player, host, atlas, save,
       if (help.on) {
         const it = items[tgt]; beam.position.set(it.x, it.y + 2.6, it.z); beam.scale.x = beam.scale.z = .8 + .25 * Math.sin(time * 4);
         arrow.position.set(it.x, it.y + .95 + Math.abs(Math.sin(time * 3)) * .3, it.z); arrow.rotation.y = time * 2;
-        if (time - help.said > 25) { help.said = time; say('¡Mira, allí!'); }
+        if (time - help.said > 25) { help.said = time; say('¡Mira, allí!', { icons: ['👀', '👉'] }); }
       }
       for (let i = 0; i < items.length; i++) {
         const it = items[i], tk = taken(i), m = meshes[it.k];

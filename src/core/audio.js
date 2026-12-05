@@ -24,10 +24,18 @@ if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = pickVoice;
 
 // Último momento en que se dijo cada frase clave (para no repetir sin parar).
 const lastSaid = {};
-// say(texto, { key, gap, soft }): gap (ms) = no repetir esa key antes de ese tiempo;
+// say(texto, { key, gap, soft, icons, anchor }): icons = dibujos para el bocadillo (ver ui.js showBubble);
+//    gap (ms) = no repetir esa key antes de ese tiempo;
 // soft = no corta una frase que ya está sonando.
+// Bocadillo con dibujos: ui.js registra aquí cómo se muestra (así audio.js no depende de ui.js).
+let bubbleHook = null; const lastIcon = {};
+export function onBubble(fn) { bubbleHook = fn; }
 export function say(text, opts = {}) {
   const s = save.get().settings;
+  if (opts.icons && bubbleHook) { // lo que diría la voz, en dibujos (siempre, aunque la voz esté apagada)
+    const ik = opts.key || text, t = Date.now();
+    if (!(opts.gap && t - (lastIcon[ik] || 0) < opts.gap)) { lastIcon[ik] = t; try { bubbleHook(opts.icons, opts); } catch {} }
+  }
   if (!s.voice || !(s.voiceVol > 0) || !('speechSynthesis' in window)) return;
   const k = opts.key || text, now = Date.now();
   if (opts.gap && now - (lastSaid[k] || 0) < opts.gap) return;

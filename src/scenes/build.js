@@ -97,12 +97,12 @@ export function mount(root, params = {}) {
     const posOk = pos && [pos.x, pos.y, pos.z, pos.yaw, pos.pitch].every(Number.isFinite) && Math.abs(pos.x) < LIMIT - 64 && Math.abs(pos.z) < LIMIT - 64 && pos.y > 0 && pos.y < H - 2;
     world.ensureAround(world.spawn.x, world.spawn.z, 1);
     if (garden) for (let cz = 0; cz < 3; cz++) for (let cx = 0; cx < 3; cx++) world.ensure(cx, cz); // la isla entera (cosas del jardín)
-    const player = new Player(world);
+    const easy = !!save.get().settings.easy, player = new Player(world, easy);
     if (posOk) {
       world.ensureAround(pos.x, pos.z, 1);
       if (!player.hit(pos.x, pos.y, pos.z)) { player.x = pos.x; player.y = pos.y; player.z = pos.z; player.yaw = pos.yaw; player.pitch = Math.max(-1.35, Math.min(1.35, pos.pitch)); }
     }
-    const controls = new Controls(host);
+    const controls = new Controls(host, easy);
     const mv = { x: 0, y: 0 }, lk = { x: 0, y: 0 };
 
     // Punto de mira
@@ -214,12 +214,13 @@ export function mount(root, params = {}) {
         if (slow.t >= 4) { if (slow.n / slow.t < 24 && view.r > 3) { view.setRadius(view.r - 1); scene.fog.far = view.r * CS - 4; } slow.t = slow.n = 0; }
       }
       controls.consumeLook(lk);
-      player.yaw -= lk.x * .005;
-      player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - lk.y * .005));
+      const sens = easy ? .005 : .0065; // más ágil para quien ya juega
+      player.yaw -= lk.x * sens;
+      player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - lk.y * sens));
       const jump = controls.read(mv);
       if (fading || curtain) { mv.x = mv.y = 0; }
       world.ensureAround(player.x, player.z, 1); // el suelo alrededor siempre existe (aunque aún no se vea)
-      if (!curtain) player.update(dt, mv, jump && !fading, controls.turn * 1.8);
+      if (!curtain) player.update(dt, mv, jump && !fading, controls.turn * 1.8, controls.running);
       if (player.lost && !fading) { // se cae al agua: vuelve suavemente al último sitio seco cercano
         fading = true; fade.style.opacity = 1;
         timer = setTimeout(() => { player.respawn(true); fade.style.opacity = 0; timer = setTimeout(() => { fading = false; }, 300); }, 450);
@@ -255,7 +256,7 @@ export function mount(root, params = {}) {
       }
     }
     raf = requestAnimationFrame(frame);
-    say(garden ? '¡A recoger!' : '¡A explorar!');
+    say(garden ? '¡A recoger!' : '¡A explorar!', { icons: garden ? ['🧺', '✨'] : ['🧭', '✨'], duration: 1800 });
 
     return () => {
       dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;

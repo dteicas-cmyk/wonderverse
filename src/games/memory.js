@@ -35,7 +35,7 @@ export function mount(stage, { level, onRound, onExit }) {
 
     // Ayuda: se enseñan todas las cartas un momento al empezar.
     if (useHelp) {
-      cards.forEach(c => flip(c, true)); say('¡Mira bien!');
+      cards.forEach(c => flip(c, true)); say('¡Mira bien!', { icons: ['👀'] });
       later(() => { cards.forEach(c => flip(c, false)); later(() => (busy = false), 500); }, 2400);
     } else later(() => (busy = false), 300);
     helped = false;
@@ -59,7 +59,7 @@ export function mount(stage, { level, onRound, onExit }) {
     function finish() {
       const r = onRound(misses <= pairs);
       lvl = r.level; helped = r.helped;
-      sfx('party'); say('¡Lo has conseguido!'); confetti();
+      sfx('party'); say('¡Lo has conseguido!', { icons: ['🎉', '⭐'] }); confetti();
       later(() => {
         const b = el('button', { className: 'big-btn mem-again', textContent: '🔄', ariaLabel: 'Jugar otra vez' });
         b.addEventListener('pointerup', () => { sfx('tap'); board(); });
@@ -82,7 +82,7 @@ export function mount(stage, { level, onRound, onExit }) {
         streak = 0;
         later(() => {
           for (const x of [a, b]) { x.classList.add('done', 'bounce'); sparkle(x); }
-          sfx('pop'); say('¡Muy bien!');
+          sfx('pop'); say('¡Muy bien!', { icons: ['👍'], duration: 1400 });
           if (++found === pairs) finish(); else later(() => (busy = false), 400);
         }, 600);
       } else {
