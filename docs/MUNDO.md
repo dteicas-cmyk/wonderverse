@@ -36,8 +36,12 @@ Nota de diseño corta: cómo está hecho el mundo grande y cómo crecerá en las
 - Tras cada guardado del mundo aparece un momento un disquete pequeñito junto al botón de volver (sin texto).
 
 ## Cómo se añaden las cosas de la V1.1
-- **Biomas (1.1-2)**: `biome(x, z)` en `createHomeGen` (hoy siempre 'pradera'). Que dependa de ruidos de temperatura/humedad y que
-  `land()` y `column()` cambien altura, superficie y árboles según el bioma. Montañas y ríos: más capas de ruido en `land()`.
+- **Biomas (hecho en 1.1-4)**: `biome(x, z)` en `createHomeGen` (gen.js) es pura. El clima son dos ruidos muy anchos (temperatura y humedad, ~100-200 bloques)
+  que cerca de la isla (< ~80 bloques) se acercan a lo templado: allí solo hay pradera/bosque. Pradera, bosque, desierto (arena, arenisca, arena roja, cactus, matorral,
+  dunas), nieve (nieve, colinas, pinos, lagos helados con HIELO), setas (musgo turquesa/morado, setas gigantes, setitas brillantes), playa (orilla de arena, palmeras, conchas),
+  montaña (cordilleras en cresta, piedra y cima nevada, tope y = 58) y río (cinta alrededor de una curva de nivel del ruido, lecho a SEA-3, orillas de arena, se apaga en lo alto).
+  `land()` suma el relieve de cada bioma con pesos suaves (sin escalones). Árboles y plantas por bioma en `treeAt`/`fill` (alcance máximo 3 bloques: las celdas vecinas se miran igual).
+  Los bloques nuevos (ids 24-38) están en world.js y sus tiles (26-45) en textures.js (atlas de 4x12).
 - **Materiales (1.1-3)**: nuevos ids en `BLOCKS` (world.js) y tiles en textures.js. Los ids caben en un byte (hasta 255).
 - **Cuevas y minerales (1.1-7)**: en `fill`, después de las columnas, vaciar con ruido 3D bajo tierra (añadir `noise3` a noise.js)
   y sembrar minerales por altura. Todo dentro del trozo, sin mirar a los vecinos.

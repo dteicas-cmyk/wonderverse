@@ -1,6 +1,6 @@
-// Atlas de texturas dibujado por código: 4x8 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
+// Atlas de texturas dibujado por código: 4x12 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
 import * as THREE from '../vendor/three/three.module.js';
-export const TS = 16, N = 4, NR = 8; // N columnas, NR filas
+export const TS = 16, N = 4, NR = 12; // N columnas, NR filas
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -60,6 +60,46 @@ const PAINT = [
   (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, [...base(0xa9e3ff, 8), 185]); for (let k = 0; k < 7; k++) { p(2 + k, 12 - k, [255, 255, 255, 235]); p(3 + k, 12 - k, [235, 250, 255, 220]); } for (let i = 0; i < 6; i++) p(r() * TS | 0, r() * TS | 0, [255, 255, 255, 230]); for (let k = 0; k < TS; k++) { p(k, 0, [225, 248, 255, 245]); p(k, 15, [225, 248, 255, 245]); p(0, k, [225, 248, 255, 245]); p(15, k, [225, 248, 255, 245]); } },
   // 25 seta: morado con lunares crema
   (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x9a5fd0, 8)); for (const [cx, cy, rr] of [[4, 4, 2.2], [11, 5, 2.6], [6, 11, 2.6], [13, 12, 1.8], [1, 13, 1.5]]) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= rr * rr) p(cx + x, cy + y, base(0xfff0d6, 4)); },
+  // 26 nieve (arriba): blanca con motitas azuladas
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0xf4fbff, 6)); for (let i = 0; i < 18; i++) p(r() * TS | 0, r() * TS | 0, base(0xd8eaf8, 6)); for (let i = 0; i < 6; i++) p(r() * TS | 0, r() * TS | 0, [255, 255, 255]); },
+  // 27 nieve (lado): tierra con gorro de nieve irregular
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x9b6a3e, 14)); for (let x = 0; x < TS; x++) { const d = 4 + (r() * 3 | 0); for (let y = 0; y < d; y++) p(x, y, base(y < 3 ? 0xf4fbff : 0xdcecf8, 6)); } for (let i = 0; i < 8; i++) p(r() * TS | 0, 8 + (r() * 8 | 0), base(0x7c5230, 8)); },
+  // 28 arena roja
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0xd9743a, 10)); for (let i = 0; i < 16; i++) p(r() * TS | 0, r() * TS | 0, base(r() < .5 ? 0xb85a2a : 0xf09060, 5)); },
+  // 29 arenisca: capas de arena prensada
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(y % 6 < 2 ? 0xd0aa62 : 0xe8c883, 6)); },
+  // 30 cactus (lado): verde con rayas y pinchos claros
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(x % 4 === 0 ? 0x2c7a38 : 0x3f9a4a, 6)); for (let i = 0; i < 10; i++) p((r() * 4 | 0) * 4 + 2, r() * TS | 0, base(0xf0f0c0, 0)); },
+  // 31 cactus (arriba): marco oscuro y centro claro
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); p(x, y, base(d > 6.5 ? 0x2c7a38 : d > 3.5 ? 0x3f9a4a : 0x6cc070, 6)); } for (let i = 0; i < 5; i++) p(3 + (r() * 10 | 0), 3 + (r() * 10 | 0), base(0xf0f0c0, 0)); },
+  // 32 abedul (lado): corteza clara con marcas oscuras
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0xe9e4d6, 6)); for (let i = 0; i < 8; i++) { const x = r() * 13 | 0, y = r() * TS | 0, w = 2 + (r() * 2 | 0); for (let k = 0; k < w; k++) p(x + k, y, base(0x3a3630, 8)); } },
+  // 33 abedul (corte): anillos claros
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); p(x, y, base(d > 6.5 ? 0xe9e4d6 : (Math.floor(d) % 2 ? 0xe6cf9d : 0xd2b57a), 6)); } },
+  // 34 agujas de pino
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x2c6a48, 10)); for (let i = 0; i < 24; i++) { const x = r() * 14 | 0, y = r() * TS | 0; p(x, y, base(r() < .5 ? 0x1e5236 : 0x4a8a5e, 6)); p(x + 1, y + 1, base(0x1e5236, 6)); } },
+  // 35 musgo (arriba): verde azulado brillante
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x2fb8a8, 12)); for (let i = 0; i < 14; i++) p(r() * TS | 0, r() * TS | 0, base(0x7ce8d4, 8)); for (let i = 0; i < 8; i++) p(r() * TS | 0, r() * TS | 0, base(0x1f8f86, 8)); },
+  // 36 musgo (lado)
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x8a5f78, 12)); for (let x = 0; x < TS; x++) { const d = 3 + (r() * 3 | 0); for (let y = 0; y < d; y++) p(x, y, base(y < 2 ? 0x2fb8a8 : 0x1f8f86, 10)); } for (let i = 0; i < 8; i++) p(r() * TS | 0, 7 + (r() * 9 | 0), base(0x6a4560, 8)); },
+  // 37 tallo de seta gigante
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(x % 5 === 0 ? 0xd9c8a4 : 0xf3e6c8, 6)); for (let i = 0; i < 8; i++) p(r() * TS | 0, r() * TS | 0, base(0xc9b68e, 4)); },
+  // 38 tapa turquesa con lunares
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x2cc6c0, 8)); for (const [cx, cy, rr] of [[4, 5, 2.4], [11, 4, 2], [8, 11, 2.6], [13, 12, 1.6], [2, 12, 1.5]]) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= rr * rr) p(cx + x, cy + y, base(0xfff6e8, 0)); },
+  // 39 setita brillante (planta): sombrero celeste luminoso
+  (p, base) => { for (let y = 9; y < 16; y++) { p(7, y, base(0xf3e6c8, 4)); p(8, y, base(0xf3e6c8, 4)); } for (const [y, a, b] of [[5, 6, 9], [6, 5, 10], [7, 4, 11], [8, 4, 11]]) for (let x = a; x <= b; x++) p(x, y, base(y < 7 ? 0x6af2ff : 0x38d0f0, 6)); for (const [x, y] of [[6, 6], [9, 7], [5, 8]]) p(x, y, [255, 255, 255]); },
+  // 40 matorral seco (planta): ramitas pardas
+  (p, base) => { const C = 0x9a7440; for (let y = 8; y < 16; y++) p(7, y, base(C, 8)); for (let k = 0; k < 6; k++) { p(7 - k, 11 - k, base(C, 8)); p(8 + k, 12 - k, base(0xc29a5a, 8)); } for (let k = 0; k < 4; k++) { p(6 - k, 8 - k, base(C, 8)); p(9 + k, 8 - k, base(0xc29a5a, 8)); } p(7, 6, base(C, 8)); p(7, 5, base(0xc29a5a, 8)); },
+  // 41 palmera (tronco, lado): anillos horizontales
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(y % 3 === 0 ? 0x7d6038 : (x % 4 === 1 ? 0xa07c50 : 0xb8935f), 6)); },
+  // 42 hojas de palmera: verde vivo con nervio
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x4fbf45, 12)); for (let k = 0; k < TS; k++) p(k, (k + 8) % TS, base(0x9ae070, 6)); for (let i = 0; i < 18; i++) p(r() * TS | 0, r() * TS | 0, base(0x2f9a3a, 6)); },
+  // 43 concha (planta): abanico rosa en el suelo
+  (p, base) => { for (const [y, a, b] of [[12, 7, 8], [13, 6, 9], [14, 5, 10]]) for (let x = a; x <= b; x++) p(x, y, base(0xffc8d8, 5)); for (const [x, y] of [[7, 13], [8, 13], [6, 14], [8, 14], [9, 14]]) p(x, y, base(0xf08aa8, 0)); p(7, 15, base(0xd96a8c, 0)); p(8, 15, base(0xd96a8c, 0)); },
+  // 44 musgo morado (arriba)
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0xb06ae0, 12)); for (let i = 0; i < 14; i++) p(r() * TS | 0, r() * TS | 0, base(0xd8a8ff, 8)); for (let i = 0; i < 8; i++) p(r() * TS | 0, r() * TS | 0, base(0x7a42b0, 8)); },
+  // 45 musgo morado (lado)
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x8a5f78, 12)); for (let x = 0; x < TS; x++) { const d = 3 + (r() * 3 | 0); for (let y = 0; y < d; y++) p(x, y, base(y < 2 ? 0xb06ae0 : 0x8a4ec0, 10)); } for (let i = 0; i < 8; i++) p(r() * TS | 0, 7 + (r() * 9 | 0), base(0x6a4560, 8)); },
 ];
 
 export function createAtlas() {

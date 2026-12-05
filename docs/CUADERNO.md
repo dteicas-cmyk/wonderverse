@@ -1,8 +1,8 @@
 ## Próxima tarea
-V1.1 Noche 1.1-4: biomas (ver docs/PLAN.md y docs/MUNDO.md). Después 1.1-5 en adelante según el plan.
+V1.1 Noche 1.1-5: bots amigos (ver docs/PLAN.md). Después 1.1-6 en adelante según el plan.
 Notas:
 - Los bocadillos (showBubble) y flechas (pointArrow, edgeArrow, pointIdle) están en src/core/ui.js; say(texto, { icons, anchor }) los lanza solos. Todo texto nuevo del niño debe llevar icons.
-- Notas para los biomas (1.1-4): todo en src/blocks/gen.js, createHomeGen, biome(x, z); función pura de (x, z); no tocar la isla (columnas 0..47); ver docs/MUNDO.md. Probar con scratchpad v11/v11.js.
+- Los biomas ya existen (gen.js: biome(x, z) devuelve pradera, bosque, desierto, nieve, setas, playa, montana o rio). Los bloques nuevos (ids 24-38) no están en la barra: se obtendrán picando en noches siguientes (1.1-3/7). Para sitios de bots: gen.column(x, z) da { top, surf, bio }.
 Pendiente de noches anteriores:
 - Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
 - La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, desde la Noche 20 la escena se vuelve a montar sola (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
@@ -11,6 +11,16 @@ Pendiente de noches anteriores:
 - Noche 18: la voz de iOS (es-ES) no se ha oído en pruebas automáticas; comprobar en el iPad real que la voz suena tras el primer toque y que la voz elegida es la correcta.
 
 ## Historial
+
+### 2026-12-05 · V1.1 Noche 4 · Biomas
+- El mundo tiene ahora paisajes distintos: pradera y bosque (con abedules y arbustos) alrededor de casa; desierto (arena, arenisca, arena roja, cactus, matorrales, dunas), nieve (colinas nevadas, pinos, lagos helados), bosque de setas (musgo turquesa y morado, setas gigantes de dos colores, setitas que brillan), playas con palmeras y conchas, montañas altas de piedra con la cima nevada, y ríos que serpentean con orillas de arena.
+- Dónde está cada uno (z positivo = sur, la salida de la isla mira al sur): bosque a ~100 bloques al norte; ríos a ~70 al oeste-suroeste; nieve a ~120 al este; setas a ~120 al norte y noreste; desierto a ~125 al suroeste; montañas a ~190 al noreste (y otras al oeste/suroeste). Alrededor de la isla (hasta ~80 bloques) solo pradera, bosque y playas: arranque amable. Reparto aprox. del mapa: pradera 15 %, bosque 18 %, nieve 16 %, montaña 12 %, playa 11 %, desierto 8 %, setas 6 %, río 4,5 %, mar 10 %.
+- Cómo: clima con dos ruidos anchos (temperatura/humedad) en createHomeGen; cada bioma suma su relieve con pesos suaves (sin paredes entre biomas; salto máximo entre columnas vecinas 5 bloques, solo en orillas de río y montañas). Montañas: máscara ancha + ruido en cresta, tope y=58. Ríos: cinta alrededor de una curva del ruido, se apagan en terreno alto. Todo es función pura de (x, z) y los árboles usan la misma rejilla de candidatos (alcance 3), así que cada trozo sigue generándose solo. La isla (columnas 0..47) y sus cambios no se tocan; el paisaje pradera cercano conserva la misma fórmula.
+- 15 bloques nuevos (ids 24-38: nieve, arena roja, arenisca, cactus, abedul, agujas, musgo, musgo morado, tallo, tapa turquesa, setita, matorral, palmera, palmas, concha) con tiles 26-45; el atlas pasa a 4x12 tiles. El hielo del lago reutiliza HIELO (translúcido). No se añadió nada a la barra de bloques.
+- Rendimiento: 0,26 ms por trozo en node (objetivo < 8 ms); llamadas de dibujo similares (35-58 en navegador de pruebas con SwiftShader).
+- sw.js: VERSION wv-1.1.3 (sin archivos nuevos). Archivos: src/blocks/gen.js, world.js, textures.js, src/scenes/build.js (nombres), docs.
+- Pruebas (scratchpad v14/stats.mjs, v14/shots.js, v11/v11-9404.js, n3-9404.js, puerto 9404, 1180x820 y 820x1180 táctil): regresión V1.1 completa OK (isla igual, cambios guardados, poner/guardar, copias), 0 errores de consola y 0 peticiones fallidas. Capturas b-desierto, b-nieve, b-setas, b-bosque, b-montana en el scratchpad.
+- Pendiente: en n3 un par de pruebas de animación/visibilidad fallan a ratos por lentitud de SwiftShader (distintas cada vez; pasan en otra pasada); la captura de montaña no es muy lucida; los bordes de bioma pueden mezclar árboles (p. ej. palmera junto a seta); probar en el iPad real.
 
 ### 2026-12-05 · V1.1 Noche 3 · Cámara desde fuera
 - Vista en tercera persona por defecto (también en partidas antiguas, una vez): cámara a 4 m detrás y ~2 m arriba, algo hacia el hombro derecho para que el punto de mira no tape al personaje. Arrastrar a la derecha gira la cámara alrededor (inclinación -1,2..+0,55 desde fuera). El personaje mira hacia donde anda; al poner/quitar mira hacia donde mira la cámara.
