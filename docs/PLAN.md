@@ -60,17 +60,18 @@ Ideas base (para un niño de 6 años): los bloques básicos siguen siendo infini
 | 1.1-4 | El pico: picar tarda según el material (con grietas y sonido); picos de madera, piedra, hierro y gema, cada uno más rápido; nunca se rompe | S |
 | 1.1-5 | Mochila de materiales con cantidades: picar da el material; los especiales se gastan al ponerlos, los básicos son infinitos | S |
 | 1.1-6 | Mesa de trabajo con iconos: recetas sencillas (pico, antorcha, puerta, cofre, cama, cristal…), se ve qué falta | S |
-| 1.1-7 | Cuevas bajo tierra con minerales, y antorchas que iluminan | S |
-| 1.1-8 | Puertas que se abren al tocarlas (madera, hierro, de colores), ventanas con marco y contraventanas que se abren, cristal de colores, escaleras, cofres para guardar cosas y camas | S |
-| 1.1-9 | Animales amables (ovejas, vaquitas, pollitos, peces) que pasean; dar de comer y que te sigan | S |
-| 1.1-10 | Revisión intermedia (rendimiento en iPad con el mundo grande) | O |
-| 1.1-11 | Día y noche suave (estrellas y luna; las antorchas lucen) y lluvia/nieve según el bioma | S |
-| 1.1-12 | Portales y primer submundo: el mundo subterráneo (cuevas enormes, lava que no hace daño, setas que brillan) | S |
-| 1.1-13 | Segundo submundo: islas en el cielo (nubes, cascadas, plumas para planear) | S |
-| 1.1-14 | Tercer submundo: la luna de bloques (gravedad baja, cráteres, rocas espaciales, vistas de la Tierra) | S |
-| 1.1-15 | La mascota acompaña en todos los mundos; encargos nuevos con los materiales nuevos | S |
-| 1.1-16 | Mapa sencillo y "volver a casa" con un botón; ayuda para encontrar materiales | S |
-| 1.1-17 | Textos de voz, sonidos y accesibilidad de todo lo nuevo | H |
-| 1.1-18 | Pruebas completas en tamaño iPad y arreglos | S |
-| 1.1-19 | Revisión final con el modelo potente | O |
+| 1.1-7 | Cavar para encontrar materiales: al picar hacia abajo aparecen capas con minerales escondidos (más valiosos cuanto más hondo); cuevas bajo tierra y antorchas que iluminan | S |
+| 1.1-8 | Explorar el agua: nadar y bucear (sin ahogarse nunca, burbuja de aire que dura sin límite), fondo de lagos y mar con arena, algas, corales, conchas, perlas y cofres hundidos; se puede picar el fondo | S |
+| 1.1-9 | Puertas que se abren al tocarlas (madera, hierro, de colores), ventanas con marco y contraventanas que se abren, cristal de colores, escaleras, cofres para guardar cosas y camas | S |
+| 1.1-10 | Animales amables (ovejas, vaquitas, pollitos, peces) que pasean; dar de comer y que te sigan | S |
+| 1.1-11 | Revisión intermedia (rendimiento en iPad con el mundo grande) | O |
+| 1.1-12 | Día y noche suave (estrellas y luna; las antorchas lucen) y lluvia/nieve según el bioma | S |
+| 1.1-13 | Portales y primer submundo: el mundo subterráneo (cuevas enormes, lava que no hace daño, setas que brillan) | S |
+| 1.1-14 | Segundo submundo: islas en el cielo (nubes, cascadas, plumas para planear) | S |
+| 1.1-15 | Tercer submundo: la luna de bloques (gravedad baja, cráteres, rocas espaciales, vistas de la Tierra) | S |
+| 1.1-16 | La mascota acompaña en todos los mundos; encargos nuevos con los materiales nuevos | S |
+| 1.1-17 | Mapa sencillo y "volver a casa" con un botón; ayuda para encontrar materiales | S |
+| 1.1-18 | Textos de voz, sonidos y accesibilidad de todo lo nuevo | H |
+| 1.1-19 | Pruebas completas en tamaño iPad y arreglos | S |
+| 1.1-20 | Revisión final con el modelo potente | O |
 | — | Diego prueba y da (o no) el visto bueno para la V1.2 | — |
