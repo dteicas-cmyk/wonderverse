@@ -1,7 +1,6 @@
 ## Próxima tarea
-V1.1 Noche 1.1-3: cámara desde fuera (tercera persona, personaje dibujado con código, colores a elegir, botón grande para cambiar de vista, la cámara no atraviesa paredes). Ver docs/PLAN.md. Después 1.1-4 biomas.
+V1.1 Noche 1.1-4: biomas (ver docs/PLAN.md y docs/MUNDO.md). Después 1.1-5 en adelante según el plan.
 Notas:
-- Cámara y jugador: src/scenes/build.js (camera.position/rotation en el bucle frame) y src/blocks/player.js (EYE, hit()). La mascota ya es un sprite (src/blocks/jobsui.js); el personaje puede hacerse igual o con cajas.
 - Los bocadillos (showBubble) y flechas (pointArrow, edgeArrow, pointIdle) están en src/core/ui.js; say(texto, { icons, anchor }) los lanza solos. Todo texto nuevo del niño debe llevar icons.
 - Notas para los biomas (1.1-4): todo en src/blocks/gen.js, createHomeGen, biome(x, z); función pura de (x, z); no tocar la isla (columnas 0..47); ver docs/MUNDO.md. Probar con scratchpad v11/v11.js.
 Pendiente de noches anteriores:
@@ -12,6 +11,16 @@ Pendiente de noches anteriores:
 - Noche 18: la voz de iOS (es-ES) no se ha oído en pruebas automáticas; comprobar en el iPad real que la voz suena tras el primer toque y que la voz elegida es la correcta.
 
 ## Historial
+
+### 2026-12-05 · V1.1 Noche 3 · Cámara desde fuera
+- Vista en tercera persona por defecto (también en partidas antiguas, una vez): cámara a 4 m detrás y ~2 m arriba, algo hacia el hombro derecho para que el punto de mira no tape al personaje. Arrastrar a la derecha gira la cámara alrededor (inclinación -1,2..+0,55 desde fuera). El personaje mira hacia donde anda; al poner/quitar mira hacia donde mira la cámara.
+- Cámara sin atravesar paredes: rayo desde la cabeza hacia la cámara (6 puntos por paso de 12 cm); se acerca justo antes del primer bloque (se pega al instante, se aleja suave). Si queda a menos de ~1,7 m el personaje se desvanece y a <0,8 m desaparece.
+- Apuntado: rayo desde la cámara por el centro de la pantalla, solo vale si el bloque está a ≤ 6,4 m de la cabeza del personaje. Contorno, cara fantasma, poner/quitar, encargos de la mascota, jardín, agua, subida automática, correr y deshacer siguen igual.
+- Personaje propio (src/blocks/avatar.js, diseño propio de cajas): cabeza grande con cara dibujada en canvas, mochila, brazos y piernas que se balancean según la velocidad real, pose de salto, balanceo al estar quieto, brazo que golpea al poner/quitar, sombra en el suelo. 7 llamadas de dibujo (comprobado: +7). Geometría con colores por vértice, sin luces.
+- Botones grandes en la columna izquierda (92 px, solo iconos): muñequito = elegir aspecto (panel con 8 colores de camiseta y 5 gorros: ninguno, gorra, corona, gorro de lana, sombrero; src/blocks/avatarui.js); ojo/muñequito con marco = cambiar de vista. Se guarda en save.avatar {shirt, hat} y save.settings.view ('third' | 'first'). Abrir el panel pasa a vista desde fuera.
+- sw.js: VERSION wv-1.1.2 y los dos archivos nuevos.
+- Probado (scratchpad n3.js, n3b.js; 1180x820 y 820x1180 táctil): vista por defecto, cambio y persistencia tras recargar, poner/quitar donde apunta, cámara contra un muro (nunca dentro de un bloque girando 360°), colores y gorro persisten, encargo de la mascota, agua, jardín; 0 errores de consola, 0 peticiones fallidas.
+- Pendiente: probar en el iPad real; dentro del agua el personaje solo hace una pose de nadar sencilla; la cámara puede quedar pegada a la cabeza en rincones estrechos (a propósito).
 
 ### 2026-12-05 · V1.1 Noche 2 · Más rápido, sin voz y con flechas
 - Pedido de Diego (Ian está acostumbrado a jugar): más ágil, sin la voz robótica y con guías visuales.

@@ -17,6 +17,8 @@ import { createHotbar, createUndo } from '../blocks/hotbar.js';
 import { createCollect } from '../blocks/collect.js';
 import { createJobs } from '../blocks/jobsui.js';
 import { surface } from '../blocks/jobs.js';
+import { createAvatar } from '../blocks/avatar.js';
+import { createAvatarUI } from '../blocks/avatarui.js';
 
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
 const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
@@ -29,6 +31,8 @@ export function setSelected(id) { if (id === B.FLOWER2) id = B.FLOWER; if (BAR.i
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k));
 const BTN = 'position:absolute;right:50px;width:108px;height:108px;border-radius:50%;border:5px solid rgba(255,255,255,.88);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s';
+// Vista desde fuera: la cámara va detrás y un poco por encima del personaje, algo hacia un hombro (así la mira no tapa al personaje).
+const CAM_DIST = 4, SHOULDER = .5, CAM_PAD = .25;
 const CUBE = 'M32 8 54 20 54 44 32 56 10 44 10 20Z';
 
 export function mount(root, params = {}) {
@@ -103,6 +107,9 @@ export function mount(root, params = {}) {
       if (!player.hit(pos.x, pos.y, pos.z)) { player.x = pos.x; player.y = pos.y; player.z = pos.z; player.yaw = pos.yaw; player.pitch = Math.max(-1.35, Math.min(1.35, pos.pitch)); }
     }
     const controls = new Controls(host, easy);
+    const avatar = createAvatar(save.get().avatar); scene.add(avatar.root); avatar.snap(player.yaw);
+    let view3 = save.get().settings.view !== 'first', camF = 1, camDist = CAM_DIST;
+    const setView = v => { view3 = v !== 'first'; save.update(s => { s.settings.view = view3 ? 'third' : 'first'; }); if (view3) { avatar.snap(player.yaw); camF = 0; } };
     const mv = { x: 0, y: 0 }, lk = { x: 0, y: 0 };
 
     // Punto de mira
@@ -131,6 +138,7 @@ export function mount(root, params = {}) {
     const grabBtn = el('button', { ariaLabel: 'Coger', innerHTML: '<span style="font-size:76px;line-height:1;pointer-events:none">🧺</span>' });
     grabBtn.style.cssText = BTN + ';bottom:196px;width:128px;height:128px;background:rgba(255,226,120,.95);box-shadow:0 8px 0 rgba(214,160,40,.95),0 12px 20px rgba(0,0,0,.25)';
     if (garden) host.append(grabBtn); else host.append(delBtn, putBtn);
+    const avUI = createAvatarUI({ host, save, avatar, getView: () => (view3 ? 'third' : 'first'), setView, sfx, say });
     const paintSel = () => {
       const c = BLOCK_COLOR[selected] ?? 0xc8934f;
       putBtn.querySelector('#cT').setAttribute('fill', shade(c, 1)); putBtn.querySelector('#cL').setAttribute('fill', shade(c, .78)); putBtn.querySelector('#cR').setAttribute('fill', shade(c, .6));
@@ -150,7 +158,7 @@ export function mount(root, params = {}) {
       if (garden) return false;
       if (!has || !edits.canRemove(hit.x, hit.y, hit.z)) return false;
       edits.begin(); const id = edits.remove(hit.x, hit.y, hit.z); edits.commit(); refreshUndo();
-      parts.burst(hit.x, hit.y, hit.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break');
+      parts.burst(hit.x, hit.y, hit.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing();
       setSelected(id); // lo quitado es lo próximo que se pone (si está en la barra)
       jobs.onRemove(); return true;
     }
@@ -158,7 +166,7 @@ export function mount(root, params = {}) {
       if (garden) return false;
       const c = edits.placeCell(hit, has, player, selected);
       if (!c) return false;
-      edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); jobs.onPlace(c, selected); return true;
+      edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); avatar.swing(); jobs.onPlace(c, selected); return true;
     }
     // Un toque = una acción; en el mundo no hace nada (solo los botones actúan).
     const press = (b, fn) => {
@@ -194,7 +202,7 @@ export function mount(root, params = {}) {
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { player, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); edits.remove(x, y, z); edits.commit(); jobs.onRemove(); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
@@ -216,16 +224,30 @@ export function mount(root, params = {}) {
       controls.consumeLook(lk);
       const sens = easy ? .005 : .0065; // más ágil para quien ya juega
       player.yaw -= lk.x * sens;
-      player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - lk.y * sens));
+      player.pitch = Math.max(view3 ? -1.2 : -1.35, Math.min(view3 ? .55 : 1.35, player.pitch - lk.y * sens));
       const jump = controls.read(mv);
       if (fading || curtain) { mv.x = mv.y = 0; }
       world.ensureAround(player.x, player.z, 1); // el suelo alrededor siempre existe (aunque aún no se vea)
+      const ox = player.x, oz = player.z;
       if (!curtain) player.update(dt, mv, jump && !fading, controls.turn * 1.8, controls.running);
       if (player.lost && !fading) { // se cae al agua: vuelve suavemente al último sitio seco cercano
         fading = true; fade.style.opacity = 1;
         timer = setTimeout(() => { player.respawn(true); fade.style.opacity = 0; timer = setTimeout(() => { fading = false; }, 300); }, 450);
       }
-      camera.position.set(player.x, player.eyeY, player.z);
+      // Cámara y rayo de apuntado. dir = hacia donde mira (el punto de mira está en el centro de la pantalla).
+      const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch), dx = -sy * cp, dz = -cy * cp;
+      const px = player.x, py = player.eyeY + .03, pz = player.z;
+      if (view3) {
+        const vx = -dx * CAM_DIST + cy * SHOULDER, vy = -sp * CAM_DIST, vz = -dz * CAM_DIST - sy * SHOULDER, L = Math.hypot(vx, vy, vz), n = Math.ceil(L / .12);
+        let f = 1; // la cámara nunca entra en bloques: se acerca hasta justo antes del primero que toque
+        for (let i = 1; i <= n && f === 1; i++) {
+          const t = i / n, qx = px + vx * t, qy = py + vy * t, qz = pz + vz * t;
+          if (world.solidAt(Math.floor(qx), Math.floor(qy), Math.floor(qz)) || world.solidAt(Math.floor(qx + .18), Math.floor(qy), Math.floor(qz)) || world.solidAt(Math.floor(qx - .18), Math.floor(qy), Math.floor(qz)) ||
+              world.solidAt(Math.floor(qx), Math.floor(qy), Math.floor(qz + .18)) || world.solidAt(Math.floor(qx), Math.floor(qy), Math.floor(qz - .18)) || world.solidAt(Math.floor(qx), Math.floor(qy + .18), Math.floor(qz))) f = Math.max(0, (i - 1) / n - CAM_PAD / L);
+        }
+        camF = f < camF ? f : camF + (f - camF) * Math.min(1, dt * 3);
+        camera.position.set(px + vx * camF, py + vy * camF, pz + vz * camF); camDist = camF * L;
+      } else camera.position.set(player.x, player.eyeY, player.z);
       camera.rotation.set(player.pitch, player.yaw, 0);
       dome.position.copy(camera.position);
       for (let i = 0; i < puffs.length; i++) {
@@ -234,9 +256,16 @@ export function mount(root, params = {}) {
         dummy.position.set(x, p.y, z); dummy.scale.set(p.sx, 1.6, p.sz); dummy.updateMatrix(); clouds.setMatrixAt(i, dummy.matrix);
       }
       clouds.instanceMatrix.needsUpdate = true;
-      // Apuntado (sin crear objetos): rayo desde el ojo hacia donde mira.
-      const cp = Math.cos(player.pitch);
-      has = !fading && !curtain && raycast(world, camera.position.x, camera.position.y, camera.position.z, -Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp, REACH, hit);
+      // El personaje: se ve desde fuera, se desvanece si la cámara se le acerca mucho y no se ve en primera persona.
+      if (view3) {
+        let gy = player.y - 8; for (let k = 0; k < 9; k++) if (world.solidAt(Math.floor(px), Math.floor(player.y - .01) - k, Math.floor(pz))) { gy = Math.floor(player.y - .01) - k + 1; break; }
+        const wx = mv.x * cy - mv.y * sy, wz = -mv.x * sy - mv.y * cy;
+        avatar.update(dt, { x: px, y: player.y + player.stepOff, z: pz, speed: dt > 0 && !curtain ? Math.hypot(px - ox, pz - oz) / dt : 0, mx: wx, mz: wz, camYaw: player.yaw, onGround: player.onGround, vy: player.vy, wet: player.waterT > 0, groundY: gy });
+        avatar.setOpacity(Math.max(0, Math.min(1, (camDist - .8) / .9)));
+      } else avatar.setOpacity(0);
+      // Apuntado (sin crear objetos): rayo desde la cámara hacia donde mira; desde fuera solo vale lo que está al alcance del personaje.
+      has = !fading && !curtain && raycast(world, camera.position.x, camera.position.y, camera.position.z, dx, sp, dz, view3 ? camDist + REACH + .5 : REACH, hit);
+      if (has && view3 && Math.hypot(hit.x + .5 - px, hit.y + .5 - py, hit.z + .5 - pz) > REACH + 1.4) has = false;
       outline.visible = has && !garden;
       face.visible = has && !garden && !!(hit.nx || hit.ny || hit.nz);
       if (has) {
@@ -260,7 +289,7 @@ export function mount(root, params = {}) {
 
     return () => {
       dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      avUI.dispose(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };

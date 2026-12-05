@@ -10,7 +10,7 @@ function fresh() {
   return {
     version: VERSION,
     createdAt: Date.now(),
-    avatar: { skin: 0, hair: 0, outfit: 0 },
+    avatar: { skin: 0, hair: 0, outfit: 0, shirt: 5, hat: 0 }, // shirt/hat: aspecto del personaje desde fuera (blocks/avatar.js)
     pet: { hatched: false, form: 0, xp: { memory: 0, path: 0, count: 0 } },
     games: {},            // { [gameId]: { level: 1, okStreak: 0, failStreak: 0, plays: 0 } }
     rewards: [],          // ids de objetos/ropa desbloqueados
@@ -20,7 +20,7 @@ function fresh() {
     robot: { color: 0x3d8bff }, // robotito de las carreras (color principal)
     race: { stars: {}, friends: {} },  // mejor número de estrellas por pista { cheese: n } y amiguitos rescatados { cheese: true }
     unlocked: [],         // ids de bloques especiales desbloqueados (ver blocks/collect.js)
-    settings: { dailyLimitMin: 30, volume: 0.8, voice: false, voiceVol: 1, colorblind: false, contrast: false, calm: false, easy: false },
+    settings: { dailyLimitMin: 30, volume: 0.8, voice: false, voiceVol: 1, colorblind: false, contrast: false, calm: false, easy: false, view: 'third' },
     playLog: {},          // { 'AAAA-MM-DD': minutos }
     voiceOff1: true,      // migración V1.1: la voz pasa a apagada por defecto una sola vez (en padres se puede volver a encender)
   };
