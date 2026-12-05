@@ -5,6 +5,8 @@ let minutes = 0, tick = null, handlers = {}, restShown = false;
 
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; // día local (no UTC)
 export const playedToday = () => save.get().playLog[today()] || 0;
+// Padres: dar más tiempo hoy (resta minutos ya jugados, nunca por debajo de 0).
+export function addToday(min) { save.update(s => { s.playLog[today()] = Math.max(0, (s.playLog[today()] || 0) - min); }); minutes = Math.max(0, minutes - min); }
 export function overDailyLimit() { return playedToday() >= save.get().settings.dailyLimitMin; }
 
 export function start(on) {

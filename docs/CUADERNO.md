@@ -1,3 +1,8 @@
+## 2026-12-05 · Arreglo: pantalla de despedida sin salida (wv-1.1.5)
+- La pantalla 🎉👋 (fin de sesión o límite diario de 30 min) no tenía botones y parecía colgada.
+- Ahora: candado 🔒 a padres; con límite se ve 😴🌙; sin límite, ▶️ vuelve a empezar.
+- Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
+
 ## Próxima tarea
 V1.1 Noche 1.1-6: materiales nuevos (después, 1.1-7: cuevas secretas en cada bioma y pulido de gráficos, pedido por Diego) (ver docs/PLAN.md). Después 1.1-7 en adelante según el plan.
 Notas:

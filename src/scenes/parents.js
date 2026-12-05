@@ -36,7 +36,7 @@ function panel(root) {
   root.replaceChildren();
   root.className = 'scene parents';
   const limit = el('select');
-  for (const m of [15, 20, 30, 45, 60]) limit.append(el('option', { value: m, textContent: `${m} min`, selected: m === s.settings.dailyLimitMin }));
+  for (const m of [15, 20, 30, 45, 60, 90, 120, 9999]) limit.append(el('option', { value: m, textContent: m === 9999 ? 'Sin límite' : `${m} min`, selected: m === s.settings.dailyLimitMin }));
   limit.onchange = () => save.update(x => { x.settings.dailyLimitMin = +limit.value; });
   const easy = el('input', { type: 'checkbox', checked: !!s.settings.easy, style: 'width:28px;height:28px;vertical-align:middle;margin-right:10px' });
   easy.onchange = () => save.update(x => { x.settings.easy = easy.checked; });
@@ -45,7 +45,7 @@ function panel(root) {
   root.append(
     el('h1', { textContent: 'Zona de padres' }),
     el('p', { textContent: `Tiempo jugado hoy: ${session.playedToday()} min` }),
-    el('p', {}, 'Límite diario: ', limit),
+    el('p', {}, 'Límite diario: ', limit, ' ', el('button', { textContent: '➕ 30 min más hoy', onclick: (e) => { session.addToday(30); e.target.textContent = '✔️ 30 min más hoy'; } })),
     el('p', {}, el('label', {}, easy, 'Modo fácil: carreras más lentas, puente de ayuda tras 1 caída, monstruos más pequeños y lentos, encargos pequeños y objetos del jardín siempre señalados')),
     el('h2', { textContent: 'Sonido y voz' }),
     stepRow('Sonidos', 'volume', [['🔇 Sin sonido', 0], ['🔉 Bajo', 0.4], ['🔊 Normal', 0.8]]),
@@ -60,6 +60,6 @@ function panel(root) {
       el('button', { textContent: '📂 Recuperar copia', onclick: () => file.click() }),
       el('button', { textContent: '🗑️ Borrar partida', onclick: async () => { if (confirm('¿Borrar toda la partida?')) { await save.resetAll(); alert('Partida borrada'); } } }),
       file),
-    el('div', { style: 'margin-top:30px' }, el('button', { textContent: '← Volver al juego', onclick: () => go('island') })),
+    el('div', { style: 'margin-top:30px' }, el('button', { textContent: '← Volver al juego', onclick: () => go('start') })),
   );
 }
