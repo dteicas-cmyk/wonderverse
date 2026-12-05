@@ -8,7 +8,7 @@ export const SHIRTS = [0xe8453c, 0xff9a2e, 0xffd23f, 0x4cc65a, 0x2fbfb0, 0x3d8bf
 export const HATS = [
   { id: 'none', icon: '🚫' }, { id: 'cap', icon: '🧢' }, { id: 'crown', icon: '👑' }, { id: 'beanie', icon: '🧶' }, { id: 'explorer', icon: '🤠' },
 ];
-const SKIN = 0xf2c6a0, HAIR = 0x5a3a24, PANTS = 0x35508f, SHOE = 0x3b2e2a, PACK = 0xc98a4b;
+const SKIN0 = 0xf2c6a0, HAIR0 = 0x5a3a24, PANTS = 0x35508f, SHOE = 0x3b2e2a, PACK = 0xc98a4b;
 const light = (c, k) => { const f = v => Math.min(255, Math.round(v * k)); return (f(c >> 16 & 255) << 16) | (f(c >> 8 & 255) << 8) | f(c & 255); };
 
 function faceTexture() {
@@ -20,7 +20,7 @@ function faceTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.LinearFilter; return t;
 }
 
-function bodyGeo(shirt, hat) {
+function bodyGeo(shirt, hat, HAIR = HAIR0, SKIN = SKIN0) {
   const b = new Builder(), sh2 = light(shirt, 1.18);
   b.box(-.25, .25, .55, 1.1, -.14, .14, shirt);          // torso
   b.box(-.255, .255, .78, .88, -.145, .145, sh2);         // franja clara
@@ -36,28 +36,29 @@ function bodyGeo(shirt, hat) {
   else { b.box(-.52, .52, 1.6, 1.65, -.52, .52, 0xd9b26f); b.box(-.28, .28, 1.65, 1.84, -.28, .28, 0xcfa35f); b.box(-.285, .285, 1.65, 1.71, -.285, .285, 0x7a4a2a); }
   return b.build(THREE);
 }
-function armGeo(shirt) { const b = new Builder(); b.box(-.08, .08, -.2, .05, -.09, .09, shirt); b.box(-.075, .075, -.5, -.2, -.085, .085, SKIN); return b.build(THREE); }
-function legGeo() { const b = new Builder(); b.box(-.1, .1, -.42, 0, -.1, .1, PANTS); b.box(-.105, .105, -.55, -.42, -.13, .11, SHOE); return b.build(THREE); }
+function armGeo(shirt, SKIN = SKIN0) { const b = new Builder(); b.box(-.08, .08, -.2, .05, -.09, .09, shirt); b.box(-.075, .075, -.5, -.2, -.085, .085, SKIN); return b.build(THREE); }
+function legGeo(PANTS_ = PANTS) { const b = new Builder(); b.box(-.1, .1, -.42, 0, -.1, .1, PANTS_); b.box(-.105, .105, -.55, -.42, -.13, .11, SHOE); return b.build(THREE); }
 
 export function createAvatar(look = {}) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const mats = [], vm = new THREE.MeshBasicMaterial({ vertexColors: true }), tex = faceTexture();
   const fm = new THREE.MeshBasicMaterial({ map: tex, alphaTest: .5 }), sm = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .28, depthWrite: false });
   mats.push(vm, fm);
-  const geos = { body: null, arm: null }, legG = legGeo();
+  const geos = { body: null, arm: null }, legG = legGeo(look.pants);
   const E = () => new THREE.BufferGeometry(), bodyM = new THREE.Mesh(E(), vm), armL = new THREE.Mesh(E(), vm), armR = new THREE.Mesh(E(), vm), legL = new THREE.Mesh(legG, vm), legR = new THREE.Mesh(legG, vm);
   const faceG = new THREE.PlaneGeometry(.46, .46), face = new THREE.Mesh(faceG, fm); face.position.set(0, 1.36, -.2725); face.rotation.y = Math.PI;
   const blobG = new THREE.CircleGeometry(.42, 16), blob = new THREE.Mesh(blobG, sm); blob.rotation.x = -Math.PI / 2; blob.renderOrder = 1;
   armL.position.set(-.33, 1.06, 0); armR.position.set(.33, 1.06, 0); legL.position.set(-.12, .55, 0); legR.position.set(.12, .55, 0);
   body.add(bodyM, face, armL, armR, legL, legR); root.add(blob);
   for (const m of [bodyM, armL, armR, legL, legR, face]) m.frustumCulled = false;
-  const cur = { shirt: -1, hat: -1 };
+  const cur = { shirt: -1, hat: -1, hair: -1, skin: -1 };
   function setLook(l) {
     const shirt = Math.max(0, Math.min(SHIRTS.length - 1, l.shirt | 0)), hat = Math.max(0, Math.min(HATS.length - 1, l.hat | 0));
-    if (shirt === cur.shirt && hat === cur.hat) return;
-    if (shirt !== cur.shirt) { geos.arm?.dispose(); geos.arm = armGeo(SHIRTS[shirt]); armL.geometry = armR.geometry = geos.arm; }
-    geos.body?.dispose(); geos.body = bodyGeo(SHIRTS[shirt], hat); bodyM.geometry = geos.body;
-    cur.shirt = shirt; cur.hat = hat;
+    const hair = l.hairC ?? HAIR0, skin = l.skinC ?? SKIN0; // personajes de la aldea: pelo y piel propios (el niño usa los de siempre)
+    if (shirt === cur.shirt && hat === cur.hat && hair === cur.hair && skin === cur.skin) return;
+    if (shirt !== cur.shirt || skin !== cur.skin) { geos.arm?.dispose(); geos.arm = armGeo(SHIRTS[shirt], skin); armL.geometry = armR.geometry = geos.arm; }
+    geos.body?.dispose(); geos.body = bodyGeo(SHIRTS[shirt], hat, hair, skin); bodyM.geometry = geos.body;
+    cur.shirt = shirt; cur.hat = hat; cur.hair = hair; cur.skin = skin;
   }
   setLook(look);
 
@@ -75,7 +76,7 @@ export function createAvatar(look = {}) {
       const moving = speedS > .6;
       // Hacia dónde mira: hacia donde anda; al picar o poner, hacia donde mira la cámara.
       let target = bodyYaw;
-      if (faceT > 0) target = s.camYaw; else if (moving && Math.hypot(s.mx, s.mz) > .1) target = Math.atan2(-s.mx, -s.mz);
+      if (s.face != null) target = s.face; else if (faceT > 0) target = s.camYaw; else if (moving && Math.hypot(s.mx, s.mz) > .1) target = Math.atan2(-s.mx, -s.mz);
       let d = target - bodyYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); bodyYaw += d * Math.min(1, dt * 14);
       body.rotation.y = bodyYaw;
       const air = !s.onGround && !s.wet, k = Math.min(1, dt * 18);
@@ -86,6 +87,7 @@ export function createAvatar(look = {}) {
         lL = w; lR = -w; aL = -w * .95; aR = w * .95; bob = Math.abs(Math.cos(phase)) * .04; lean = -Math.min(.14, speedS * .02);
       } else { bob = Math.sin(time * 2.3) * .016; aL = Math.sin(time * 1.7) * .06; aR = -aL; phase = 0; }
       if (s.wet) { bob = Math.sin(time * 3) * .05; aL = aR = 1.2 + Math.sin(time * 5) * .5; }
+      if (s.wave) aR = 2.7 + Math.sin(time * 9) * .45; // saludo con la mano
       if (act > 0) aR = 2.5 * Math.sin((1 - act / .38) * Math.PI) - .3; // golpe: sube y baja
       armL.rotation.x = ease(armL.rotation.x, aL, k); armR.rotation.x = act > 0 ? aR : ease(armR.rotation.x, aR, k);
       legL.rotation.x = ease(legL.rotation.x, lL, k); legR.rotation.x = ease(legR.rotation.x, lR, k);

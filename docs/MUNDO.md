@@ -35,6 +35,10 @@ Nota de diseño corta: cómo está hecho el mundo grande y cómo crecerá en las
   sustituye todo. Las copias de la V1 también sirven.
 - Tras cada guardado del mundo aparece un momento un disquete pequeñito junto al botón de volver (sin texto).
 
+## La aldea y los amigos (1.1-5)
+- `village()` en `createHomeGen` elige (una vez, a partir de la semilla) un claro llano de pradera a unos 30-45 bloques de la isla. `column()` aplana el terreno (25x25 más 8 de rampa), `treeAt` y las plantas lo respetan y `fill()` pone casas, caminos, pozo, farolillos y flores. Los cambios del jugador se aplican después, así que ganan siempre.
+- `src/blocks/bots.js`: 4 amigos (avatar.js), máquina simple (pasear/quieto/saludar/construir/seguir), peticiones con bloques fantasma y regalo. Estado en `save.villagers` { met, follower, done, bp, bots:{id:{done,req}} }. El constructor edita con `world.set` solo dentro de la aldea.
+
 ## Cómo se añaden las cosas de la V1.1
 - **Biomas (hecho en 1.1-4)**: `biome(x, z)` en `createHomeGen` (gen.js) es pura. El clima son dos ruidos muy anchos (temperatura y humedad, ~100-200 bloques)
   que cerca de la isla (< ~80 bloques) se acercan a lo templado: allí solo hay pradera/bosque. Pradera, bosque, desierto (arena, arenisca, arena roja, cactus, matorral,

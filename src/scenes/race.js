@@ -13,6 +13,7 @@ import { createFriend } from '../race/friend.js';
 import { createRobot, COLORS, colorCss } from '../race/robot.js';
 import { buildTrack, COURSES } from '../race/track.js';
 import { createRunner } from '../race/runner.js';
+import { createRivals } from '../race/rivals.js';
 import { RaceInput } from '../race/input.js';
 import { Particles, SpeedLines } from '../race/fx.js';
 
@@ -70,7 +71,7 @@ export function mount(root) {
   garage.add(plat, ringM, disc);
 
   // ---- Estado ----
-  let mode = 'garage', COURSE = 'cheese', sel = PLANETS[0], friend = null, track = null, runner = null, input = null, dead = false, raf = 0, last = performance.now(), time = 0, spinT = 0, garageYaw = Math.PI, aspect = 1.4, timer = 0;
+  let mode = 'garage', COURSE = 'cheese', sel = PLANETS[0], friend = null, track = null, runner = null, rivals = null, input = null, dead = false, raf = 0, last = performance.now(), time = 0, spinT = 0, garageYaw = Math.PI, aspect = 1.4, timer = 0;
   const stats = window.__wvStats = { fps: 0, drawCalls: 0, triangles: 0 };
 
   // ---- Interfaz del garaje ----
@@ -181,7 +182,8 @@ export function mount(root) {
   const endBtns = el('div', { style: 'display:flex;gap:40px' });
   const mkBtn = (icon, label, fn, bg) => { const b = el('button', { ariaLabel: label, textContent: icon }); b.style.cssText = `width:120px;height:120px;border-radius:50%;border:6px solid #fff;font-size:62px;padding:0;cursor:pointer;background:${bg};box-shadow:0 8px 0 rgba(0,0,0,.25),0 12px 20px rgba(0,0,0,.3);font-family:inherit;touch-action:manipulation`; b.addEventListener('pointerup', () => { sfx('tap'); fn(); }); return b; };
   endBtns.append(mkBtn('🔄', 'Otra vez', () => replay(), 'linear-gradient(#ffe27a,#ffbf3f)'), mkBtn('🔧', 'Garaje', () => toGarage(), 'linear-gradient(#9ad7ff,#58a8f0)'));
-  card.append(endStar, endBtns); end.append(el('style', { textContent: '@keyframes wvpop{from{transform:scale(.3);opacity:0}}' }), card); root.append(end);
+  const podium = el('div', { style: 'display:flex;gap:26px;align-items:flex-end;justify-content:center;min-height:96px' });
+  card.append(endStar, podium, endBtns); end.append(el('style', { textContent: '@keyframes wvpop{from{transform:scale(.3);opacity:0}}' }), card); root.append(end);
 
   // ---- Cambios de modo (con fundido corto) ----
   const swap = (fn) => { fade.style.opacity = 1; timer = setTimeout(() => { fn(); fade.style.opacity = 0; }, 330); };
@@ -195,7 +197,7 @@ export function mount(root) {
       robot.root.rotation.y = 0; robot.root.scale.setScalar(.9);
       input = new RaceInput(host);
       runner = createRunner(THREE, { tune: adapt.raceTune, camera, robot, track, fx, lines, input, shadow, bubble, sfx, say, on: { onState: st => { if (st === 'ready') friend?.reset(); else if (st === 'finish' && friend) rescue(); }, onStar: n => { hudN.textContent = n; hud.animate?.([{ transform: 'translateX(-50%) scale(1.25)' }, { transform: 'translateX(-50%) scale(1)' }], 220); }, onFinish: showEnd } });
-      runner.setAspect(aspect); hudN.textContent = '0'; hud.style.display = 'flex'; end.style.display = 'none'; mode = 'run';
+      runner.setAspect(aspect); rivals = createRivals(THREE, { scene, track, runner, fx, easy: !!save.get().settings.easy, playerColor: robot.color }); hudN.textContent = '0'; hud.style.display = 'flex'; end.style.display = 'none'; mode = 'run';
     });
   }
   function rescue() { // la meta explota la burbuja: el amiguito salta y da las gracias
@@ -210,14 +212,19 @@ export function mount(root) {
     adapt.record('race', (runner?.S.fallsTotal || 0) <= 2); // la carrera adapta la dificultad (nunca quita estrellas)
     save.update(s => { s.race = { ...(s.race || {}), stars: { ...(s.race?.stars || {}), [COURSE]: Math.max(best, n) } }; });
     endStar.replaceChildren(el('span', { textContent: '⭐' }), el('span', { textContent: `${n}/${tot}` }), ...(rec && n > 0 ? [el('span', { textContent: '🏆', style: 'font-size:70px' })] : []), ...(friend ? [el('span', { innerHTML: friendSvg(84, COURSE), style: 'display:flex' })] : []));
+    // Medallas para todos (solo celebración): el robotito de cada color con la suya; el del niño, un poco más grande y con borde dorado
+    const medals = ['🥇', '🥈', '🥉', '🏅'];
+    podium.replaceChildren(...(rivals ? rivals.rank() : []).map((e, k) => el('div', { style: 'display:flex;flex-direction:column;align-items:center;gap:4px' },
+      el('span', { textContent: medals[k] || '🏅', style: `font-size:${e.kind === 'me' ? 64 : 52}px;line-height:1` }),
+      el('div', { style: `width:${e.kind === 'me' ? 64 : 48}px;height:${e.kind === 'me' ? 64 : 48}px;border-radius:50%;background:${colorCss(e.hex)};border:${e.kind === 'me' ? '6px solid #ffd23f' : '5px solid #fff'};box-shadow:0 4px 8px rgba(0,0,0,.3)` }))));
     if (friend) say('¡Lo has conseguido!', { icons: ['🎉', '⭐'] });
     hud.style.display = 'none'; end.style.display = 'flex'; mode = 'end';
   }
-  function replay() { if (mode !== 'end') return; mode = 'switching'; swap(() => { end.style.display = 'none'; hud.style.display = 'flex'; hudN.textContent = '0'; runner.reset(); mode = 'run'; }); }
+  function replay() { if (mode !== 'end') return; mode = 'switching'; swap(() => { end.style.display = 'none'; hud.style.display = 'flex'; hudN.textContent = '0'; runner.reset(); rivals?.reset(); mode = 'run'; }); }
   function toGarage() {
     if (mode !== 'end') return; mode = 'switching';
     swap(() => {
-      input.dispose(); input = null; runner = null; track.dispose(); track = null; if (friend) { scene.remove(friend.root); friend.dispose(); friend = null; } applyTheme('test'); paintPlanets(); paintPath(); end.style.display = 'none'; hud.style.display = 'none'; shadow.visible = false; bubble.visible = false;
+      input.dispose(); input = null; runner = null; rivals?.dispose(); rivals = null; track.dispose(); track = null; if (friend) { scene.remove(friend.root); friend.dispose(); friend = null; } applyTheme('test'); paintPlanets(); paintPath(); end.style.display = 'none'; hud.style.display = 'none'; shadow.visible = false; bubble.visible = false;
       garage.visible = true; ui.style.display = ''; robot.root.position.set(0, 0, 0); robot.root.scale.setScalar(1.25); mode = 'garage'; layout(); timer = setTimeout(announceNew, 700);
     });
   }
@@ -239,7 +246,7 @@ export function mount(root) {
     get pos() { return { x: robot.root.position.x, y: robot.root.position.y, z: robot.root.position.z }; },
     get d() { return runner?.S.d; }, get speed() { return runner?.S.speed; }, get stars() { return runner?.S.stars; }, get falls() { return runner?.S.fallsTotal; }, get bridges() { return runner?.S.bridges; },
     get grounded() { return runner?.S.grounded; }, get cp() { return runner?.S.cp; },
-    start: (id) => { if (id) { COURSE = id; sel = PLANETS.find(p => p.course === id) || sel; } startRun(); }, get friend() { return friend; }, get input() { return input; }, teleport: (d, x, y) => runner?.teleport(d, x, y), jump: () => input?.press(), pick: i => pick(COLORS[i]),
+    start: (id) => { if (id) { COURSE = id; sel = PLANETS.find(p => p.course === id) || sel; } startRun(); }, get friend() { return friend; }, get rivals() { return rivals; }, get input() { return input; }, teleport: (d, x, y) => runner?.teleport(d, x, y), jump: () => input?.press(), pick: i => pick(COLORS[i]),
   };
 
   let acc = 0, frames = 0;
@@ -247,7 +254,7 @@ export function mount(root) {
     if (dead) return;
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - last) / 1000); last = now; time += dt;
-    if (mode === 'run' || mode === 'end') { runner.update(dt); friend?.update(dt); }
+    if (mode === 'run' || mode === 'end') { runner.update(dt); rivals?.update(dt); friend?.update(dt); }
     else {
       // Garaje: el robot gira despacio sobre la plataforma; al elegir un color da una vuelta contento
       if (spinT > 0) { spinT -= dt; robot.update(dt, 'spin', 0, 0); robot.root.rotation.y += garageYaw; }
@@ -270,7 +277,7 @@ export function mount(root) {
   return () => {
     stopGL(); dead = true; idleHand.cancel(); cancelAnimationFrame(raf); clearTimeout(timer); save.saveNow(); try { speechSynthesis?.cancel(); } catch {}
     ro.disconnect(); window.removeEventListener('resize', resize); window.removeEventListener('orientationchange', resize);
-    input?.dispose(); track?.dispose(); friend?.dispose(); robot.dispose(); sky.dispose(); fx.dispose(); lines.dispose();
+    input?.dispose(); rivals?.dispose(); track?.dispose(); friend?.dispose(); robot.dispose(); sky.dispose(); fx.dispose(); lines.dispose();
     for (const o of [shadow, bubble, shine]) { o.geometry.dispose(); o.material.dispose(); }
     [...gg, ...gm, atlas].forEach(o => o.dispose());
     renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); renderer.domElement.remove();

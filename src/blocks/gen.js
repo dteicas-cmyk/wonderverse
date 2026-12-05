@@ -135,6 +135,78 @@ export function createHomeGen(seed = 1) {
     cRf = rf; cMh = mh;
     return h;
   }
+  // ---- Aldea de los amigos (Noche 1.1-5): un claro llano de pradera/bosque a unos 30-45 bloques de la isla. Su sitio sale del mismo ruido
+  // (función pura de la semilla, se calcula una vez); el terreno se aplana en column() y las casas, caminos y el pozo se ponen en fill().
+  // Los cambios del jugador se ponen encima de todo esto, así que lo que haga el niño siempre gana.
+  let VIL = null, vilBusy = false;
+  function village() {
+    if (VIL || vilBusy) return VIL;
+    vilBusy = true;
+    const cx0 = ISLAND.cx, cz0 = ISLAND.cz, HS = 12, BL = 8;
+    let best = null;
+    for (const r of [56, 60, 64, 68]) for (let k = 0; k < 24; k++) {
+      const a = k / 24 * 6.2832 + .13, px = Math.round(cx0 + Math.cos(a) * r), pz = Math.round(cz0 + Math.sin(a) * r);
+      let lo = 999, hi = -999, sum = 0, n = 0, bad = 0;
+      for (let dz = -HS - 4; dz <= HS + 4; dz += 4) for (let dx = -HS - 4; dx <= HS + 4; dx += 4) {
+        const c = column(px + dx, pz + dz); lo = Math.min(lo, c.top); hi = Math.max(hi, c.top); sum += c.top; n++;
+        if (c.top < SEA + 3 || c.top > SEA + 9 || c.rf > .02 || c.surf !== B.GRASS || c.bar) bad++;
+      }
+      const score = (hi - lo) * 10 + bad * 40 + r * .05;
+      if (!best || score < best.score) best = { score, px, pz, y: Math.round(sum / n) };
+    }
+    const y = clamp(best.y, SEA + 3, SEA + 9);
+    const V = { vx: best.px, vz: best.pz, y, hs: HS, bl: BL, x: best.px + .5, z: best.pz + .5, cells: [], slots: [], homes: [], wp: [] };
+    const put = (i, yy, j, id) => V.cells.push([V.vx + i, yy, V.vz + j, id]);
+    const inRect = (i, j, a, b, c, d) => i >= a && i <= b && j >= c && j <= d;
+    const free = {}; // celdas reservadas (no llevan flores)
+    const mark = (a, b, c, d) => { for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) free[i + ',' + j] = 1; };
+    // plaza de piedra y caminos de tierra en cruz
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) put(i, y, j, B.STONE); mark(-3, 3, -3, 3);
+    for (let t = 4; t <= HS; t++) for (let w = -1; w <= 1; w++) { put(t, y, w, B.DIRT); put(-t, y, w, B.DIRT); put(w, y, t, B.DIRT); put(w, y, -t, B.DIRT); }
+    mark(-HS, HS, -1, 1); mark(-1, 1, -HS, HS);
+    // pozo: borde de piedra, agua dentro, cuatro postes y tejadillo
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (i || j) put(i, y + 1, j, B.STONE); }
+    put(0, y, 0, B.WATER);
+    for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { put(i, y + 2, j, B.LOG); put(i, y + 3, j, B.LOG); }
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) put(i, y + 4, j, B.TEJADO);
+    // farolillos en la plaza
+    for (const [i, j] of [[-4, -2], [4, 2], [-4, 2], [4, -2]]) { put(i, y + 1, j, B.LOG); put(i, y + 2, j, B.LOG); put(i, y + 3, j, B.FAROL); }
+    // casas de 5x5: pared de 2 de alto con puerta de 2, ventanas de cristal, esquinas de tronco y tejado
+    const house = (a, b, doorSide, wall, roof, ci) => { // a..b = esquina; doorSide: 's' (puerta al sur +z) o 'n'
+      const x0 = a, x1 = a + 4, z0 = b, z1 = b + 4, dx = a + 2, dz = doorSide === 's' ? z1 : z0;
+      for (let yy = 1; yy <= 2; yy++) for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
+        if (i > x0 && i < x1 && j > z0 && j < z1) continue;
+        if (i === dx && j === dz) continue; // hueco de la puerta
+        const corner = (i === x0 || i === x1) && (j === z0 || j === z1);
+        const win = yy === 2 && !corner && ((i === x0 || i === x1) && j === b + 2 || j === (doorSide === 's' ? z0 : z1) && i === dx);
+        put(i, y + yy, j, corner ? B.LOG : win ? B.GLASS : wall);
+      }
+      for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) put(i, y + 3, j, roof);
+      put(dx, y + 3, b + 2, B.LIGHT);
+      mark(x0 - 1, x1 + 1, z0 - 1, z1 + 1);
+      const fz = doorSide === 's' ? z1 + 1 : z0 - 1; V.homes[ci] = [dx, fz];
+      // caminito de la puerta a la plaza
+      const zr = doorSide === 's' ? fz + 1 : fz - 1;
+      put(dx, y, fz, B.DIRT); put(dx, y, zr, B.DIRT); mark(dx, dx, Math.min(fz, zr), Math.max(fz, zr));
+      for (let i = dx; Math.abs(i) > 3; i += dx > 0 ? -1 : 1) { put(i, y, zr, B.DIRT); free[i + ',' + zr] = 1; }
+    };
+    house(5, -9, 's', B.BRICK, B.TEJADO, 0); house(-9, -9, 's', B.PLANK, B.TEJADO, 1); house(-9, 5, 'n', B.BRICK, B.PLANK, 2);
+    // solar del constructor (SE): cuatro huecos de 3x3 con esquinas marcadas; un huequito libre en la columna 8
+    mark(4, 11, 4, 11);
+    for (const [i, j] of [[4, 4], [4, 11], [11, 4], [11, 11]]) put(i, y + 1, j, B.LOG);
+    for (const oz of [5, 9]) for (const ox of [5, 9]) V.slots.push({ ox: V.vx + ox, oz: V.vz + oz, stand: [V.vx + 8 + .5, V.vz + oz + 1 + .5] });
+    V.homes[3] = [6, 3];
+    // flores en la hierba libre
+    for (let j = -HS + 1; j <= HS - 1; j++) for (let i = -HS + 1; i <= HS - 1; i++) {
+      if (free[i + ',' + j]) continue; const h = hash(V.vx + i, V.vz + j, s + 55);
+      if (h < .09) put(i, y + 1, j, h < .045 ? B.FLOWER : B.FLOWER2);
+    }
+    // sitios por donde pasean (celdas relativas al centro)
+    V.wp = [[-3, -3], [3, -3], [-3, 3], [3, 3], [0, -3], [0, 3], [-3, 0], [3, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [9, 0], [-9, 0], [0, 9], [0, -9], [7, -3], [-7, -3], [-7, 3], [6, 3], [-5, -3], [5, 3]].map(([i, j]) => [V.vx + i + .5, V.vz + j + .5]);
+    V.homes = V.homes.map(([i, j]) => [V.vx + i + .5, V.vz + j + .5]);
+    vilBusy = false; VIL = V; return V;
+  }
+  const inVil = (V, x, z, m = 0) => Math.max(Math.abs(x + .5 - V.x), Math.abs(z + .5 - V.z)) <= V.hs + m;
   // ¿Columna sobre una barra de arena? (caminos que salen de la isla hacia el paisaje)
   function onBar(x, z, d) {
     if (d < 17 || d > 52) return false;
@@ -157,6 +229,8 @@ export function createHomeGen(seed = 1) {
     let top = clamp(Math.round(h), 2, H - 4), bar = false;
     const d = Math.hypot(x + .5 - ISLAND.cx, z + .5 - ISLAND.cz);
     if (top < SEA - 1 && onBar(x, z, d)) { top = SEA - 1; bar = true; }
+    const V = village(); let vk = 0;
+    if (V) { const q = Math.max(Math.abs(x + .5 - V.x), Math.abs(z + .5 - V.z)); if (q < V.hs + V.bl) { vk = q <= V.hs ? 1 : 1 - (q - V.hs) / V.bl; top = Math.round(top + (V.y - top) * vk); if (vk > .5) bar = false; } }
     const n5 = noise(x * .2, z * .2, s + 5) * 4, rock = SEA + 13 + n5, snowline = SEA + 27 + n5, beach = t > .45 ? 2 : 1;
     let surf = B.GRASS, sub = B.DIRT;
     if (top <= SEA || bar) { surf = sub = B.SAND; }
@@ -166,6 +240,7 @@ export function createHomeGen(seed = 1) {
     else if (top <= SEA + beach) { surf = sub = B.SAND; if (bio === 'desierto') sub = B.ARENISCA; }
     else if (bio === 'desierto') { surf = noise(x * .03, z * .03, s + 83) > .62 ? B.ARENAROJA : B.SAND; sub = B.ARENISCA; }
     else if (bio === 'setas') surf = noise(x * .05, z * .05, s + 84) > .5 ? B.MUSGO : B.MUSGO2;
+    if (vk >= 1) { surf = B.GRASS; sub = B.DIRT; } // el claro de la aldea: hierba
     return { top, surf, sub, bio, t, rf, mh, bar };
   }
   // Etiqueta del bioma en (x, z): pura. Montañas y ríos mandan sobre el clima; la playa es la orilla arenosa de climas no fríos ni secos.
@@ -183,6 +258,7 @@ export function createHomeGen(seed = 1) {
   function treeAt(gx, gz) {
     const x = gx * TG + Math.floor(hash(gx, gz, s + 10) * (TG - 2)) + 1, z = gz * TG + Math.floor(hash(gx, gz, s + 11) * (TG - 2)) + 1;
     if (x > -4 && x < IW + 4 && z > -4 && z < ID + 4) return null; // la isla ya tiene sus árboles
+    { const V = village(); if (V && inVil(V, x, z, 5)) return null; } // la aldea está despejada
     const dens = noise(x * .018, z * .018, s + 12); // bosquecillos: más árboles donde el ruido es alto
     const u = hash(gx, gz, s + 13), c = column(x, z);
     if (c.top < SEA) return null;
@@ -270,9 +346,11 @@ export function createHomeGen(seed = 1) {
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { put(x + dx, h + th + 1, z + dz, B.PALMAS, true); put(x + 2 * dx, h + th, z + 2 * dz, B.PALMAS, true); }
       }
     }
+    const VV = village();
     // Plantas sueltas (fuera de la isla): flores en la hierba (como siempre), arbustos, matorrales secos, conchas y setitas brillantes.
     for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
       const x = x0 + lx, z = z0 + lz, c = cols[lx | (lz << 4)]; if (!c || c.top < SEA) continue;
+      if (VV && inVil(VV, x, z, 1)) continue;
       const r = hash(x, z, s + 20), r2 = hash(x, z, s + 22);
       let id = 0;
       if (c.surf === B.GRASS) {
@@ -285,6 +363,8 @@ export function createHomeGen(seed = 1) {
       if (!id) continue;
       for (let y = Math.min(H - 2, c.top + 12); y > 0; y--) { const b = data[lx | (lz << 4) | (y << 8)]; if (!b) continue; if (y === c.top && b === c.surf) data[lx | (lz << 4) | ((y + 1) << 8)] = id; break; }
     }
+    // Aldea: casas, caminos, pozo y flores (encima de lo demás; los cambios del jugador se ponen después, en world.ensure)
+    if (VV && x0 + CS > VV.vx - 14 && x0 < VV.vx + 14 && z0 + CS > VV.vz - 14 && z0 < VV.vz + 14) for (const c of VV.cells) put(c[0], c[1], c[2], c[3], false);
   }
-  return { sea: SEA, spawn: { x: isl.spawn.x, y: isl.spawn.y + DY, z: isl.spawn.z }, biome, fill, column, island: ISLAND };
+  return { sea: SEA, spawn: { x: isl.spawn.x, y: isl.spawn.y + DY, z: isl.spawn.z }, biome, fill, column, village, island: ISLAND };
 }

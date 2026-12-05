@@ -19,6 +19,7 @@ function fresh() {
     garden: { day: '', taken: [], bag: { fruta: 0, seta: 0, concha: 0, gema: 0 } }, // cosas recogidas (la mochila no se vacía; 'taken' se reinicia cada día)
     robot: { color: 0x3d8bff }, // robotito de las carreras (color principal)
     race: { stars: {}, friends: {} },  // mejor número de estrellas por pista { cheese: n } y amiguitos rescatados { cheese: true }
+    villagers: { v: 1 },  // amigos de la aldea (blocks/bots.js): met, follower, done, bp (bloques puestos por el constructor), bots { id: { done, req } }
     unlocked: [],         // ids de bloques especiales desbloqueados (ver blocks/collect.js)
     settings: { dailyLimitMin: 30, volume: 0.8, voice: false, voiceVol: 1, colorblind: false, contrast: false, calm: false, easy: false, view: 'third' },
     playLog: {},          // { 'AAAA-MM-DD': minutos }

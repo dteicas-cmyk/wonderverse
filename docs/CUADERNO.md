@@ -1,8 +1,9 @@
 ## Próxima tarea
-V1.1 Noche 1.1-5: bots amigos (ver docs/PLAN.md). Después 1.1-6 en adelante según el plan.
+V1.1 Noche 1.1-6: materiales nuevos (ver docs/PLAN.md). Después 1.1-7 en adelante según el plan.
 Notas:
-- Los bocadillos (showBubble) y flechas (pointArrow, edgeArrow, pointIdle) están en src/core/ui.js; say(texto, { icons, anchor }) los lanza solos. Todo texto nuevo del niño debe llevar icons.
-- Los biomas ya existen (gen.js: biome(x, z) devuelve pradera, bosque, desierto, nieve, setas, playa, montana o rio). Los bloques nuevos (ids 24-38) no están en la barra: se obtendrán picando en noches siguientes (1.1-3/7). Para sitios de bots: gen.column(x, z) da { top, surf, bio }.
+- Los bloques de la aldea (nieve, arenisca, arena roja, musgo, abedul, tapa turquesa, concha) ya se regalan como premio de los amigos (blocks/bots.js, GIFTS); en 1.1-6 conviene sumar más materiales y revisar que el orden de regalos siga teniendo sentido.
+- Aldea: gen.village() (gen.js) da { vx, vz, y, homes, slots, cells }; en la semilla 1 está en (77, 65), grano y = 28. Los amigos se guardan en save.villagers { met, follower, done, bp, bots }.
+- Pruebas: scratchpad b5/ (t2.js carreras con simulación, t3.js aldea, t5.js capturas; puerto 9505).
 Pendiente de noches anteriores:
 - Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
 - La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, desde la Noche 20 la escena se vuelve a montar sola (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
@@ -11,6 +12,13 @@ Pendiente de noches anteriores:
 - Noche 18: la voz de iOS (es-ES) no se ha oído en pruebas automáticas; comprobar en el iPad real que la voz suena tras el primer toque y que la voz elegida es la correcta.
 
 ## Historial
+### 2026-12-05 · V1.1 Noche 5 · Bots amigos
+- Aldea ("aldea" en gen.js, village()): claro llano de pradera a ~30-45 bloques de la isla (con la semilla 1, centro en x=77, z=65, al este-sureste de la isla). Casitas de ladrillo/madera con puerta y ventanas, plaza de piedra con pozo, caminos de tierra, farolillos, flores y un solar para construir. El terreno se aplana en column() y la aldea se pone en fill(); los cambios del jugador siempre ganan.
+- Cuatro amigos (src/blocks/bots.js) con el cuerpo de avatar.js (pelo, piel, camiseta y gorro propios; avatar.js ahora acepta hairC/skinC/pants y los gestos wave/face). Pasean, saludan al acercarse (3,4 bloques, bocadillo 👋😊) y piden N bloques (bocadillo con dibujo del bloque, número y ❓) con bloques fantasma; al cumplirlo regalan un bloque nuevo (save.unlocked, barra de bloques). Tocar a un amigo hace lo mismo. Botón grande 👣/🏠 (100 px) para que uno acompañe al niño o vuelva a casa. Si se atascan, vuelven a casa sin ruido. Solo se mueven cerca (< 48 bloques) o si acompañan. Flecha 🏘️ en el borde hasta conocer a alguien.
+- El constructor pone un bloque cada 2,4 s en su solar (4 construcciones pequeñas, 50 bloques en total, guardados como cambios normales; progreso en villagers.bp).
+- Carreras: 3 robots rivales (src/race/rivals.js) con piloto automático (carril, salto antes de huecos y escalones, muelles), velocidad pegada a la del niño con goma elástica: se cruzan de puesto; en modo fácil van un poco detrás. Al final, medallas 🥇🥈🥉🏅 para todos (solo celebración) y los rivales celebran en la meta.
+- Pruebas: carreras de queso, hielo y setas con simulación: 0 caídas, 0 rescates, minY = 0; aldea, petición, regalo, seguir y constructor persisten tras recargar; 0 errores de consola. sw.js a wv-1.1.4.
+- Problemas: la prueba antigua "walk + auto-step" de v11.js camina desde (80,60) hacia el este y ahora choca con la casa de la aldea (no es un fallo del juego; mover ese punto). Los amigos no ayudan a construir (opcional, no hecho). Sin comprobar en iPad real.
 
 ### 2026-12-05 · V1.1 Noche 4 · Biomas
 - El mundo tiene ahora paisajes distintos: pradera y bosque (con abedules y arbustos) alrededor de casa; desierto (arena, arenisca, arena roja, cactus, matorrales, dunas), nieve (colinas nevadas, pinos, lagos helados), bosque de setas (musgo turquesa y morado, setas gigantes de dos colores, setitas que brillan), playas con palmeras y conchas, montañas altas de piedra con la cima nevada, y ríos que serpentean con orillas de arena.
