@@ -54,7 +54,7 @@ Ideas base (para un niño de 6 años): los bloques básicos siguen siendo infini
 
 | Noche | Tarea | Modelo |
 |---|---|---|
-| 1.1-1 | Diseño y estructura: mundo mucho más grande por trozos (cargar/descargar alrededor del jugador), guardado de cambios por trozo, varios mundos (id de mundo) | O ✅ |
+| 1.1-1 ✅ | Diseño y estructura: mundo mucho más grande por trozos (cargar/descargar alrededor del jugador), guardado de cambios por trozo, varios mundos (id de mundo) | O ✅ |
 | 1.1-2 ✅ | Más rápido (Diego 2026-12-05: Ian está acostumbrado a jugar): en construir, andar, girar la vista, picar y poner más ágiles (con botón de correr); en carreras, más velocidad desde el inicio (inicio ~7 m/s, máxima ~14) y aceleración más viva; el modo fácil sigue lento. Sin voz: la voz robótica se sustituye por bocadillos con iconos y dibujos (la mascota "habla" con dibujos), sonidos amables y animaciones; la voz queda apagada por defecto (se puede encender en la zona de padres). Guías visuales: flechas en el suelo y en el borde de la pantalla, brillos y una mano que señala qué tocar (p. ej. tocar la mascota → flecha hacia la plaza) | S |
 | 1.1-3 ✅ | Cámara desde fuera (tercera persona, estilo personajes de videojuego): se ve al personaje propio (dibujado por código, con colores a elegir) andando, saltando y picando; botón grande para cambiar entre "desde fuera" y "en primera persona"; la cámara no atraviesa paredes | S |
 | 1.1-4 | Biomas: pradera, bosque, desierto, nieve, bosque de setas, playa; montañas y ríos | S |
