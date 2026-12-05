@@ -1,5 +1,5 @@
 ## Próxima tarea
-V1.1 Noche 1.1-6: materiales nuevos (ver docs/PLAN.md). Después 1.1-7 en adelante según el plan.
+V1.1 Noche 1.1-6: materiales nuevos (después, 1.1-7: cuevas secretas en cada bioma y pulido de gráficos, pedido por Diego) (ver docs/PLAN.md). Después 1.1-7 en adelante según el plan.
 Notas:
 - Los bloques de la aldea (nieve, arenisca, arena roja, musgo, abedul, tapa turquesa, concha) ya se regalan como premio de los amigos (blocks/bots.js, GIFTS); en 1.1-6 conviene sumar más materiales y revisar que el orden de regalos siga teniendo sentido.
 - Aldea: gen.village() (gen.js) da { vx, vz, y, homes, slots, cells }; en la semilla 1 está en (77, 65), grano y = 28. Los amigos se guardan en save.villagers { met, follower, done, bp, bots }.
