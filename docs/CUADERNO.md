@@ -1,6 +1,6 @@
 ## Próxima tarea
 **EN PAUSA (2026-12-04 18:15): Diego lo está probando en el iPad. La tarea nocturna NO debe programar nada hasta que Diego diga que se sigue; solo terminar sin cambios y avisar en una frase.**
-V1.1 Noche 1.1-2: sin voz (bocadillos con iconos, sonidos y animaciones; voz apagada por defecto, opción en padres) y guías visuales (flechas, brillos, mano que señala). Ver docs/PLAN.md. Después 1.1-3 cámara desde fuera y 1.1-4 biomas.
+V1.1 Noche 1.1-2: más rápido (construir y carreras, Ian está acostumbrado), sin voz (bocadillos con iconos, sonidos y animaciones; voz apagada por defecto, opción en padres) y guías visuales (flechas, brillos, mano que señala). Ver docs/PLAN.md. Después 1.1-3 cámara desde fuera y 1.1-4 biomas.
 Notas para los biomas (ahora 1.1-4):
 - Todo en src/blocks/gen.js, dentro de createHomeGen: rellenar biome(x, z) (ruidos de temperatura y humedad, muy anchos) y hacer que land() y column() cambien altura, superficie y árboles por bioma. Leer antes docs/MUNDO.md.
 - La generación debe seguir siendo función pura de (x, z) (cada trozo solo, sin vecinos) y no tocar la isla (columnas 0..47) ni las barras de arena.
