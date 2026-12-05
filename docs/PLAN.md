@@ -57,23 +57,24 @@ Ideas base (para un niño de 6 años): los bloques básicos siguen siendo infini
 | 1.1-1 | Diseño y estructura: mundo mucho más grande por trozos (cargar/descargar alrededor del jugador), guardado de cambios por trozo, varios mundos (id de mundo) | O ✅ |
 | 1.1-2 ✅ | Más rápido (Diego 2026-12-05: Ian está acostumbrado a jugar): en construir, andar, girar la vista, picar y poner más ágiles (con botón de correr); en carreras, más velocidad desde el inicio (inicio ~7 m/s, máxima ~14) y aceleración más viva; el modo fácil sigue lento. Sin voz: la voz robótica se sustituye por bocadillos con iconos y dibujos (la mascota "habla" con dibujos), sonidos amables y animaciones; la voz queda apagada por defecto (se puede encender en la zona de padres). Guías visuales: flechas en el suelo y en el borde de la pantalla, brillos y una mano que señala qué tocar (p. ej. tocar la mascota → flecha hacia la plaza) | S |
 | 1.1-3 ✅ | Cámara desde fuera (tercera persona, estilo personajes de videojuego): se ve al personaje propio (dibujado por código, con colores a elegir) andando, saltando y picando; botón grande para cambiar entre "desde fuera" y "en primera persona"; la cámara no atraviesa paredes | S |
-| 1.1-4 | Biomas: pradera, bosque, desierto, nieve, bosque de setas, playa; montañas y ríos | S |
-| 1.1-5 | Materiales nuevos: carbón, hierro, oro, gema azul, cristal rosa, arena roja, nieve, hielo, cactus, arcilla, lana de colores (texturas por código) | S |
-| 1.1-6 | El pico: picar tarda según el material (con grietas y sonido); picos de madera, piedra, hierro y gema, cada uno más rápido; nunca se rompe | S |
-| 1.1-7 | Mochila de materiales con cantidades: picar da el material; los especiales se gastan al ponerlos, los básicos son infinitos | S |
-| 1.1-8 | Mesa de trabajo con iconos: recetas sencillas (pico, antorcha, puerta, cofre, cama, cristal…), se ve qué falta | S |
-| 1.1-9 | Cavar para encontrar materiales: al picar hacia abajo aparecen capas con minerales escondidos (más valiosos cuanto más hondo); cuevas bajo tierra y antorchas que iluminan | S |
-| 1.1-10 | Explorar el agua: nadar y bucear (sin ahogarse nunca, burbuja de aire que dura sin límite), fondo de lagos y mar con arena, algas, corales, conchas, perlas y cofres hundidos; se puede picar el fondo | S |
-| 1.1-11 | Puertas que se abren al tocarlas (madera, hierro, de colores), ventanas con marco y contraventanas que se abren, cristal de colores, escaleras, cofres para guardar cosas y camas | S |
-| 1.1-12 | Animales amables (ovejas, vaquitas, pollitos, peces) que pasean; dar de comer y que te sigan | S |
-| 1.1-13 | Revisión intermedia (rendimiento en iPad con el mundo grande) | O |
-| 1.1-14 | Día y noche suave (estrellas y luna; las antorchas lucen) y lluvia/nieve según el bioma | S |
-| 1.1-15 | Portales y primer submundo: el mundo subterráneo (cuevas enormes, lava que no hace daño, setas que brillan) | S |
-| 1.1-16 | Segundo submundo: islas en el cielo (nubes, cascadas, plumas para planear) | S |
-| 1.1-17 | Tercer submundo: la luna de bloques (gravedad baja, cráteres, rocas espaciales, vistas de la Tierra) | S |
-| 1.1-18 | La mascota acompaña en todos los mundos; encargos nuevos con los materiales nuevos | S |
-| 1.1-19 | Mapa sencillo y "volver a casa" con un botón; ayuda para encontrar materiales | S |
-| 1.1-20 | Sonidos, iconos, guías visuales y accesibilidad de todo lo nuevo | H |
-| 1.1-21 | Pruebas completas en tamaño iPad y arreglos | S |
-| 1.1-22 | Revisión final con el modelo potente | O |
+| 1.1-2 | Biomas: pradera, bosque, desierto, nieve, bosque de setas, playa; montañas y ríos | S |
+| 1.1-3 | Bots amigos (Diego 2026-12-05): aldea con 3-4 personajes propios que construyen solos, saludan, piden ayuda con bocadillos de dibujos, regalan materiales, enseñan sitios y uno puede acompañar y ayudar a construir; en las carreras 2-3 robots rivales amistosos que van al ritmo de Ian (a veces gana él, a veces ellos, nunca quitan nada) y celebran juntos. Sin enemigos | S |
+| 1.1-4 | Materiales nuevos: carbón, hierro, oro, gema azul, cristal rosa, arena roja, nieve, hielo, cactus, arcilla, lana de colores (texturas por código) | S |
+| 1.1-5 | El pico: picar tarda según el material (con grietas y sonido); picos de madera, piedra, hierro y gema, cada uno más rápido; nunca se rompe | S |
+| 1.1-6 | Mochila de materiales con cantidades: picar da el material; los especiales se gastan al ponerlos, los básicos son infinitos | S |
+| 1.1-7 | Mesa de trabajo con iconos: recetas sencillas (pico, antorcha, puerta, cofre, cama, cristal…), se ve qué falta | S |
+| 1.1-8 | Cavar para encontrar materiales: al picar hacia abajo aparecen capas con minerales escondidos (más valiosos cuanto más hondo); cuevas bajo tierra y antorchas que iluminan | S |
+| 1.1-9 | Explorar el agua: nadar y bucear (sin ahogarse nunca, burbuja de aire que dura sin límite), fondo de lagos y mar con arena, algas, corales, conchas, perlas y cofres hundidos; se puede picar el fondo | S |
+| 1.1-10 | Puertas que se abren al tocarlas (madera, hierro, de colores), ventanas con marco y contraventanas que se abren, cristal de colores, escaleras, cofres para guardar cosas y camas | S |
+| 1.1-11 | Animales amables (ovejas, vaquitas, pollitos, peces) que pasean; dar de comer y que te sigan | S |
+| 1.1-12 | Revisión intermedia (rendimiento en iPad con el mundo grande) | O |
+| 1.1-13 | Día y noche suave (estrellas y luna; las antorchas lucen) y lluvia/nieve según el bioma | S |
+| 1.1-14 | Portales y primer submundo: el mundo subterráneo (cuevas enormes, lava que no hace daño, setas que brillan) | S |
+| 1.1-15 | Segundo submundo: islas en el cielo (nubes, cascadas, plumas para planear) | S |
+| 1.1-16 | Tercer submundo: la luna de bloques (gravedad baja, cráteres, rocas espaciales, vistas de la Tierra) | S |
+| 1.1-17 | La mascota acompaña en todos los mundos; encargos nuevos con los materiales nuevos | S |
+| 1.1-18 | Mapa sencillo y "volver a casa" con un botón; ayuda para encontrar materiales | S |
+| 1.1-19 | Sonidos, iconos, guías visuales y accesibilidad de todo lo nuevo | H |
+| 1.1-20 | Pruebas completas en tamaño iPad y arreglos | S |
+| 1.1-21 | Revisión final con el modelo potente | O |
 | — | Diego prueba y da (o no) el visto bueno para la V1.2 | — |
