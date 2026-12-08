@@ -47,6 +47,7 @@ Diego quiere que puedan jugar hasta 4 niños a la vez, **cada uno en su iPad** (
 ---
 
 # Plan de la V1.1 — mundo de bloques mucho más completo (aprobado por Diego 2026-12-04)
+> **SUSTITUIDO el 2026-12-08** por el plan "Pequeña ciudad" (al final de este archivo). Hechas 1.1-1 a 1.1-6; el resto NO se hace salvo que Diego lo pida.
 Diego: "lo principal es mejorar [el juego de construcción], que sea muy completo: materiales, el pico, más submundos, más biomas. Prefiero que te centres en mejorar el juego de construcción que en ampliar a más juegos."
 No se añaden juegos nuevos. Carreras y plaza se quedan como están (solo arreglos). Estilo y nombres propios: nada copiado de Minecraft (texturas dibujadas por código o CC0).
 Reglas de siempre: iconos, dibujos y sonidos (sin voz por defecto, decisión de Diego 2026-12-05), botones ≥ 80 px, sin límites de tiempo, fallar no quita nada, sin red.
@@ -79,3 +80,24 @@ Ideas base (para un niño de 6 años): los bloques básicos siguen siendo infini
 | 1.1-23 | Pruebas completas en tamaño iPad y arreglos | S |
 | 1.1-24 | Revisión final con el modelo potente | O |
 | — | Diego prueba y da (o no) el visto bueno para la V1.2 | — |
+
+---
+
+# Plan "Pequeña ciudad" (aprobado por Diego 2026-12-08)
+Diego: "El juego es bastante aburrido, vamos a reconvertir los biomas a forma pequeña ciudad. Ian tendrá un terreno donde podrá construir su casa. Habrá carreteras, él tendrá una moto, un jeep y un helicóptero. Se le pueden asignar pequeñas misiones."
+Ritmo: una noche cada madrugada (Diego quiere que vaya rápido; Ian juega mucho y tiene soltura). Estilo y vehículos de diseño propio (bloques/low-poly por código), nada copiado.
+Se mantiene: personaje y cámara desde fuera, bloques y edición, bocadillos sin voz, flechas guía, amigos (bots.js), guardado por trozos, cohete y carreras a los planetas.
+Lo construido por Ian en el mundo de biomas NO se borra: ese mundo ('home') pasa a ser el "mundo libre", al que se llega con un botón.
+Nada hace daño: los coches y vehículos rebotan, no hay choques que quiten nada, sin límites de tiempo en misiones.
+
+| Noche | Tarea | Modelo |
+|---|---|---|
+| C-1 | Ciudad y parcela: mundo nuevo 'city' en worlds.js con su generador (llano, ~192x192 bloques, rodeado de bosque/agua como límite). Cuadrícula de calles de asfalto (bloque nuevo) con líneas y pasos de cebra, aceras, manzanas con edificios sencillos de bloques (casas de vecinos, tienda, gasolinera, parque de bomberos, plaza con fuente, parque con árboles), playa con puerto en un borde y una colina con caminos de tierra en otro. Parcela de Ian cerca del centro (unos 24x24, césped, valla, buzón, sitio para garaje) vacía para construir. Al entrar a construir se aparece en la parcela; botón 🏠 vuelve a la parcela; botón 🌲 lleva al "mundo libre" (biomas, lo de antes intacto). Flecha guía a la parcela. Comprobar rendimiento en tamaño iPad | S |
+| C-2 | Moto y garaje: moto de diseño propio por código; botón grande para subir/bajar; conducir con el joystick (acelera sola al empujar), cámara detrás, rápida y ágil en asfalto, más lenta en césped; no atraviesa edificios (rebota suave). Garaje en la parcela donde aparece la moto | S |
+| C-3 | Jeep: más alto, salta en la colina y por el campo, rampas; puede llevar a un amigo o a la mascota. Aparece en el garaje | S |
+| C-4 | Helicóptero: helipuerto en la parcela y en algunos tejados; botones grandes subir/bajar, el joystick lo mueve; aterriza en cualquier tejado o suelo plano; nunca se estrella (si suelta todo, baja despacio) | S |
+| C-5 | Misiones I: tablero con dibujos (en el buzón de la parcela); misiones cortas (llevar un paquete 📦 en moto, recoger troncos con el jeep, construir algo con fantasmas); flecha y anillo brillante en el destino; premios: piezas para la casa y colores de vehículos. Sin límite de tiempo | S |
+| C-6 | Vecinos y tráfico: los amigos de la aldea viven en la ciudad (cada uno en su casa) y piden misiones con bocadillos; coches sencillos que circulan por las calles y paran si estás delante; peatones que pasean. Nada hace daño | S |
+| C-7 | La casa: muebles como bloques especiales (cama, mesa, silla, sofá, tele, nevera, lámpara, estantería), puertas que se abren, ventanas con cristal, tejados en pendiente; plantillas de "casa rápida" con fantasmas para rellenar | S |
+| C-8 | Misiones II: rescatar un gatito de un tejado con el helicóptero, llevar a un vecino a la playa en jeep, carrera por las calles de la ciudad con los rivales amistosos (medallas para todos) | S |
+| C-9 | Revisión final con el modelo potente: rendimiento en iPad, pruebas completas, arreglos | O |

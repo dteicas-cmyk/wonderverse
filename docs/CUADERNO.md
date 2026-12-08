@@ -4,8 +4,10 @@
 - Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
 
 ## Próxima tarea
-V1.1 Noche 1.1-7: cuevas secretas en cada bioma y pulido de gráficos (pedido por Diego; ver docs/PLAN.md). Después 1.1-8 en adelante según el plan.
-Notas:
+PLAN NUEVO (Diego 2026-12-08): "Pequeña ciudad". Ver el final de docs/PLAN.md. El plan V1.1 de biomas queda sustituido: NO hacer 1.1-7 (cuevas).
+Hacer la Noche C-1: ciudad y parcela de Ian (mundo nuevo 'city'; el mundo de biomas 'home' se conserva intacto como "mundo libre").
+Pistas: añadir el mundo en src/blocks/worlds.js (WORLDS) con un generador como createHomeGen en gen.js ({ sea, spawn, fill(data, cx, cz) }), en un archivo nuevo src/blocks/city.js; bloques nuevos (asfalto, línea blanca, acera…) en world.js/textures.js como en 1.1-6; la aldea y los amigos (bots.js) pueden quedarse en 'home' por ahora (pasan a la ciudad en C-6).
+Notas de antes (V1.1, por si sirven):
 - Minerales ya sembrados en gen.js (ores()/clump(), después del bucle de columnas en fill): las cuevas de 1.1-7 pueden vaciar roca con noise3 y dejar a la vista vetas que ya existen; cristales de nieve pueden reutilizar B.ROSA o un bloque nuevo.
 - Hallazgos: src/blocks/finds.js (primer mineral picado → barra + fiesta). Si las cuevas traen cofres/fósiles, pueden usar el mismo patrón.
 - Pruebas de 1.1-6: /tmp/b6 (t1/t2 node, t3/t4 Playwright, puerto 9506); entrar con go('build') y __wvDebug (teleport, removeAt).
