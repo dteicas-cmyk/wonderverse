@@ -5,7 +5,8 @@ export const CS = 16, H = 64, CH = CS * CS * H; // CH = celdas de un trozo; índ
 export const SEA = 22; // nivel del mar del mundo de casa: el agua llega hasta y = SEA-1
 export const LIMIT = 30000; // nunca se generan trozos más allá (el mundo de casa acaba antes en mar abierto)
 export const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, LOG: 4, LEAVES: 5, SAND: 6, WATER: 7, PLANK: 8, BRICK: 9, GLASS: 10, FLOWER: 11, LIGHT: 12, FLOWER2: 13, CANDY: 14, MUSH: 15, PEARL: 16, CRYSTAL: 17, TEJADO: 18, BALDOSA: 19, FAROL: 20, QUESO: 21, HIELO: 22, SETA: 23,
-  NIEVE: 24, ARENAROJA: 25, ARENISCA: 26, CACTUS: 27, ABEDUL: 28, AGUJAS: 29, MUSGO: 30, MUSGO2: 31, TALLO: 32, TAPA: 33, SETITA: 34, MATORRAL: 35, PALMA: 36, PALMAS: 37, CONCHA: 38 }; // 24+: bloques de los biomas (Noche 1.1-4)
+  NIEVE: 24, ARENAROJA: 25, ARENISCA: 26, CACTUS: 27, ABEDUL: 28, AGUJAS: 29, MUSGO: 30, MUSGO2: 31, TALLO: 32, TAPA: 33, SETITA: 34, MATORRAL: 35, PALMA: 36, PALMAS: 37, CONCHA: 38,
+  CARBON: 39, HIERRO: 40, ORO: 41, GEMA: 42, ROSA: 43, ARCILLA: 44, LANA_ROJA: 45, LANA_NARANJA: 46, LANA_AMARILLA: 47, LANA_VERDE: 48, LANA_AZUL: 49, LANA_MORADA: 50, LANA_ROSA: 51, LANA_BLANCA: 52 }; // 39+: minerales, arcilla y lanas (Noche 1.1-6) // 24+: bloques de los biomas (Noche 1.1-4)
 // kind: 'opaque' cubo lleno · 'trans' semitransparente · 'cross' planta en X. tiles = [arriba, lados, abajo] (índices del atlas, ver textures.js)
 export const BLOCKS = [
   { name: 'aire', solid: false, kind: null },
@@ -48,6 +49,20 @@ export const BLOCKS = [
   { name: 'palmera', solid: true, kind: 'opaque', tiles: [4, 41, 4] },
   { name: 'palmas', solid: true, kind: 'opaque', tiles: [42, 42, 42] },
   { name: 'concha', solid: false, kind: 'cross', tiles: [43, 43, 43] },
+  { name: 'carbon', solid: true, kind: 'opaque', tiles: [46, 46, 46] },
+  { name: 'hierro', solid: true, kind: 'opaque', tiles: [47, 47, 47] },
+  { name: 'oro', solid: true, kind: 'opaque', tiles: [48, 48, 48] },
+  { name: 'gema azul', solid: true, kind: 'opaque', tiles: [49, 49, 49] },
+  { name: 'cristal rosa', solid: true, kind: 'opaque', tiles: [50, 50, 50] },
+  { name: 'arcilla', solid: true, kind: 'opaque', tiles: [51, 51, 51] },
+  { name: 'lana roja', solid: true, kind: 'opaque', tiles: [52, 52, 52] },
+  { name: 'lana naranja', solid: true, kind: 'opaque', tiles: [53, 53, 53] },
+  { name: 'lana amarilla', solid: true, kind: 'opaque', tiles: [54, 54, 54] },
+  { name: 'lana verde', solid: true, kind: 'opaque', tiles: [55, 55, 55] },
+  { name: 'lana azul', solid: true, kind: 'opaque', tiles: [56, 56, 56] },
+  { name: 'lana morada', solid: true, kind: 'opaque', tiles: [57, 57, 57] },
+  { name: 'lana rosa', solid: true, kind: 'opaque', tiles: [58, 58, 58] },
+  { name: 'lana blanca', solid: true, kind: 'opaque', tiles: [59, 59, 59] },
 ];
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));

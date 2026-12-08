@@ -15,7 +15,7 @@ const LOOKS = [
   { id: 'c', shirt: 3, hat: 0, hairC: 0xf2d36b, skinC: 0x8d5a3b, pants: 0x2f5a4a },
   { id: 'd', shirt: 2, hat: 1, hairC: 0x6b3d1f, skinC: 0xe8b48a, pants: 0x4a6b3a }, // el constructor
 ];
-const GIFTS = [B.NIEVE, B.ARENISCA, B.ARENAROJA, B.MUSGO, B.ABEDUL, B.TAPA, B.CONCHA]; // uno por petición cumplida, siempre en este orden
+const GIFTS = [B.NIEVE, B.LANA_ROJA, B.ARENISCA, B.LANA_AZUL, B.ARENAROJA, B.LANA_AMARILLA, B.MUSGO, B.LANA_VERDE, B.ABEDUL, B.LANA_MORADA, B.TAPA, B.LANA_ROSA, B.CONCHA, B.LANA_NARANJA, B.LANA_BLANCA]; // uno por petición cumplida, siempre en este orden
 const ASKS = [B.BRICK, B.PLANK, B.GLASS, B.STONE, B.LOG, B.SAND]; // lo que piden (todo está en la barra de bloques)
 const NUM = ['1️⃣', '2️⃣', '3️⃣', '4️⃣'];
 const ACTIVE = 48, TALK = 3.4, SPEED = 1.7;

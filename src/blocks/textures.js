@@ -1,6 +1,6 @@
-// Atlas de texturas dibujado por código: 4x12 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
+// Atlas de texturas dibujado por código: 4x16 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
 import * as THREE from '../vendor/three/three.module.js';
-export const TS = 16, N = 4, NR = 12; // N columnas, NR filas
+export const TS = 16, N = 4, NR = 16; // N columnas, NR filas
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -101,6 +101,76 @@ const PAINT = [
   // 45 musgo morado (lado)
   (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x8a5f78, 12)); for (let x = 0; x < TS; x++) { const d = 3 + (r() * 3 | 0); for (let y = 0; y < d; y++) p(x, y, base(y < 2 ? 0xb06ae0 : 0x8a4ec0, 10)); } for (let i = 0; i < 8; i++) p(r() * TS | 0, 7 + (r() * 9 | 0), base(0x6a4560, 8)); },
 ];
+
+// ---- Noche 1.1-6: minerales (46-49), cristal rosa (50), arcilla (51) y lanas (52-59) ----
+// Mineral: piedra de base (como el tile 3) con vetas gordas y bien visibles: manchas de 2-3 px con un borde más oscuro.
+function stoneBase(p, base, r) {
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x9aa3ae, 10));
+  for (let i = 0; i < 4; i++) p(r() * TS | 0, r() * TS | 0, base(0x768089, 6));
+}
+function ore(spots, main, edge, hi) {
+  return (p, base, r) => {
+    stoneBase(p, base, r);
+    for (const [cx, cy, w, h] of spots) {
+      for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) { // marco oscuro alrededor de la mancha
+        if (x >= 0 && x < w && y >= 0 && y < h) continue;
+        if ((x === -1 || x === w) && (y === -1 || y === h)) continue;
+        p(cx + x, cy + y, base(edge, 4));
+      }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) p(cx + x, cy + y, base(main, 10));
+      if (hi != null) p(cx, cy, [(hi >> 16) & 255, (hi >> 8) & 255, hi & 255]); // brillo
+    }
+  };
+}
+const SPOTS = [[2, 2, 3, 2], [9, 1, 2, 3], [5, 8, 3, 3], [11, 10, 3, 2], [1, 11, 2, 2]];
+const SPOTS2 = [[3, 2, 3, 3], [10, 3, 3, 2], [2, 9, 3, 2], [8, 10, 3, 3]];
+PAINT.push(
+  // 46 carbón: grumos negros-azulados con brillito
+  ore(SPOTS, 0x2b2d33, 0x1a1b20, 0x6d7280),
+  // 47 hierro: motas beige/melocotón
+  ore(SPOTS2, 0xe6b894, 0xa77a5a, 0xfff0e0),
+  // 48 oro: amarillo vivo con punto blanco
+  ore(SPOTS, 0xffd21f, 0xb8860b, 0xffffff),
+  // 49 gema azul: diamantes cian con brillo
+  (p, base, r) => {
+    stoneBase(p, base, r);
+    for (const [cx, cy, s] of [[4, 4, 3], [11, 5, 2], [7, 11, 3], [13, 12, 2]]) {
+      for (let y = -s; y <= s; y++) for (let x = -s; x <= s; x++) {
+        const d = Math.abs(x) + Math.abs(y); if (d > s) continue;
+        p(cx + x, cy + y, base(d === s ? 0x1f6fd6 : d >= s - 1 ? 0x2fa8f5 : 0x6fe0ff, 6));
+      }
+      p(cx - 1, cy - 1, [255, 255, 255]);
+    }
+  },
+  // 50 cristal rosa: facetas rosas con brillo (cuadrícula de rombos)
+  (p, base) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+      const u = (x + y) % 8, v = (x - y + 16) % 8, d = Math.min(u, 8 - u, v, 8 - v);
+      p(x, y, base(d === 0 ? 0xc2438a : d === 1 ? 0xf06cb6 : d === 2 ? 0xff9fd2 : 0xffc6e6, 4));
+    }
+    for (const [x, y] of [[3, 3], [4, 3], [3, 4], [11, 7], [12, 7], [7, 12], [8, 12]]) p(x, y, [255, 255, 255]);
+  },
+  // 51 arcilla: gris azulado liso con vetas suaves
+  (p, base, r) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base((y + (x >> 3)) % 5 === 0 ? 0x8a9bb0 : 0xa3b3c6, 4));
+    for (let i = 0; i < 6; i++) p(r() * TS | 0, r() * TS | 0, base(0xb9c8d8, 3));
+  },
+);
+// Lana: color suave con un tejido blando (cuadritos de 2 px que alternan de brillo) y rizos más claros.
+const wool = (c, light, dark) => (p, base, r) => {
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base((((x >> 1) + (y >> 1)) & 1) ? c : light, 4));
+  for (let i = 0; i < 7; i++) { const x = r() * 14 | 0, y = r() * 14 | 0; p(x, y, base(dark, 4)); p(x + 1, y + 1, base(dark, 4)); p(x + 1, y, base(light, 3)); }
+};
+PAINT.push(
+  wool(0xe8453c, 0xf26f66, 0xb02e28), // 52 roja
+  wool(0xff9a2e, 0xffb561, 0xcc7416), // 53 naranja
+  wool(0xffd23f, 0xffe27a, 0xd1a419), // 54 amarilla
+  wool(0x4cc65a, 0x78dc83, 0x2f9a3c), // 55 verde
+  wool(0x3d8bff, 0x6ba8ff, 0x2565cc), // 56 azul
+  wool(0x9a5cf0, 0xb88af6, 0x7439c2), // 57 morada
+  wool(0xff7fb5, 0xff9fc9, 0xd45a90), // 58 rosa
+  wool(0xf4f1ea, 0xffffff, 0xcfcac0), // 59 blanca
+);
 
 export function createAtlas() {
   const cv = document.createElement('canvas');

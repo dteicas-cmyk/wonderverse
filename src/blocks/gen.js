@@ -279,6 +279,56 @@ export function createHomeGen(seed = 1) {
     return { x, z, h: c.top, th, kind, cap: hash(gx, gz, s + 16) < .5 ? B.SETA : B.TAPA };
   }
 
+  // ---- Minerales (Noche 1.1-6): grumos pequeños (7 o 19 bloques) que sustituyen piedra. Cada celda de 4x4x4 (alineada con el trozo: el grumo
+  // nunca sale de su celda ni de su trozo) tira un hash; el tipo depende de la profundidad bajo la superficie de la columna.
+  // Más una pasada en superficie: grumos a la vista en la piedra de las montañas, cristal rosa en piedra y nieve, y vetas en el lecho de los ríos.
+  function clump(data, x0, z0, lx, y, lz, id, big, allow) {
+    for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (dx * dx + dy * dy + dz * dz > (big ? 2 : 1)) continue;
+      const yy = y + dy; if (yy < 2 || yy >= H) continue;
+      const i = (lx + dx) | ((lz + dz) << 4) | (yy << 8), b = data[i];
+      if (b === B.STONE || (allow && allow.includes(b))) data[i] = id;
+    }
+  }
+  const SNOWY = [B.NIEVE, B.DIRT], SANDY = [B.SAND];
+  function ores(data, x0, z0) {
+    const gx = x0 >> 2, gz = z0 >> 2;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const cgx = gx + i, cgz = gz + j;
+      for (let gy = 0; gy < 16; gy++) {
+        const key = cgz * 16 + gy, u = hash(cgx, key, s + 300);
+        if (u > .2) continue;
+        const k = (hash(cgx, key, s + 301) * 8) | 0, lx = i * 4 + 1 + (k & 1), lz = j * 4 + 1 + ((k >> 1) & 1), y = gy * 4 + 1 + (k >> 2);
+        const c = cols[lx | (lz << 4)]; if (!c) continue;
+        const d = c.top - y; if (d < 3) continue;
+        const big = hash(cgx, key, s + 302) < .5;
+        let id = 0, a = u;
+        if (d <= 18) { if (a < .12) id = B.CARBON; a -= .12; }
+        if (!id && d >= 7 && d <= 28) { if (a >= 0 && a < .08) id = B.HIERRO; a -= .08; }
+        if (!id && d >= 14) { const po = .03 + Math.min(.04, (d - 14) * .002); if (a >= 0 && a < po) id = B.ORO; a -= po; }
+        if (!id && d >= 18 && a >= 0 && a < .012) id = B.GEMA;
+        if (id) clump(data, x0, z0, lx, y, lz, id, big, null);
+      }
+      // superficie
+      const u2 = hash(cgx, cgz, s + 310); if (u2 > .3) continue;
+      const k2 = (hash(cgx, cgz, s + 311) * 4) | 0, lx = i * 4 + 1 + (k2 & 1), lz = j * 4 + 1 + (k2 >> 1), c = cols[lx | (lz << 4)];
+      if (!c) continue;
+      const V = village(); if (V && inVil(V, x0 + lx, z0 + lz, 6)) continue;
+      const top = c.top;
+      if (c.surf === B.STONE && top >= SEA) {
+        if (u2 < .08) clump(data, x0, z0, lx, top - 1, lz, B.CARBON, true, null);
+        else if (u2 < .14) clump(data, x0, z0, lx, top - 1, lz, B.HIERRO, true, null);
+        else if (u2 < .17) clump(data, x0, z0, lx, top - 1, lz, B.ORO, false, null);
+        else if (u2 < .24) clump(data, x0, z0, lx, top, lz, B.ROSA, false, SNOWY);
+      } else if (c.surf === B.NIEVE && top > SEA + 4) { if (u2 < .08) clump(data, x0, z0, lx, top, lz, B.ROSA, false, SNOWY); }
+      else if (c.rf > .3 && top < SEA && c.surf === B.SAND) {
+        if (u2 < .12) clump(data, x0, z0, lx, top, lz, B.CARBON, false, SANDY);
+        else if (u2 < .2) clump(data, x0, z0, lx, top, lz, B.HIERRO, false, SANDY);
+        else if (u2 < .22) clump(data, x0, z0, lx, top, lz, B.ORO, false, SANDY);
+      }
+    }
+  }
+
   const cols = new Array(CS * CS);
   // Rellena un trozo (data: Uint8Array de CH, índice lx + 16*lz + 256*y). Solo escribe lo que no es aire.
   function fill(data, cx, cz) {
@@ -298,7 +348,12 @@ export function createHomeGen(seed = 1) {
       for (let y = 0; y <= top; y++) data[col | (y << 8)] = y === top ? surf : y >= top - 3 ? sub : B.STONE;
       for (let y = top + 1; y < SEA; y++) data[col | (y << 8)] = B.WATER;
       if (c.bio === 'nieve' && top < SEA - 1) data[col | ((SEA - 1) << 8)] = B.HIELO; // los lagos de la nieve están helados
+      // Arcilla: manchas en los fondos de ríos y bajíos de lagos y mar (lejos de la isla), en vez de arena.
+      if (surf === B.SAND && top < SEA && top >= SEA - 5 && !c.bar && (Math.abs(x + .5 - ISLAND.cx) > 70 || Math.abs(z + .5 - ISLAND.cz) > 70) && noise(x * .11, z * .11, s + 320) > .6) {
+        data[col | (top << 8)] = B.ARCILLA; data[col | ((top - 1) << 8)] = B.ARCILLA;
+      }
     }
+    ores(data, x0, z0);
     // Árboles cuyo tronco u hojas caen en este trozo (hojas solo donde hay aire).
     const gx0 = Math.floor((x0 - 3) / TG), gx1 = Math.floor((x0 + CS + 2) / TG), gz0 = Math.floor((z0 - 3) / TG), gz1 = Math.floor((z0 + CS + 2) / TG);
     const put = (x, y, z, id, onlyAir) => {

@@ -4,11 +4,11 @@
 - Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
 
 ## Próxima tarea
-V1.1 Noche 1.1-6: materiales nuevos (después, 1.1-7: cuevas secretas en cada bioma y pulido de gráficos, pedido por Diego) (ver docs/PLAN.md). Después 1.1-7 en adelante según el plan.
+V1.1 Noche 1.1-7: cuevas secretas en cada bioma y pulido de gráficos (pedido por Diego; ver docs/PLAN.md). Después 1.1-8 en adelante según el plan.
 Notas:
-- Los bloques de la aldea (nieve, arenisca, arena roja, musgo, abedul, tapa turquesa, concha) ya se regalan como premio de los amigos (blocks/bots.js, GIFTS); en 1.1-6 conviene sumar más materiales y revisar que el orden de regalos siga teniendo sentido.
-- Aldea: gen.village() (gen.js) da { vx, vz, y, homes, slots, cells }; en la semilla 1 está en (77, 65), grano y = 28. Los amigos se guardan en save.villagers { met, follower, done, bp, bots }.
-- Pruebas: scratchpad b5/ (t2.js carreras con simulación, t3.js aldea, t5.js capturas; puerto 9505).
+- Minerales ya sembrados en gen.js (ores()/clump(), después del bucle de columnas en fill): las cuevas de 1.1-7 pueden vaciar roca con noise3 y dejar a la vista vetas que ya existen; cristales de nieve pueden reutilizar B.ROSA o un bloque nuevo.
+- Hallazgos: src/blocks/finds.js (primer mineral picado → barra + fiesta). Si las cuevas traen cofres/fósiles, pueden usar el mismo patrón.
+- Pruebas de 1.1-6: /tmp/b6 (t1/t2 node, t3/t4 Playwright, puerto 9506); entrar con go('build') y __wvDebug (teleport, removeAt).
 Pendiente de noches anteriores:
 - Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
 - La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, desde la Noche 20 la escena se vuelve a montar sola (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
@@ -17,6 +17,14 @@ Pendiente de noches anteriores:
 - Noche 18: la voz de iOS (es-ES) no se ha oído en pruebas automáticas; comprobar en el iPad real que la voz suena tras el primer toque y que la voz elegida es la correcta.
 
 ## Historial
+### 2026-12-08 · V1.1 Noche 1.1-6 · Materiales nuevos
+- 14 bloques nuevos (ids 39-52, tiles 46-59; el atlas pasa a 4x16): carbón, hierro, oro, gema azul, cristal rosa, arcilla y lana de 8 colores (roja, naranja, amarilla, verde, azul, morada, rosa, blanca). Texturas por código: minerales = piedra con motas grandes y vivas; lana con tejido suave.
+- Generación (gen.js, ores()/clump()): vetas de 7 o 19 bloques bajo tierra según profundidad (carbón cerca de la superficie, hierro medio, oro más hondo, gema lo más hondo y raro); vetas a la vista en caras de montaña (también cristal rosa en zonas altas nevadas) y en lechos de río; arcilla en manchas bajo el agua poco honda a más de 70 bloques de la isla. Isla idéntica (0 bloques distintos en columnas 0..47); fuera de ella solo cambian minerales/arcilla. Por 100 trozos: carbón 6505, hierro 4196, oro 1154, gema 302, rosa 93, arcilla 240. Trozo: 0,25 ms (antes 0,18).
+- Picar por primera vez un mineral, cristal rosa o arcilla lo desbloquea: icono grande que salta, brillitos y sonido de fiesta, y entra en la barra (src/blocks/finds.js, solo mundo de casa).
+- Lana: los amigos de la aldea la regalan, intercalada con los regalos de antes (nieve, lana roja, arenisca, lana azul…).
+- sw.js a wv-1.1.6 (+ finds.js). Pruebas 1180x820 táctil: 0 errores de consola, 0 peticiones fallidas; desbloqueo persiste tras recargar.
+- Problemas/pendiente: las vetas a la vista más vistosas están en montañas lejanas (200+ bloques); cerca de casa hay que cavar unos bloques para dar con carbón. El cristal rosa es opaco (no translúcido). Sin comprobar en iPad real.
+
 ### 2026-12-05 · V1.1 Noche 5 · Bots amigos
 - Aldea ("aldea" en gen.js, village()): claro llano de pradera a ~30-45 bloques de la isla (con la semilla 1, centro en x=77, z=65, al este-sureste de la isla). Casitas de ladrillo/madera con puerta y ventanas, plaza de piedra con pozo, caminos de tierra, farolillos, flores y un solar para construir. El terreno se aplana en column() y la aldea se pone en fill(); los cambios del jugador siempre ganan.
 - Cuatro amigos (src/blocks/bots.js) con el cuerpo de avatar.js (pelo, piel, camiseta y gorro propios; avatar.js ahora acepta hairC/skinC/pants y los gestos wave/face). Pasean, saludan al acercarse (3,4 bloques, bocadillo 👋😊) y piden N bloques (bocadillo con dibujo del bloque, número y ❓) con bloques fantasma; al cumplirlo regalan un bloque nuevo (save.unlocked, barra de bloques). Tocar a un amigo hace lo mismo. Botón grande 👣/🏠 (100 px) para que uno acompañe al niño o vuelva a casa. Si se atascan, vuelven a casa sin ruido. Solo se mueven cerca (< 48 bloques) o si acompañan. Flecha 🏘️ en el borde hasta conocer a alguien.

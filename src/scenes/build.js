@@ -17,6 +17,7 @@ import { createHotbar, createUndo } from '../blocks/hotbar.js';
 import { createCollect } from '../blocks/collect.js';
 import { createJobs } from '../blocks/jobsui.js';
 import { createBots } from '../blocks/bots.js';
+import { createFinds } from '../blocks/finds.js';
 import { surface } from '../blocks/jobs.js';
 import { createAvatar } from '../blocks/avatar.js';
 import { createAvatarUI } from '../blocks/avatarui.js';
@@ -24,7 +25,7 @@ import { createAvatarUI } from '../blocks/avatarui.js';
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
 const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
 let BAR = BASE_BAR; // se le suman los bloques especiales desbloqueados en el jardín
-const VOICE = { [B.GRASS]: 'hierba', [B.DIRT]: 'tierra', [B.STONE]: 'piedra', [B.LOG]: 'tronco', [B.PLANK]: 'madera', [B.BRICK]: 'ladrillo', [B.GLASS]: 'cristal', [B.SAND]: 'arena', [B.LEAVES]: 'hojas', [B.FLOWER]: 'flores', [B.LIGHT]: 'luz', [B.WATER]: 'agua', [B.CANDY]: 'caramelo', [B.MUSH]: 'hongo', [B.PEARL]: 'nácar', [B.CRYSTAL]: 'cristal mágico', [B.TEJADO]: 'tejado', [B.BALDOSA]: 'baldosa', [B.FAROL]: 'farol', [B.QUESO]: 'queso', [B.HIELO]: 'hielo', [B.SETA]: 'seta', [B.NIEVE]: 'nieve', [B.ARENAROJA]: 'arena roja', [B.ARENISCA]: 'arenisca', [B.CACTUS]: 'cactus', [B.ABEDUL]: 'abedul', [B.AGUJAS]: 'agujas', [B.MUSGO]: 'musgo', [B.MUSGO2]: 'musgo morado', [B.TALLO]: 'tallo', [B.TAPA]: 'tapa', [B.PALMA]: 'palmera', [B.PALMAS]: 'palmas', [B.CONCHA]: 'concha' };
+const VOICE = { [B.GRASS]: 'hierba', [B.DIRT]: 'tierra', [B.STONE]: 'piedra', [B.LOG]: 'tronco', [B.PLANK]: 'madera', [B.BRICK]: 'ladrillo', [B.GLASS]: 'cristal', [B.SAND]: 'arena', [B.LEAVES]: 'hojas', [B.FLOWER]: 'flores', [B.LIGHT]: 'luz', [B.WATER]: 'agua', [B.CANDY]: 'caramelo', [B.MUSH]: 'hongo', [B.PEARL]: 'nácar', [B.CRYSTAL]: 'cristal mágico', [B.TEJADO]: 'tejado', [B.BALDOSA]: 'baldosa', [B.FAROL]: 'farol', [B.QUESO]: 'queso', [B.HIELO]: 'hielo', [B.SETA]: 'seta', [B.NIEVE]: 'nieve', [B.ARENAROJA]: 'arena roja', [B.ARENISCA]: 'arenisca', [B.CACTUS]: 'cactus', [B.ABEDUL]: 'abedul', [B.AGUJAS]: 'agujas', [B.MUSGO]: 'musgo', [B.MUSGO2]: 'musgo morado', [B.TALLO]: 'tallo', [B.TAPA]: 'tapa', [B.PALMA]: 'palmera', [B.PALMAS]: 'palmas', [B.CONCHA]: 'concha', [B.CARBON]: 'carbón', [B.HIERRO]: 'hierro', [B.ORO]: 'oro', [B.GEMA]: 'gema azul', [B.ROSA]: 'cristal rosa', [B.ARCILLA]: 'arcilla', [B.LANA_ROJA]: 'lana roja', [B.LANA_NARANJA]: 'lana naranja', [B.LANA_AMARILLA]: 'lana amarilla', [B.LANA_VERDE]: 'lana verde', [B.LANA_AZUL]: 'lana azul', [B.LANA_MORADA]: 'lana morada', [B.LANA_ROSA]: 'lana rosa', [B.LANA_BLANCA]: 'lana blanca' };
 let selected = B.PLANK, onSelected = null;
 export const getSelected = () => selected;
 export function setSelected(id) { if (id === B.FLOWER2) id = B.FLOWER; if (BAR.includes(id)) { selected = id; onSelected?.(); } }
@@ -155,6 +156,7 @@ export function mount(root, params = {}) {
     const jobs = garden || worldId !== 'home' ? { update() {}, dispose() {}, sync() {}, onPlace() {}, onRemove() {}, onSelect() {}, job: null } : createJobs({ scene, world, camera, player, host, atlas, save, say, sfx, parts, hotbar, getSelected, setSelected, voice: VOICE });
     // Amigos de la aldea (Noche 1.1-5): solo en el mundo de casa al construir
     const bots = garden || worldId !== 'home' ? null : createBots({ scene, world, camera, player, host, atlas, save, say, sfx, parts, hotbar, easy });
+    const finds = garden || worldId !== 'home' ? null : createFinds({ host, atlas, save, sfx, hotbar }); // primer mineral picado: se desbloquea
     onSelected = () => { paintSel(); hotbar.select(selected); jobs.onSelect(); }; onSelected(); refreshUndo();
 
     function doRemove() {
@@ -163,7 +165,7 @@ export function mount(root, params = {}) {
       edits.begin(); const id = edits.remove(hit.x, hit.y, hit.z); edits.commit(); refreshUndo();
       parts.burst(hit.x, hit.y, hit.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing();
       setSelected(id); // lo quitado es lo próximo que se pone (si está en la barra)
-      jobs.onRemove(); return true;
+      jobs.onRemove(); finds?.onRemove(id); return true;
     }
     function doPlace() {
       if (garden) return false;
@@ -207,7 +209,7 @@ export function mount(root, params = {}) {
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
     window.__wvDebug = { player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
-      removeAt(x, y, z) { ensureAt(x, z); edits.begin(); edits.remove(x, y, z); edits.commit(); jobs.onRemove(); },
+      removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
       teleport(x, z, yaw) { world.ensureAround(x, z, 1); const y = surface(world, Math.floor(x), Math.floor(z)); player.x = Math.floor(x) + .5; player.z = Math.floor(z) + .5; player.y = (y < 0 ? world.sea : y + 1) + .01; player.vy = 0; if (yaw != null) player.yaw = yaw; persist(true); } };
     const stats = window.__wvStats = { fps: 0, drawCalls: 0, triangles: 0, chunks: 0, meshes: 0, geometries: 0, worstFrameMs: 0, longFrames: 0, streamMs: 0 };
@@ -292,7 +294,7 @@ export function mount(root, params = {}) {
 
     return () => {
       dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      avUI.dispose(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      avUI.dispose(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };
