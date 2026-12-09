@@ -1,15 +1,18 @@
 // Los mundos del juego (ver docs/MUNDO.md). Cada mundo tiene su id, su semilla, su generador, sus colores de cielo,
 // sus cambios guardados (blocks/store.js) y su posición del jugador (save.worlds[id].pos).
-// Hoy solo existe 'home' (la isla y el paisaje de alrededor). Los submundos llegarán en la V1.1:
+// Hoy hay 'home' (la isla y el paisaje de alrededor: el "mundo libre") y 'city' (la ciudad, desde la Noche C-1). Los submundos llegarán en la V1.1:
 //   'under' (mundo subterráneo, Noche 1.1-12), 'sky' (islas en el cielo, 1.1-13), 'moon' (luna de bloques, 1.1-14).
 // Para añadir uno: escribir su generador (como createHomeGen en gen.js: { sea, spawn, fill(data, cx, cz) }) y una entrada aquí.
 import { World, BLOCKS, ckey } from './world.js';
 import { createHomeGen } from './gen.js';
+import { createCityGen, PLOT } from './city.js';
 import * as store from './store.js';
 import * as save from '../core/save.js';
 
 export const WORLDS = {
   home: { seed: 1, make: createHomeGen, sky: { horizon: 0xcfeaf6, zenith: 0x4d9fe3 }, radius: 5 },
+  // Ciudad pequeña (Noche C-1): llana, calles, parcela de Ian. Siempre se entra en la parcela (resume: false).
+  city: { seed: 2, make: createCityGen, sky: { horizon: 0xd6ecf7, zenith: 0x5aa8e8 }, radius: 5, resume: false, plot: { x: (PLOT.x0 + PLOT.x1 + 1) / 2, z: (PLOT.z0 + PLOT.z1 + 1) / 2 } },
 };
 const gens = new Map(); // un generador por mundo (la isla se calcula una sola vez)
 

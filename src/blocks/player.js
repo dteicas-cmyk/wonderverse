@@ -12,7 +12,7 @@ export class Player {
     const q = nearSafe && this.safe, ok = q && !this.hit(q.x, q.y, q.z) && this.world.solidAt(Math.floor(q.x), Math.floor(q.y) - 1, Math.floor(q.z));
     const s = ok ? q : this.world.spawn;
     this.x = s.x; this.y = s.y; this.z = s.z; this.vy = 0; this.stepOff = 0;
-    if (!ok) { this.yaw = 0; this.pitch = -.12; } // yaw 0 mira al norte (-z)
+    if (!ok) { this.yaw = s.yaw ?? 0; this.pitch = -.12; } // yaw 0 mira al norte (-z)
     this.onGround = false; this.coyote = 0; this.waterT = 0;
     if (!nearSafe) this.safe = null;
   }

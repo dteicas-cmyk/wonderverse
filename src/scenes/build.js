@@ -1,7 +1,7 @@
 // Zona de construcción: mundo de bloques en primera persona, grande y por trozos (ver docs/MUNDO.md).
 // El mundo se genera y se dibuja poco a poco alrededor del jugador; cada cambio se guarda solo (blocks/store.js).
 import * as THREE from '../vendor/three/three.module.js';
-import { el, backBtn, saveBadge } from '../core/ui.js';
+import { el, backBtn, saveBadge, edgeArrow } from '../core/ui.js';
 import { go, watchGL } from '../core/router.js';
 import { say, sfx } from '../core/audio.js';
 import * as save from '../core/save.js';
@@ -25,7 +25,7 @@ import { createAvatarUI } from '../blocks/avatarui.js';
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
 const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
 let BAR = BASE_BAR; // se le suman los bloques especiales desbloqueados en el jardín
-const VOICE = { [B.GRASS]: 'hierba', [B.DIRT]: 'tierra', [B.STONE]: 'piedra', [B.LOG]: 'tronco', [B.PLANK]: 'madera', [B.BRICK]: 'ladrillo', [B.GLASS]: 'cristal', [B.SAND]: 'arena', [B.LEAVES]: 'hojas', [B.FLOWER]: 'flores', [B.LIGHT]: 'luz', [B.WATER]: 'agua', [B.CANDY]: 'caramelo', [B.MUSH]: 'hongo', [B.PEARL]: 'nácar', [B.CRYSTAL]: 'cristal mágico', [B.TEJADO]: 'tejado', [B.BALDOSA]: 'baldosa', [B.FAROL]: 'farol', [B.QUESO]: 'queso', [B.HIELO]: 'hielo', [B.SETA]: 'seta', [B.NIEVE]: 'nieve', [B.ARENAROJA]: 'arena roja', [B.ARENISCA]: 'arenisca', [B.CACTUS]: 'cactus', [B.ABEDUL]: 'abedul', [B.AGUJAS]: 'agujas', [B.MUSGO]: 'musgo', [B.MUSGO2]: 'musgo morado', [B.TALLO]: 'tallo', [B.TAPA]: 'tapa', [B.PALMA]: 'palmera', [B.PALMAS]: 'palmas', [B.CONCHA]: 'concha', [B.CARBON]: 'carbón', [B.HIERRO]: 'hierro', [B.ORO]: 'oro', [B.GEMA]: 'gema azul', [B.ROSA]: 'cristal rosa', [B.ARCILLA]: 'arcilla', [B.LANA_ROJA]: 'lana roja', [B.LANA_NARANJA]: 'lana naranja', [B.LANA_AMARILLA]: 'lana amarilla', [B.LANA_VERDE]: 'lana verde', [B.LANA_AZUL]: 'lana azul', [B.LANA_MORADA]: 'lana morada', [B.LANA_ROSA]: 'lana rosa', [B.LANA_BLANCA]: 'lana blanca' };
+const VOICE = { [B.GRASS]: 'hierba', [B.DIRT]: 'tierra', [B.STONE]: 'piedra', [B.LOG]: 'tronco', [B.PLANK]: 'madera', [B.BRICK]: 'ladrillo', [B.GLASS]: 'cristal', [B.SAND]: 'arena', [B.LEAVES]: 'hojas', [B.FLOWER]: 'flores', [B.LIGHT]: 'luz', [B.WATER]: 'agua', [B.CANDY]: 'caramelo', [B.MUSH]: 'hongo', [B.PEARL]: 'nácar', [B.CRYSTAL]: 'cristal mágico', [B.TEJADO]: 'tejado', [B.BALDOSA]: 'baldosa', [B.FAROL]: 'farol', [B.QUESO]: 'queso', [B.HIELO]: 'hielo', [B.SETA]: 'seta', [B.NIEVE]: 'nieve', [B.ARENAROJA]: 'arena roja', [B.ARENISCA]: 'arenisca', [B.CACTUS]: 'cactus', [B.ABEDUL]: 'abedul', [B.AGUJAS]: 'agujas', [B.MUSGO]: 'musgo', [B.MUSGO2]: 'musgo morado', [B.TALLO]: 'tallo', [B.TAPA]: 'tapa', [B.PALMA]: 'palmera', [B.PALMAS]: 'palmas', [B.CONCHA]: 'concha', [B.CARBON]: 'carbón', [B.HIERRO]: 'hierro', [B.ORO]: 'oro', [B.GEMA]: 'gema azul', [B.ROSA]: 'cristal rosa', [B.ARCILLA]: 'arcilla', [B.LANA_ROJA]: 'lana roja', [B.LANA_NARANJA]: 'lana naranja', [B.LANA_AMARILLA]: 'lana amarilla', [B.LANA_VERDE]: 'lana verde', [B.LANA_AZUL]: 'lana azul', [B.LANA_MORADA]: 'lana morada', [B.LANA_ROSA]: 'lana rosa', [B.LANA_BLANCA]: 'lana blanca', [B.ASFALTO]: 'asfalto', [B.LINEA]: 'línea blanca', [B.ACERA]: 'acera' };
 let selected = B.PLANK, onSelected = null;
 export const getSelected = () => selected;
 export function setSelected(id) { if (id === B.FLOWER2) id = B.FLOWER; if (BAR.includes(id)) { selected = id; onSelected?.(); } }
@@ -35,11 +35,14 @@ const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255)
 const BTN = 'position:absolute;right:50px;width:108px;height:108px;border-radius:50%;border:5px solid rgba(255,255,255,.88);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s';
 // Vista desde fuera: la cámara va detrás y un poco por encima del personaje, algo hacia un hombro (así la mira no tapa al personaje).
 const CAM_DIST = 4, SHOULDER = .5, CAM_PAD = .25;
+const GY_PLOT = 28; // altura (y) del punto al que apunta la flecha de la parcela
 const CUBE = 'M32 8 54 20 54 44 32 56 10 44 10 20Z';
 
 export function mount(root, params = {}) {
   const garden = params.mode === 'garden'; // jardín: mismo mundo de casa, pero se recoge en vez de construir
-  const worldId = garden || !WORLDS[params.world] ? 'home' : params.world, def = WORLDS[worldId];
+  // Mundo: el jardín usa el de casa; si no, el pedido, o el último en el que se estuvo (save.build.world); por defecto la ciudad.
+  const worldId = garden ? 'home' : WORLDS[params.world] ? params.world : WORLDS[save.get().build?.world] ? save.get().build.world : 'city', def = WORLDS[worldId];
+  if (!garden && save.get().build?.world !== worldId) save.update(s => { s.build.world = worldId; });
   const HORIZON = def.sky.horizon, ZENITH = def.sky.zenith, R = def.radius;
   BAR = [...BASE_BAR, ...(save.get().unlocked || []).filter(id => VOICE[id] && !BASE_BAR.includes(id))];
   root.style.cssText = `position:absolute;inset:0;overflow:hidden;background:${hex(HORIZON)};touch-action:none`;
@@ -99,7 +102,7 @@ export function mount(root, params = {}) {
     const edits = new Edits(world);
     const view = new ChunkView(world, scene, matO, matT, R);
     // Dónde empieza: donde lo dejó (si el sitio es válido) o en la salida de la isla.
-    const pos = save.get().worlds?.[worldId]?.pos;
+    const pos = def.resume === false ? null : save.get().worlds?.[worldId]?.pos; // la ciudad siempre empieza en la parcela
     const posOk = pos && [pos.x, pos.y, pos.z, pos.yaw, pos.pitch].every(Number.isFinite) && Math.abs(pos.x) < LIMIT - 64 && Math.abs(pos.z) < LIMIT - 64 && pos.y > 0 && pos.y < H - 2;
     world.ensureAround(world.spawn.x, world.spawn.z, 1);
     if (garden) for (let cz = 0; cz < 3; cz++) for (let cx = 0; cx < 3; cx++) world.ensure(cx, cz); // la isla entera (cosas del jardín)
@@ -145,6 +148,26 @@ export function mount(root, params = {}) {
       const c = BLOCK_COLOR[selected] ?? 0xc8934f;
       putBtn.querySelector('#cT').setAttribute('fill', shade(c, 1)); putBtn.querySelector('#cL').setAttribute('fill', shade(c, .78)); putBtn.querySelector('#cR').setAttribute('fill', shade(c, .6));
     };
+    // Un toque = una acción; en el mundo no hace nada (solo los botones actúan).
+    const press = (b, fn) => {
+      b.addEventListener('pointerdown', e => { e.preventDefault(); b.style.transform = 'translateY(6px)'; fn(); });
+      const up = () => { b.style.transform = ''; };
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+    };
+    // Botones de mundo (solo iconos, a la izquierda bajo los del personaje): 🏠 a la parcela, 🌲 al mundo libre o 🏙️ de vuelta a la ciudad.
+    const city = worldId === 'city', worldBtns = [];
+    const toPlot = () => { // vuelve a la parcela (en el mundo libre, abre la ciudad)
+      if (!city) { sfx('tap'); go('build', { world: 'city' }); return; }
+      const s = world.spawn; world.ensureAround(s.x, s.z, 1); Object.assign(player, { x: s.x, y: s.y + .01, z: s.z, vy: 0, yaw: s.yaw ?? 0, pitch: -.12, stepOff: 0 }); avatar.snap(player.yaw); camF = 0; sfx('tap');
+    };
+    if (!garden) {
+      const wb = (icon, label, top, fn) => { const b = el('button', { ariaLabel: label, innerHTML: `<span style="font-size:56px;line-height:1;pointer-events:none">${icon}</span>` }); b.style.cssText = `position:absolute;left:20px;top:${top}px;width:92px;height:92px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#fff8dc,#ffe29a);box-shadow:0 7px 0 #d9b560,0 12px 18px rgba(0,0,0,.25)`; host.append(b); worldBtns.push(b); return b; };
+      let leaving = false;
+      const leave = w => { if (leaving) return; leaving = true; sfx('tap'); go('build', { world: w }); };
+      press(wb('🏠', 'Ir a mi parcela', 364), toPlot);
+      press(wb(city ? '🌲' : '🏙️', city ? 'Mundo libre' : 'Volver a la ciudad', 478), () => leave(city ? 'home' : 'city'));
+    }
+    const plotEdge = city ? edgeArrow(host, { icon: '🏠' }) : null, v3 = new THREE.Vector3();
     const hotbar = garden ? { select() {}, dispose() {} } : createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id], { key: 'hot', gap: 900, soft: true }); });
     const undoUI = garden ? { refresh() {}, nope() {}, dispose() {} } : createUndo(host, () => history(false), () => history(true));
     const refreshUndo = () => undoUI.refresh(edits.undos.length > 0, edits.redos.length > 0);
@@ -173,12 +196,6 @@ export function mount(root, params = {}) {
       if (!c) return false;
       edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); avatar.swing(); jobs.onPlace(c, selected); return true;
     }
-    // Un toque = una acción; en el mundo no hace nada (solo los botones actúan).
-    const press = (b, fn) => {
-      b.addEventListener('pointerdown', e => { e.preventDefault(); b.style.transform = 'translateY(6px)'; fn(); });
-      const up = () => { b.style.transform = ''; };
-      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
-    };
     const doGrab = () => { if (col.grab()) return true; grabBtn.classList.remove('wv-nope'); void grabBtn.offsetWidth; grabBtn.classList.add('wv-nope'); sfx('try'); return false; };
     press(delBtn, doRemove); press(putBtn, doPlace); press(grabBtn, doGrab);
     // Ordenador: clic izquierdo = quitar (sin arrastrar), derecho = poner, teclas Q / E.
@@ -207,7 +224,7 @@ export function mount(root, params = {}) {
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, toPlot, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
@@ -278,6 +295,10 @@ export function mount(root, params = {}) {
         face.position.set(hit.x + .5 + hit.nx * .502, hit.y + .5 + hit.ny * .502, hit.z + .5 + hit.nz * .502);
         face.lookAt(face.position.x + hit.nx, face.position.y + hit.ny, face.position.z + hit.nz);
       }
+      if (plotEdge) { // flecha con 🏠 hacia la parcela si está lejos (más de 12 bloques) o fuera de la pantalla
+        const q = def.plot;
+        if (curtain || Math.hypot(q.x - player.x, q.z - player.z) < 12) plotEdge.hide(); else { v3.set(q.x, GY_PLOT, q.z).project(camera); plotEdge.update(v3.x, v3.y, v3.z > 1); }
+      }
       parts.update(dt); col.update(dt, time); jobs.update(dt, time); bots?.update(dt, time);
       posT += dt; if (posT > 1.5) { posT = 0; if (!curtain) persist(false); }
       view.update(player.x, player.z, curtain ? 40 : 4); // tras la cortina, carga deprisa; luego, poco a poco
@@ -294,7 +315,7 @@ export function mount(root, params = {}) {
 
     return () => {
       dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      avUI.dispose(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };

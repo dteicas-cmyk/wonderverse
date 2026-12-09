@@ -6,7 +6,7 @@ export const SEA = 22; // nivel del mar del mundo de casa: el agua llega hasta y
 export const LIMIT = 30000; // nunca se generan trozos más allá (el mundo de casa acaba antes en mar abierto)
 export const B = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, LOG: 4, LEAVES: 5, SAND: 6, WATER: 7, PLANK: 8, BRICK: 9, GLASS: 10, FLOWER: 11, LIGHT: 12, FLOWER2: 13, CANDY: 14, MUSH: 15, PEARL: 16, CRYSTAL: 17, TEJADO: 18, BALDOSA: 19, FAROL: 20, QUESO: 21, HIELO: 22, SETA: 23,
   NIEVE: 24, ARENAROJA: 25, ARENISCA: 26, CACTUS: 27, ABEDUL: 28, AGUJAS: 29, MUSGO: 30, MUSGO2: 31, TALLO: 32, TAPA: 33, SETITA: 34, MATORRAL: 35, PALMA: 36, PALMAS: 37, CONCHA: 38,
-  CARBON: 39, HIERRO: 40, ORO: 41, GEMA: 42, ROSA: 43, ARCILLA: 44, LANA_ROJA: 45, LANA_NARANJA: 46, LANA_AMARILLA: 47, LANA_VERDE: 48, LANA_AZUL: 49, LANA_MORADA: 50, LANA_ROSA: 51, LANA_BLANCA: 52 }; // 39+: minerales, arcilla y lanas (Noche 1.1-6) // 24+: bloques de los biomas (Noche 1.1-4)
+  CARBON: 39, HIERRO: 40, ORO: 41, GEMA: 42, ROSA: 43, ARCILLA: 44, LANA_ROJA: 45, LANA_NARANJA: 46, LANA_AMARILLA: 47, LANA_VERDE: 48, LANA_AZUL: 49, LANA_MORADA: 50, LANA_ROSA: 51, LANA_BLANCA: 52, ASFALTO: 53, LINEA: 54, ACERA: 55 }; // 53+: calle de la ciudad (Noche C-1) // 39+: minerales, arcilla y lanas (Noche 1.1-6) // 24+: bloques de los biomas (Noche 1.1-4)
 // kind: 'opaque' cubo lleno · 'trans' semitransparente · 'cross' planta en X. tiles = [arriba, lados, abajo] (índices del atlas, ver textures.js)
 export const BLOCKS = [
   { name: 'aire', solid: false, kind: null },
@@ -63,6 +63,9 @@ export const BLOCKS = [
   { name: 'lana morada', solid: true, kind: 'opaque', tiles: [57, 57, 57] },
   { name: 'lana rosa', solid: true, kind: 'opaque', tiles: [58, 58, 58] },
   { name: 'lana blanca', solid: true, kind: 'opaque', tiles: [59, 59, 59] },
+  { name: 'asfalto', solid: true, kind: 'opaque', tiles: [60, 60, 60] }, // calle de la ciudad (Noche C-1)
+  { name: 'linea blanca', solid: true, kind: 'opaque', tiles: [61, 61, 61] },
+  { name: 'acera', solid: true, kind: 'opaque', tiles: [62, 62, 62] },
 ];
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));

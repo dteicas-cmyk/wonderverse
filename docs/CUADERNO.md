@@ -4,21 +4,19 @@
 - Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
 
 ## Próxima tarea
-PLAN NUEVO (Diego 2026-12-08): "Pequeña ciudad". Ver el final de docs/PLAN.md. El plan V1.1 de biomas queda sustituido: NO hacer 1.1-7 (cuevas).
-Hacer la Noche C-1: ciudad y parcela de Ian (mundo nuevo 'city'; el mundo de biomas 'home' se conserva intacto como "mundo libre").
-Pistas: añadir el mundo en src/blocks/worlds.js (WORLDS) con un generador como createHomeGen en gen.js ({ sea, spawn, fill(data, cx, cz) }), en un archivo nuevo src/blocks/city.js; bloques nuevos (asfalto, línea blanca, acera…) en world.js/textures.js como en 1.1-6; la aldea y los amigos (bots.js) pueden quedarse en 'home' por ahora (pasan a la ciudad en C-6).
-Notas de antes (V1.1, por si sirven):
-- Minerales ya sembrados en gen.js (ores()/clump(), después del bucle de columnas en fill): las cuevas de 1.1-7 pueden vaciar roca con noise3 y dejar a la vista vetas que ya existen; cristales de nieve pueden reutilizar B.ROSA o un bloque nuevo.
-- Hallazgos: src/blocks/finds.js (primer mineral picado → barra + fiesta). Si las cuevas traen cofres/fósiles, pueden usar el mismo patrón.
-- Pruebas de 1.1-6: /tmp/b6 (t1/t2 node, t3/t4 Playwright, puerto 9506); entrar con go('build') y __wvDebug (teleport, removeAt).
-Pendiente de noches anteriores:
-- Probar con Ian en el iPad real (modo fácil, baliza del jardín, flechas de la barra de bloques); el traje no se ve aún en la carrera ni en la isla; los premios se dan solo al entrar al garaje.
-- La mascota no se ve en el jardín (por eso "¡Mira, allí!" lo dice la voz del juego); deshacer no se guarda al recargar; fantasmas visibles a través de paredes; si iOS pierde el contexto 3D al volver de segundo plano, desde la Noche 20 la escena se vuelve a montar sola (sin comprobar en iPad real). De la Noche 14: estrella extra al saltar al monstruo y su voz.
-- Para probar: scratchpad n16.js (puerto 8516; modo fácil, carreras, jardín, barra de bloques).
-- Noche 17: revisar a ojo en el iPad real el alto contraste y la ayuda de daltonismo; solo los robotitos del garaje llevan forma (●▲■★◆♥) con la ayuda activa; otros cues solo rojo/verde no se han revisado; el volumen de sonidos usa el multiplicador ya existente (settings.volume), no un nodo maestro aparte.
-- Noche 18: la voz de iOS (es-ES) no se ha oído en pruebas automáticas; comprobar en el iPad real que la voz suena tras el primer toque y que la voz elegida es la correcta.
+Plan "Pequeña ciudad" (final de docs/PLAN.md). Hacer la Noche C-2: moto y garaje (moto propia por código, botón grande subir/bajar, conducir con el joystick, cámara detrás, rápida en asfalto y más lenta en césped, rebota suave contra edificios; garaje en el sitio marcado de la parcela).
+Pistas: ciudad en src/blocks/city.js (PLOT x 107..130, z 107..130; sitio del garaje x 121..128, z 108..114, suelo y=24; calles cada 48 bloques). El atlas de texturas (4x16) está LLENO: para bloques nuevos subir NR en textures.js. Pruebas de C-1 en /tmp/c1 (puerto 9601; se pierden entre sesiones).
+Pendiente de C-1: farolas de la calle muy grandes vistas desde fuera; la bahía de la playa es un rectángulo; dos calles acaban en arena junto a la playa; la ciudad siempre empieza en la parcela (no recuerda dónde estaba Ian); la mascota y sus encargos, los amigos y los hallazgos siguen solo en el mundo libre (pasan a la ciudad en C-6). Sin probar en iPad real.
+Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real (modo fácil, baliza del jardín, barra de bloques, alto contraste, daltonismo, voz es-ES si se enciende); deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
 
 ## Historial
+### 2026-12-09 · Ciudad Noche C-1 · Ciudad y parcela
+- Mundo nuevo 'city' (src/blocks/city.js, createCityGen; entrada en worlds.js con resume:false). Ciudad llana de ~200x200 bloques (suelo y=24) con calles de asfalto cada 48 bloques, línea blanca discontinua, pasos de cebra, aceras y farolas. Manzanas con casas de vecinos de varios colores, tienda con toldo de rayas, parque de bomberos con torre y camión, parque con estanque y columpio, plaza con fuente, gasolinera, almacén del puerto. Al sur: playa con casetas, palmeras, muelle de madera con barca y faro. Al este: colina con camino de tierra y bandera en la cima. Alrededor: bosque y mar.
+- Parcela de Ian: x 107..130, z 107..130, césped con valla (entrada de 4 al oeste), buzón y sitio para el garaje (piedra con borde amarillo).
+- Bloques nuevos: 53 asfalto, 54 línea blanca, 55 acera (tiles 60-62; el atlas queda lleno).
+- Construir entra ahora en la ciudad, siempre en la parcela mirando a la calle. Botones nuevos a la izquierda (92 px): 🏠 vuelve a la parcela; 🌲 va al mundo libre (biomas, todo lo de antes intacto) y allí se convierte en 🏙️ para volver. Flecha 🏠 en el borde si la parcela está a más de 12 bloques. El mundo elegido se guarda (save.build.world).
+- sw.js a wv-c.1 (+ city.js). Pruebas 1180x820 táctil: 0 errores de consola, 0 peticiones fallidas; bloque puesto en la ciudad persiste tras recargar; lo construido en el mundo libre sigue al volver; trozo de ciudad 0,03 ms de media (máx. 0,32); 48 llamadas de dibujo en la ciudad. Capturas c1-parcela, c1-calle, c1-puerto, c1-arriba en los archivos del proyecto.
+
 ### 2026-12-08 · V1.1 Noche 1.1-6 · Materiales nuevos
 - 14 bloques nuevos (ids 39-52, tiles 46-59; el atlas pasa a 4x16): carbón, hierro, oro, gema azul, cristal rosa, arcilla y lana de 8 colores (roja, naranja, amarilla, verde, azul, morada, rosa, blanca). Texturas por código: minerales = piedra con motas grandes y vivas; lana con tejido suave.
 - Generación (gen.js, ores()/clump()): vetas de 7 o 19 bloques bajo tierra según profundidad (carbón cerca de la superficie, hierro medio, oro más hondo, gema lo más hondo y raro); vetas a la vista en caras de montaña (también cristal rosa en zonas altas nevadas) y en lechos de río; arcilla en manchas bajo el agua poco honda a más de 70 bloques de la isla. Isla idéntica (0 bloques distintos en columnas 0..47); fuera de ella solo cambian minerales/arcilla. Por 100 trozos: carbón 6505, hierro 4196, oro 1154, gema 302, rosa 93, arcilla 240. Trozo: 0,25 ms (antes 0,18).

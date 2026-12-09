@@ -172,6 +172,16 @@ PAINT.push(
   wool(0xf4f1ea, 0xffffff, 0xcfcac0), // 59 blanca
 );
 
+// ---- Noche C-1 (ciudad): asfalto (60), línea blanca (61), acera (62). El atlas (4x16) queda lleno: la próxima vez hay que ampliar NR. ----
+PAINT.push(
+  // 60 asfalto: gris oscuro azulado con gravilla
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x4a4f5a, 7)); for (let i = 0; i < 22; i++) p(r() * TS | 0, r() * TS | 0, base(r() < .5 ? 0x5d636f : 0x3a3e48, 5)); },
+  // 61 línea blanca: pintura blanca algo gastada con borde gris fino
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const e = x === 0 || y === 0 || x === 15 || y === 15; p(x, y, base(e ? 0xb9bcc2 : 0xf4f4ee, 4)); } for (let i = 0; i < 8; i++) p(1 + (r() * 14 | 0), 1 + (r() * 14 | 0), base(0xd8d8d0, 4)); },
+  // 62 acera: losas gris claro con juntas
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const j = x % 8 === 0 || y % 8 === 0; p(x, y, base(j ? 0xa4a8ae : 0xd2d5da, 4)); } },
+);
+
 export function createAtlas() {
   const cv = document.createElement('canvas');
   cv.width = TS * N; cv.height = TS * NR;

@@ -1,0 +1,328 @@
+// Generador del mundo 'city' (Noche C-1): una ciudad pequeña, llana, de unos 200x200 bloques (x, z de 0 a 200).
+// Misma interfaz que createHomeGen (gen.js): { sea, spawn, fill(data, cx, cz) }. Función pura de (x, z): cada trozo se genera solo.
+// Rejilla de calles: cada 48 bloques hay una calle de 9 (acera, 7 de asfalto, acera); entre calles quedan 4x4 manzanas de 39x39.
+//   x = 9 + 48*i .. +38 (i = 0..3), z = 9 + 48*j .. +38 (j = 0..3). Fuera de la ciudad: bosque, y más lejos mar (todo el borde queda cerrado).
+//   Manzanas (i,j): j=0 casas | tienda + casas | parque de bomberos + casas | casas      j=1 casas | parque | plaza con fuente | casas
+//                   j=2 casas | gasolinera | PARCELA DE IAN + casas | casas              j=3 casas | lonja del puerto | cabañas de playa | casas
+//   Playa y puerto al sur (x 57..144, z > 166, muelle en x 98..102), colina con caminos de tierra al este (centro 250,56).
+import { B, CS, H } from './world.js';
+import { hash, noise, sm, clamp } from './noise.js';
+
+export const CITY = { size: 201, pitch: 48, street: 9, gy: 24 };
+export const PLOT = { x0: 107, z0: 107, x1: 130, z1: 130 }; // parcela de Ian (24x24, incluidos los extremos)
+const GY = 24, PITCH = 48, LAST = 200;
+const AIR = 0;
+// Camino de tierra de la colina (puntos de una poligonal) y cumbre
+const HILL = { x: 250, z: 56, r: 56, peak: 17 };
+const PATH = [[201, 52], [212, 52], [222, 44], [232, 38], [246, 40], [256, 48], [262, 58], [256, 66], [248, 62], [250, 56]];
+
+export function createCityGen(seed = 2) {
+  const s = seed;
+  const rnd = (x, z, k = 0) => hash(x, z, s * 131 + k);
+  // ---- contexto del trozo actual (módulo cerrado: sin crear objetos al rellenar) ----
+  let D = null, X0 = 0, Z0 = 0;
+  const HC = new Int16Array(256), KC = new Uint8Array(256); // altura y tipo de superficie de cada columna
+  const box = (xa, ya, za, xb, yb, zb, id) => {
+    if (xb < X0 || xa > X0 + 15 || zb < Z0 || za > Z0 + 15) return;
+    xa = Math.max(xa, X0); xb = Math.min(xb, X0 + 15); za = Math.max(za, Z0); zb = Math.min(zb, Z0 + 15); ya = Math.max(ya, 0); yb = Math.min(yb, H - 1);
+    for (let y = ya; y <= yb; y++) for (let z = za; z <= zb; z++) { const i = ((z - Z0) << 4) | (y << 8); for (let x = xa; x <= xb; x++) D[i + x - X0] = id; }
+  };
+  const put = (x, y, z, id) => { if (x >= X0 && x < X0 + 16 && z >= Z0 && z < Z0 + 16 && y >= 0 && y < H) D[(x - X0) | ((z - Z0) << 4) | (y << 8)] = id; };
+  const at = (x, y, z) => (x >= X0 && x < X0 + 16 && z >= Z0 && z < Z0 + 16 ? D[(x - X0) | ((z - Z0) << 4) | (y << 8)] : -1);
+  const flower = (x, z, p, k) => { if (rnd(x, z, k) < p && at(x, GY, z) === B.GRASS && at(x, GY + 1, z) === AIR) put(x, GY + 1, z, rnd(x, z, k + 1) < .5 ? B.FLOWER : B.FLOWER2); };
+  const flowers = (xa, za, xb, zb, p, k) => { for (let z = Math.max(za, Z0); z <= Math.min(zb, Z0 + 15); z++) for (let x = Math.max(xa, X0); x <= Math.min(xb, X0 + 15); x++) flower(x, z, p, k); };
+
+  // ---- terreno: altura y tipo de superficie (0 hierba, 1 arena, 2 piedra, 3 tierra de camino) ----
+  let K = 0, DIST = 0;
+  function col(x, z) {
+    const d = Math.max(-x, x - LAST, -z, z - LAST, 0); DIST = d;
+    let h = GY, k = 0, hillT = 0;
+    if (x > LAST) { const r = Math.hypot(x - HILL.x, z - HILL.z); if (r < HILL.r) hillT = 1 - r / HILL.r; }
+    if (d > 0) {
+      const f = d < 5 ? 0 : Math.min(1, (d - 5) / 8);
+      h += (noise(x / 22, z / 22, s) * 4 - .3) * f;
+      if (d > 38) h -= Math.min(12, (d - 38) * .5) * (1 - clamp(hillT * 2.5, 0, 1)); // más allá del bosque, el terreno baja al mar
+    }
+    let hillAdd = 0;
+    if (hillT > 0) { hillAdd = HILL.peak * sm(hillT) + noise(x / 9, z / 9, s + 5) * 1.6 * hillT; h += hillAdd; }
+    if (z > 166 && x > 40 && x < 160) { // playa del sur: baja suave hasta el mar
+      const fx = 1 - Math.max(60 - x, x - 141, 0) / 9;
+      if (fx > 0) { const drop = fx * (z - 166) / 3.5; if (drop > 0) { h = Math.min(h, GY - drop); k = 1; } }
+    }
+    h = Math.max(12, Math.floor(h));
+    if (h < GY) k = 1;
+    else if (d > 34 && h <= GY + 1) k = 1;
+    if (hillAdd > 14.5) k = 2;
+    if (hillT > 0) { // caminos de tierra
+      for (let i = 0; i < PATH.length - 1; i++) {
+        const ax = PATH[i][0], az = PATH[i][1], bx = PATH[i + 1][0] - ax, bz = PATH[i + 1][1] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1);
+        if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 1.5) { k = 3; break; }
+      }
+    }
+    K = k; return h;
+  }
+
+  // ---- calle: qué bloque va en la superficie de una columna de la ciudad ----
+  function street(x, z) {
+    const lx = x % PITCH, lz = z % PITCH, vx = lx < 9, vz = lz < 9;
+    if (!vx && !vz) return 0;
+    if (vx && vz) return (lx >= 1 && lx <= 7) || (lz >= 1 && lz <= 7) ? B.ASFALTO : B.ACERA;
+    const a = vx ? lx : lz, t = vx ? z : x, lt = vx ? lz : lx; // a = posición a lo ancho de la calle, t = a lo largo
+    if (a === 0 || a === 8) return B.ACERA;
+    if ((lt === 9 || lt === 10 || ((lt === 46 || lt === 47) && t - lt + PITCH <= 192)) && (a & 1)) return B.LINEA; // paso de cebra junto a cada cruce
+    if (lt !== 9 && lt !== 10 && lt !== 46 && lt !== 47 && a === 4 && (t & 3) < 2) return B.LINEA; // línea discontinua del centro
+    return B.ASFALTO;
+  }
+
+  // ---- árboles ----
+  function tree(x, y, z, kind, r) { // y = suelo; kind 0 roble, 1 abedul, 2 pino
+    if (x < X0 - 3 || x > X0 + 18 || z < Z0 - 3 || z > Z0 + 18) return;
+    if (kind === 2) {
+      const th = 5 + (r < .5 ? 1 : 0);
+      box(x - 2, y + 2, z - 1, x + 2, y + 2, z + 1, B.AGUJAS); box(x - 1, y + 2, z - 2, x + 1, y + 2, z + 2, B.AGUJAS);
+      box(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, B.AGUJAS); box(x - 1, y + 3, z - 1, x + 1, y + 3, z + 1, B.AGUJAS);
+      box(x, y + th, z, x, y + th + 1, z, B.AGUJAS); box(x - 1, y + th - 1, z, x + 1, y + th - 1, z, B.AGUJAS); box(x, y + th - 1, z - 1, x, y + th - 1, z + 1, B.AGUJAS);
+      box(x, y + 1, z, x, y + th - 1, z, B.LOG); return;
+    }
+    const th = 3 + (r < .4 ? 1 : 0), top = y + th;
+    box(x - 2, top - 1, z - 1, x + 2, top, z + 1, B.LEAVES); box(x - 1, top - 1, z - 2, x + 1, top, z + 2, B.LEAVES);
+    box(x - 1, top + 1, z - 1, x + 1, top + 1, z + 1, B.LEAVES); box(x, top + 2, z, x, top + 2, z, B.LEAVES);
+    box(x, y + 1, z, x, top, z, kind ? B.ABEDUL : B.LOG);
+  }
+
+  // ---- edificios ----
+  const WALLS = [B.BRICK, B.LANA_BLANCA, B.LANA_AMARILLA, B.LANA_ROSA, B.ARENISCA, B.PLANK, B.LANA_NARANJA, B.LANA_AZUL];
+  const ROOFS = [B.TEJADO, B.LANA_AZUL, B.LANA_VERDE, B.LANA_MORADA, B.LANA_ROJA, B.TEJADO];
+  // Casa de bloques: suelo de tablones, paredes de 4 de alto con esquinas de tronco, puerta de 2x3, ventanas, techo a cuatro aguas y luz dentro.
+  function house(x0, z0, w, d, face, wall, roof) {
+    const x1 = x0 + w - 1, z1 = z0 + d - 1, zf = face ? z1 : z0, zb = face ? z0 : z1, dx = x0 + (w >> 1) - 1, xm = x0 + (w >> 1), zm = z0 + (d >> 1);
+    if (x1 + 1 < X0 || x0 - 1 > X0 + 15 || z1 + 1 < Z0 || z0 - 1 > Z0 + 15) return;
+    box(x0, GY, z0, x1, GY, z1, B.PLANK);
+    box(x0, 25, z0, x1, 28, z0, wall); box(x0, 25, z1, x1, 28, z1, wall); box(x0, 25, z0, x0, 28, z1, wall); box(x1, 25, z0, x1, 28, z1, wall);
+    for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) box(cx, 25, cz, cx, 28, cz, B.LOG);
+    box(dx, 25, zf, dx + 1, 27, zf, AIR);
+    for (const wx of [x0 + 1, x1 - 1]) if (wx < dx - 1 || wx > dx + 2) box(wx, 26, zf, wx, 27, zf, B.GLASS);
+    box(xm, 26, zb, xm, 27, zb, B.GLASS); box(x0, 26, zm, x0, 27, zm, B.GLASS); box(x1, 26, zm, x1, 27, zm, B.GLASS);
+    for (let k = 0; ; k++) { const xa = x0 - 1 + k, xb = x1 + 1 - k, za = z0 - 1 + k, zb2 = z1 + 1 - k; if (xa > xb || za > zb2) break; box(xa, 29 + k, za, xb, 29 + k, zb2, roof); }
+    put(xm, 28, zm, B.LIGHT);
+    box(x0 + 1, 25, zb === z0 ? z0 + 1 : z1 - 2, x0 + 1, 25, zb === z0 ? z0 + 2 : z1 - 1, B.LANA_ROJA); // cama
+    put(x1 - 1, 25, zb === z0 ? z0 + 1 : z1 - 1, B.PLANK); // mesa
+  }
+  // Casa con jardín en una celda de 19x19 de la manzana: da la cara a la calle más cercana (b=0 norte, b=1 sur).
+  function houseCell(cx0, cz0, b, k) {
+    const r1 = rnd(cx0, cz0, k), r2 = rnd(cx0, cz0, k + 1), r3 = rnd(cx0, cz0, k + 2), r4 = rnd(cx0, cz0, k + 3);
+    const w = 9 + (r1 * 3 | 0), d = 7 + (r2 * 2 | 0), x0 = cx0 + 2 + (r3 * 3 | 0), z0 = b ? cz0 + 16 - d : cz0 + 3;
+    const wall = WALLS[r1 * 8 | 0], roof = ROOFS[(r4 * 6 | 0)], zf = b ? z0 + d - 1 : z0, dx = x0 + (w >> 1) - 1;
+    house(x0, z0, w, d, b, wall === (roof) ? B.LANA_BLANCA : wall, roof);
+    const za = b ? zf + 1 : cz0, zb = b ? cz0 + 18 : zf - 1;
+    box(dx, GY, za, dx + 1, GY, zb, B.ACERA); // caminito hasta la acera
+    flowers(cx0, za, cx0 + 18, zb, .13, 40);
+    const tx = x0 + w + 2, tz = b ? z0 + d - 3 : z0 + 2;
+    if (tx <= cx0 + 17) tree(tx, GY, tz, r4 < .3 ? 1 : 0, r3);
+    else tree(x0 - 2, GY, tz, 0, r3);
+  }
+  const houseBlock = (ox, oz, rows = 3, k = 0) => { for (let b = 0; b < 2; b++) if (rows & (1 << b)) for (let a = 0; a < 2; a++) houseCell(ox + 20 * a, oz + 20 * b, b, k + a * 7 + b * 13); };
+
+  function shop(ox, oz) { // tienda con toldo de lana a rayas rojas y blancas
+    const x0 = ox + 5, x1 = x0 + 16, z0 = oz + 19, z1 = z0 + 10, dxs = x0 + 7;
+    box(x0 - 3, GY, z1 + 1, x1 + 3, GY, oz + 38, B.ACERA); // explanada
+    box(x0, GY, z0, x1, GY, z1, B.PLANK);
+    box(x0, 25, z0, x1, 27, z0, B.BRICK); box(x0, 25, z1, x1, 27, z1, B.LANA_BLANCA); box(x0, 25, z0, x0, 27, z1, B.BRICK); box(x1, 25, z0, x1, 27, z1, B.BRICK);
+    box(x0 + 2, 26, z1, x0 + 5, 27, z1, B.GLASS); box(x1 - 5, 26, z1, x1 - 2, 27, z1, B.GLASS); box(dxs, 25, z1, dxs + 2, 27, z1, AIR);
+    box(x0 - 1, 28, z0 - 1, x1 + 1, 28, z1 + 1, B.TEJADO); // techo plano con borde
+    box(x0, 29, z0, x1, 29, z0, B.LANA_BLANCA); box(x0, 29, z1, x1, 29, z1, B.LANA_BLANCA); box(x0, 29, z0, x0, 29, z1, B.LANA_BLANCA); box(x1, 29, z0, x1, 29, z1, B.LANA_BLANCA);
+    for (let x = x0 - 1; x <= x1 + 1; x++) box(x, 27, z1 + 1, x, 27, z1 + 3, (x & 1) ? B.LANA_ROJA : B.LANA_BLANCA); // toldo
+    for (const px of [x0 - 1, x1 + 1]) box(px, 25, z1 + 3, px, 26, z1 + 3, B.PLANK);
+    box(x0 + 3, 25, z0 + 2, x1 - 3, 25, z0 + 2, B.PLANK); // mostrador
+    for (let x = x0 + 2; x <= x1 - 2; x += 2) box(x, 25, z0 + 1, x, 26, z0 + 1, [B.LANA_ROJA, B.LANA_VERDE, B.LANA_AMARILLA, B.LANA_ROSA, B.LANA_AZUL][(x >> 1) % 5]); // estantes
+    put(x0 + 8, 27, z0 + 1, B.LIGHT);
+    box(dxs - 2, 30, z1, dxs + 4, 32, z1, B.LANA_AMARILLA); box(dxs, 31, z1, dxs + 2, 31, z1, B.LANA_ROJA); put(dxs + 1, 32, z1, B.LANA_VERDE); // cartel con una manzana
+    houseBlock(ox, oz, 1);
+  }
+  function fire(ox, oz) { // parque de bomberos: rojo, puerta grande, torre con luz y camión
+    const x0 = ox + 6, x1 = x0 + 22, z0 = oz + 13, z1 = z0 + 14, dxc = (x0 + x1) >> 1;
+    box(x0 + 3, GY, z1 + 1, x1 - 3, GY, oz + 38, B.ASFALTO); box(x0, GY, z0, x1, GY, z1, B.STONE);
+    box(x0, 25, z0, x1, 30, z0, B.LANA_ROJA); box(x0, 25, z1, x1, 30, z1, B.LANA_ROJA); box(x0, 25, z0, x0, 30, z1, B.LANA_ROJA); box(x1, 25, z0, x1, 30, z1, B.LANA_ROJA);
+    box(dxc - 5, 25, z1, dxc + 5, 30, z1, B.LANA_BLANCA); box(dxc - 4, 25, z1, dxc + 4, 28, z1, AIR); // marco blanco y hueco de la puerta
+    box(x0 + 2, 27, z1, x0 + 4, 28, z1, B.GLASS); box(x1 - 4, 27, z1, x1 - 2, 28, z1, B.GLASS); box(x0, 27, z0 + 6, x0, 28, z0 + 8, B.GLASS); box(x1, 27, z0 + 6, x1, 28, z0 + 8, B.GLASS);
+    box(x0, 31, z0, x1, 31, z1, B.LANA_BLANCA);
+    box(x0, 32, z0, x0 + 4, 40, z0 + 4, B.LANA_ROJA); box(x0 + 1, 32, z0 + 1, x0 + 3, 40, z0 + 3, AIR); box(x0 + 2, 36, z0, x0 + 2, 37, z0, B.GLASS); box(x0 + 4, 36, z0 + 2, x0 + 4, 37, z0 + 2, B.GLASS);
+    box(x0 - 1, 41, z0 - 1, x0 + 5, 41, z0 + 5, B.LANA_BLANCA); put(x0 + 2, 42, z0 + 2, B.LIGHT); put(x0 + 2, 43, z0 + 2, B.LIGHT);
+    put(dxc, 29, z1 + 1, B.LIGHT);
+    // camión: cuerpo rojo, cabina de cristal, escalera y ruedas
+    box(dxc - 1, 25, z0 + 4, dxc + 1, 27, z0 + 10, B.LANA_ROJA); box(dxc - 1, 26, z0 + 10, dxc + 1, 27, z0 + 11, B.GLASS); box(dxc - 1, 25, z0 + 11, dxc + 1, 25, z0 + 11, B.LANA_ROJA);
+    box(dxc, 28, z0 + 4, dxc, 28, z0 + 9, B.LANA_BLANCA); put(dxc, 28, z0 + 10, B.LIGHT);
+    for (const wz of [z0 + 5, z0 + 9]) { box(dxc - 2, 25, wz, dxc - 2, 25, wz, B.CARBON); box(dxc + 2, 25, wz, dxc + 2, 25, wz, B.CARBON); }
+    box(x1 + 2, 25, z1 + 4, x1 + 2, 26, z1 + 4, B.LANA_ROJA); // boca de incendios
+    houseBlock(ox, oz, 1, 3);
+  }
+  function park(ox, oz) {
+    const cx = ox + 19, cz = oz + 19, pcx = ox + 30, pcz = oz + 9;
+    const ground = (x, z) => { // 0 hierba, 1 camino, 2 estanque, 3 arena de la orilla
+      const px = (x - pcx) / 6, pz = (z - pcz) / 4, pd = px * px + pz * pz;
+      if (pd <= 1) return 2; if (pd <= 1.6) return 3;
+      const r = Math.hypot(x - cx, z - cz);
+      if (x === cx || x === cx + 1 || z === cz || z === cz + 1 || (r > 5 && r < 6.6)) return 1;
+      return 0;
+    };
+    for (let z = Math.max(oz, Z0); z <= Math.min(oz + 38, Z0 + 15); z++) for (let x = Math.max(ox, X0); x <= Math.min(ox + 38, X0 + 15); x++) {
+      const g = ground(x, z); if (g === 1) put(x, GY, z, B.DIRT); else if (g === 2) put(x, GY, z, B.WATER); else if (g === 3) put(x, GY, z, B.SAND);
+    }
+    for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) { // árboles en una rejilla de 6 con algo de baile
+      const x = ox + 3 + a * 6 + (rnd(ox + a, oz + b, 60) * 3 | 0) - 1, z = oz + 3 + b * 6 + (rnd(ox + a, oz + b, 61) * 3 | 0) - 1;
+      if (rnd(ox + a, oz + b, 62) > .7) continue;
+      let ok = true; for (let dz = -1; dz <= 1 && ok; dz++) for (let dx = -1; dx <= 1; dx++) if (ground(x + dx, z + dz) !== 0) { ok = false; break; }
+      if (ok && !(Math.abs(x - cx) < 3 && Math.abs(z - cz) < 3)) tree(x, GY, z, rnd(x, z, 63) < .3 ? 1 : 0, rnd(x, z, 64));
+    }
+    for (const [bx, bz, along] of [[cx - 9, cz - 3, 1], [cx + 9, cz + 4, 1], [cx - 3, cz + 9, 0], [cx + 4, cz - 9, 0]]) { // bancos
+      if (along) { box(bx, 25, bz, bx, 25, bz + 2, B.PLANK); put(bx, 25, bz - 1, B.LOG); put(bx, 25, bz + 3, B.LOG); } else { box(bx, 25, bz, bx + 2, 25, bz, B.PLANK); put(bx - 1, 25, bz, B.LOG); put(bx + 3, 25, bz, B.LOG); }
+    }
+    // columpio
+    const wx = ox + 8, wz = oz + 31;
+    box(wx, 25, wz, wx, 28, wz, B.LOG); box(wx + 4, 25, wz, wx + 4, 28, wz, B.LOG); box(wx, 28, wz, wx + 4, 28, wz, B.LOG); box(wx + 2, 26, wz, wx + 2, 26, wz, B.PLANK);
+    flowers(ox, oz, ox + 38, oz + 38, .06, 70);
+  }
+  function plaza(ox, oz) {
+    const cx = ox + 19, cz = oz + 19;
+    box(ox + 3, GY, oz + 3, ox + 35, GY, oz + 35, B.ACERA);
+    for (const [px, pz] of [[ox + 8, oz + 8], [ox + 30, oz + 8], [ox + 8, oz + 30], [ox + 30, oz + 30]]) { // parterres con árbol
+      box(px - 1, GY, pz - 1, px + 1, GY, pz + 1, B.GRASS); tree(px, GY, pz, 0, rnd(px, pz, 80));
+      box(px - 2, 25, pz - 2, px + 2, 25, pz - 2, B.BRICK); box(px - 2, 25, pz + 2, px + 2, 25, pz + 2, B.BRICK); box(px - 2, 25, pz - 1, px - 2, 25, pz + 1, B.BRICK); box(px + 2, 25, pz - 1, px + 2, 25, pz + 1, B.BRICK);
+    }
+    box(cx - 4, 25, cz - 4, cx + 4, 25, cz + 4, B.STONE); box(cx - 3, 25, cz - 3, cx + 3, 25, cz + 3, AIR); // borde de la fuente
+    box(cx - 3, GY, cz - 3, cx + 3, GY, cz + 3, B.WATER);
+    box(cx - 1, GY, cz - 1, cx + 1, 25, cz + 1, B.STONE); box(cx, 26, cz, cx, 28, cz, B.PEARL); put(cx, 29, cz, B.WATER);
+    for (const [wx, wz] of [[cx - 1, cz], [cx + 1, cz], [cx, cz - 1], [cx, cz + 1]]) put(wx, 26, wz, B.WATER);
+    for (const [bx, bz, along] of [[cx - 8, cz - 1, 1], [cx + 8, cz - 1, 1], [cx - 1, cz - 8, 0], [cx - 1, cz + 8, 0]]) { // bancos
+      if (along) box(bx, 25, bz, bx, 25, bz + 2, B.PLANK); else box(bx, 25, bz, bx + 2, 25, bz, B.PLANK);
+    }
+    for (const [lx, lz] of [[ox + 3, oz + 3], [ox + 35, oz + 3], [ox + 3, oz + 35], [ox + 35, oz + 35]]) { box(lx, 25, lz, lx, 27, lz, B.LOG); put(lx, 28, lz, B.FAROL); }
+  }
+  function gas(ox, oz) { // gasolinera: marquesina roja y blanca, tres surtidores y tienda
+    box(ox + 2, GY, oz, ox + 36, GY, oz + 27, B.ASFALTO);
+    for (let z = oz + 4; z <= oz + 24; z += 4) box(ox + 31, GY, z, ox + 36, GY, z, B.LINEA); // plazas de aparcamiento
+    const x0 = ox + 6, x1 = ox + 27, z0 = oz + 8, z1 = oz + 22;
+    box(x0, 30, z0, x1, 30, z1, B.LANA_ROJA); box(x0, 30, z0, x1, 30, z0, B.LANA_BLANCA); box(x0, 30, z1, x1, 30, z1, B.LANA_BLANCA); box(x0, 30, z0, x0, 30, z1, B.LANA_BLANCA); box(x1, 30, z0, x1, 30, z1, B.LANA_BLANCA);
+    for (const px of [x0 + 1, (x0 + x1) >> 1, x1 - 1]) for (const pz of [z0 + 1, z1 - 1]) box(px, 25, pz, px, 29, pz, B.LANA_BLANCA);
+    box(x0 + 3, GY, oz + 15, x1 - 3, GY, oz + 16, B.ACERA);
+    for (const px of [x0 + 5, (x0 + x1) >> 1, x1 - 5]) { box(px, 25, oz + 15, px, 26, oz + 15, B.LANA_ROJA); put(px, 26, oz + 16, B.LANA_ROJA); put(px, 27, oz + 15, B.LANA_BLANCA); put(px, 26, oz + 14, B.GLASS); put(px, 29, oz + 15, B.LIGHT); }
+    const kx0 = ox + 8, kx1 = ox + 26, kz0 = oz + 29, kz1 = oz + 37, kd = (kx0 + kx1) >> 1;
+    box(kx0, GY, kz0, kx1, GY, kz1, B.BALDOSA); box(kx0, 25, kz0, kx1, 27, kz0, B.BRICK); box(kx0, 25, kz1, kx1, 27, kz1, B.BRICK); box(kx0, 25, kz0, kx0, 27, kz1, B.BRICK); box(kx1, 25, kz0, kx1, 27, kz1, B.BRICK);
+    box(kx0 + 1, 26, kz0, kd - 2, 27, kz0, B.GLASS); box(kd + 2, 26, kz0, kx1 - 1, 27, kz0, B.GLASS); box(kd, 25, kz0, kd + 1, 27, kz0, AIR);
+    box(kx0 - 1, 28, kz0 - 1, kx1 + 1, 28, kz1 + 1, B.LANA_BLANCA); put(kd, 27, kz0 + 3, B.LIGHT); box(kx0 + 2, 25, kz1 - 2, kx0 + 6, 25, kz1 - 2, B.PLANK);
+    box(ox + 36, 25, oz + 2, ox + 36, 31, oz + 2, B.LOG); box(ox + 35, 31, oz + 2, ox + 37, 33, oz + 2, B.LANA_AMARILLA); put(ox + 36, 32, oz + 2, B.LANA_ROJA); // cartel alto
+    houseBlock(ox, oz, 0);
+  }
+  function plot() { // parcela de Ian: césped vacío con valla, puerta al oeste, buzón y el sitio del garaje
+    const { x0, z0, x1, z1 } = PLOT, gz0 = 118, gz1 = 121;
+    for (let x = x0; x <= x1; x++) for (const z of [z0, z1]) put(x, 25, z, B.PLANK);
+    for (let z = z0; z <= z1; z++) for (const x of [x0, x1]) put(x, 25, z, B.PLANK);
+    for (let x = x0; x <= x1; x += 4) for (const z of [z0, z1]) box(x, 25, z, x, 26, z, B.LOG);
+    for (let z = z0; z <= z1; z += 4) for (const x of [x0, x1]) box(x, 25, z, x, 26, z, B.LOG);
+    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) box(x, 25, z, x, 27, z, B.LOG);
+    box(x0, 25, gz0 - 1, x0, 25, gz1 + 1, AIR); // la puerta: hueco de 4
+    for (const z of [gz0 - 1, gz1 + 1]) { box(x0, 25, z, x0, 27, z, B.LOG); put(x0, 28, z, B.FAROL); }
+    box(105, GY, 119, x0 + 5, GY, 120, B.ACERA); // camino de la acera a la puerta
+    box(106, 25, 125, 106, 25, 125, B.LOG); box(106, 26, 125, 106, 26, 126, B.LANA_AZUL); put(106, 27, 126, B.LANA_ROJA); put(106, 27, 125, B.LANA_BLANCA); // buzón
+    for (let x = 121; x <= 128; x++) for (let z = 108; z <= 114; z++) put(x, GY, z, ((x === 121 || x === 128 || z === 108 || z === 114) && ((x + z) & 1) === 0) ? B.LANA_AMARILLA : B.STONE); // sitio del garaje
+  }
+  function harbourWest(ox, oz) { // lonja del puerto: casa grande de ladrillo con cajas de pescado
+    house(ox + 5, oz + 3, 17, 9, 1, B.BRICK, B.TEJADO);
+    box(ox + 12, GY, oz + 13, ox + 13, GY, oz + 13, B.ACERA);
+    for (const [cx, cz] of [[ox + 25, oz + 6], [ox + 27, oz + 6], [ox + 26, oz + 8], [ox + 26, oz + 10]]) { box(cx, 25, cz, cx, 25, cz, B.PLANK); }
+    box(ox + 26, 26, oz + 6, ox + 26, 26, oz + 6, B.PLANK);
+  }
+  function harbourEast(ox, oz) { // cabañas de playa de rayas, palmeras y sombrilla
+    box(ox + 2, GY, oz + 4, ox + 36, GY, oz + 13, B.SAND);
+    for (const hx of [ox + 6, ox + 22]) {
+      for (let x = hx; x < hx + 6; x++) for (let z = oz + 3; z < oz + 8; z++) { if (x > hx && x < hx + 5 && z > oz + 3 && z < oz + 7) continue; box(x, 25, z, x, 27, z, (x & 1) ? B.LANA_ROJA : B.LANA_BLANCA); }
+      box(hx + 2, 25, oz + 7, hx + 3, 26, oz + 7, AIR); box(hx - 1, 28, oz + 2, hx + 6, 28, oz + 8, B.LANA_AZUL); put(hx + 2, 27, oz + 4, B.LIGHT);
+    }
+    for (const [px, pz] of [[ox + 3, oz + 10], [ox + 18, oz + 12], [ox + 34, oz + 10], [ox + 14, oz + 5]]) {
+      box(px, 25, pz, px, 28, pz, B.PALMA); box(px - 2, 29, pz, px + 2, 29, pz, B.PALMAS); box(px, 29, pz - 2, px, 29, pz + 2, B.PALMAS); box(px - 1, 29, pz - 1, px + 1, 29, pz + 1, B.PALMAS);
+    }
+    box(ox + 29, 25, oz + 8, ox + 29, 28, oz + 8, B.LOG); box(ox + 27, 29, oz + 6, ox + 31, 29, oz + 10, B.LANA_ROSA); box(ox + 28, 30, oz + 7, ox + 30, 30, oz + 9, B.LANA_BLANCA);
+  }
+  function pier() { // muelle de tablones en x 98..102 desde la calle hasta el mar, con farolas, una barca y un faro
+    box(98, GY, 168, 102, GY, 198, B.PLANK); box(90, GY, 194, 110, GY, 198, B.PLANK);
+    for (let z = 172; z <= 196; z += 4) { for (const x of [98, 102]) box(x, 12, z, x, 23, z, B.LOG); }
+    for (const x of [92, 96, 104, 108]) for (const z of [194, 198]) box(x, 12, z, x, 23, z, B.LOG);
+    for (let z = 170; z <= 194; z += 4) for (const x of [98, 102]) { put(x, 25, z, B.LOG); if (((z - 170) >> 2) % 2 === 0) { put(x, 26, z, B.LOG); put(x, 27, z, B.FAROL); } }
+    for (const [x, z] of [[90, 198], [110, 198], [110, 194]]) box(x, 25, z, x, 26, z, B.LOG);
+    // barca amarrada: casco de tablones, borde rojo, mástil y vela
+    for (let z = 176; z <= 184; z++) { const wd = (z === 176 || z === 184) ? 0 : 1; box(105 - wd, 23, z, 105 + wd, 23, z, B.PLANK); put(105 - wd, 24, z, B.LANA_ROJA); put(105 + wd, 24, z, B.LANA_ROJA); }
+    put(105, 24, 176, B.LANA_ROJA); put(105, 24, 184, B.LANA_ROJA); box(105, 24, 181, 105, 24, 183, B.PLANK);
+    box(105, 24, 180, 105, 30, 180, B.LOG); box(105, 26, 181, 105, 29, 183, B.LANA_BLANCA); put(105, 31, 180, B.LANA_ROJA);
+    put(103, GY, 180, B.PLANK); put(103, GY, 179, B.PLANK);
+    // faro de rayas rojas y blancas
+    for (let y = 25; y <= 35; y++) box(91, y, 195, 93, y, 197, ((y - 25) / 3 | 0) % 2 ? B.LANA_ROJA : B.LANA_BLANCA);
+    box(91, 36, 195, 93, 36, 197, B.LANA_BLANCA); box(91, 37, 195, 93, 37, 197, B.GLASS); put(92, 37, 196, B.LIGHT); box(91, 38, 195, 93, 38, 197, B.LANA_ROJA); put(92, 39, 196, B.LANA_ROJA);
+  }
+  function summit() { // cumbre de la colina: mirador de tablones con bandera
+    const { x: hx, z: hz } = HILL, y = col(hx, hz);
+    box(hx - 2, y, hz - 2, hx + 2, y, hz + 2, B.PLANK); box(hx, y + 1, hz, hx, y + 5, hz, B.LOG); box(hx + 1, y + 4, hz, hx + 2, y + 5, hz, B.LANA_ROJA);
+    for (const [x, z] of [[hx - 2, hz - 2], [hx + 2, hz - 2], [hx - 2, hz + 2], [hx + 2, hz + 2]]) box(x, y + 1, z, x, y + 1, z, B.LOG);
+  }
+
+  // Lista de piezas con su caja (x0, z0, x1, z1): solo se pintan las que tocan el trozo.
+  const bx = i => 9 + PITCH * i, items = [];
+  const add = (xa, za, xb, zb, fn) => items.push({ xa, za, xb, zb, fn });
+  const blk = (i, j, fn) => add(bx(i) - 1, bx(j) - 1, bx(i) + 39, bx(j) + 39, () => fn(bx(i), bx(j)));
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const t = j * 4 + i;
+    if (t === 1) blk(i, j, shop); else if (t === 2) blk(i, j, fire); else if (t === 5) blk(i, j, park); else if (t === 6) blk(i, j, plaza);
+    else if (t === 9) blk(i, j, gas); else if (t === 10) { /* parcela de Ian: ver abajo */ } else if (t === 13) blk(i, j, harbourWest); else if (t === 14) blk(i, j, harbourEast);
+    else blk(i, j, (ox, oz) => houseBlock(ox, oz, 3, t * 5));
+  }
+  // manzana (2,2): parcela de Ian + casas en el lado este y en el sur
+  add(104, 104, 144, 144, () => {
+    plot();
+    for (const [x0, z0, f] of [[133, 108, 0], [133, 133, 1], [107, 134, 1], [119, 134, 1]]) {
+      const r = rnd(x0, z0, 90), wall = WALLS[r * 8 | 0], roof = ROOFS[rnd(x0, z0, 91) * 6 | 0];
+      house(x0, z0, 9, 8, f, wall === roof ? B.LANA_BLANCA : wall, roof); const dx = x0 + 3; box(dx, GY, f ? z0 + 8 : z0 - 3, dx + 1, GY, f ? 143 : z0 - 1, B.ACERA);
+    }
+  });
+  add(88, 166, 112, 199, pier); add(HILL.x - 3, HILL.z - 3, HILL.x + 3, HILL.z + 3, summit);
+
+  const spawn = { x: 112.5, y: GY + 1, z: 119.5, yaw: Math.PI / 2 }; // en la parcela, mirando a la calle (oeste)
+  function fill(data, cx, cz) {
+    D = data; X0 = cx << 4; Z0 = cz << 4;
+    const inCity = X0 < LAST + 1 && Z0 < LAST + 1 && X0 + 15 >= 0 && Z0 + 15 >= 0;
+    for (let lz = 0; lz < 16; lz++) for (let lx = 0; lx < 16; lx++) {
+      const x = X0 + lx, z = Z0 + lz, i = lx | (lz << 4), h = col(x, z), d = DIST;
+      let k = K, id = k === 1 ? B.SAND : k === 2 ? B.STONE : k === 3 ? B.DIRT : B.GRASS;
+      if (h === GY && d === 0) { // dentro de la ciudad: calles y aceras (y arena de la playa)
+        const st = street(x, z);
+        if (st) id = st; else if (z >= 161 && x >= 60 && x <= 141) id = B.SAND;
+      }
+      HC[i] = h; KC[i] = k;
+      const sub = k === 1 ? B.SAND : B.DIRT, top = Math.max(0, h - 3);
+      for (let y = 0; y < top; y++) data[i | (y << 8)] = B.STONE;
+      for (let y = top; y < h; y++) data[i | (y << 8)] = k === 2 ? B.STONE : sub;
+      data[i | (h << 8)] = id;
+      for (let y = h + 1; y < GY; y++) data[i | (y << 8)] = B.WATER;
+    }
+    if (inCity) {
+      for (let lz = 0; lz < 16; lz++) for (let lx = 0; lx < 16; lx++) { // farolas junto a las calles
+        const x = X0 + lx, z = Z0 + lz; if (x < 0 || z < 0 || x > LAST || z > LAST || HC[lx | (lz << 4)] !== GY) continue;
+        const mx = x % PITCH, mz = z % PITCH;
+        if (((mx === 47 && x < 192) || (mx === 9 && x > 9)) && (mz === 21 || mz === 41) && z >= 9 && z < 192 || ((mz === 47 && z < 192) || (mz === 9 && z > 9)) && (mx === 21 || mx === 41) && x >= 9 && x < 192) { box(x, 25, z, x, 27, z, B.LOG); put(x, 28, z, B.FAROL); }
+      }
+      for (const it of items) if (it.xb >= X0 && it.xa <= X0 + 15 && it.zb >= Z0 && it.za <= Z0 + 15) it.fn();
+    }
+    // bosque fuera de la ciudad: una pieza por celda de 6x6 con sitio algo cambiado
+    {
+      const ga = Math.floor((X0 - 3) / 6), gb = Math.floor((X0 + 18) / 6), za = Math.floor((Z0 - 3) / 6), zb = Math.floor((Z0 + 18) / 6);
+      for (let gz = za; gz <= zb; gz++) for (let gx = ga; gx <= gb; gx++) {
+        const r = hash(gx, gz, s + 7); if (r > .72) continue;
+        const x = gx * 6 + (hash(gx, gz, s + 8) * 6 | 0), z = gz * 6 + (hash(gx, gz, s + 9) * 6 | 0);
+        if (x >= -4 && x <= LAST + 4 && z >= -4 && z <= LAST + 4) continue; // dentro de la ciudad (y su orilla) no hay bosque
+        const h = col(x, z); if (K !== 0 || h < GY || h > 52 || DIST < 6) continue;
+        if (x > LAST && Math.hypot(x - HILL.x, z - HILL.z) < 5) continue;
+        const dd = DIST, dense = dd < 40 ? 1 : .5; if (hash(gx, gz, s + 10) > dense) continue;
+        tree(x, h, z, h > 30 ? 2 : r < .1 ? 1 : 0, hash(gx, gz, s + 11));
+      }
+    }
+  }
+  return { sea: GY, spawn, fill, plot: PLOT };
+}
