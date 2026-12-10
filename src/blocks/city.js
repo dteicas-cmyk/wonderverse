@@ -9,6 +9,7 @@ import { B, CS, H } from './world.js';
 import { hash, noise, sm, clamp } from './noise.js';
 
 export const CITY = { size: 201, pitch: 48, street: 9, gy: 24 };
+export const GARAGE = { x0: 121, z0: 108, x1: 128, z1: 114, x: 124.5, z: 111.5, yaw: Math.PI }; // garaje de la parcela (la moto aparece dentro, mirando a la parcela)
 export const PLOT = { x0: 107, z0: 107, x1: 130, z1: 130 }; // parcela de Ian (24x24, incluidos los extremos)
 const GY = 24, PITCH = 48, LAST = 200;
 const AIR = 0;
@@ -225,6 +226,16 @@ export function createCityGen(seed = 2) {
     box(105, GY, 119, x0 + 5, GY, 120, B.ACERA); // camino de la acera a la puerta
     box(106, 25, 125, 106, 25, 125, B.LOG); box(106, 26, 125, 106, 26, 126, B.LANA_AZUL); put(106, 27, 126, B.LANA_ROJA); put(106, 27, 125, B.LANA_BLANCA); // buzón
     for (let x = 121; x <= 128; x++) for (let z = 108; z <= 114; z++) put(x, GY, z, ((x === 121 || x === 128 || z === 108 || z === 114) && ((x + z) & 1) === 0) ? B.LANA_AMARILLA : B.STONE); // sitio del garaje
+    garage();
+  }
+  function garage() { // garaje (Noche C-2): x 121..128, z 108..114; paredes y tejado de ladrillo, abierto por el sur hacia la parcela
+    box(GARAGE.x0, 25, GARAGE.z0, GARAGE.x1, 27, GARAGE.z0, B.BRICK); // pared del fondo
+    box(GARAGE.x0, 25, GARAGE.z0, GARAGE.x0, 27, GARAGE.z1, B.BRICK); box(GARAGE.x1, 25, GARAGE.z0, GARAGE.x1, 27, GARAGE.z1, B.BRICK); // paredes de los lados
+    box(GARAGE.x0 + 1, 26, GARAGE.z0, GARAGE.x1 - 1, 26, GARAGE.z0, B.GLASS); // ventana larga al fondo
+    box(GARAGE.x0, 25, GARAGE.z1, GARAGE.x0, 27, GARAGE.z1, B.LOG); box(GARAGE.x1, 25, GARAGE.z1, GARAGE.x1, 27, GARAGE.z1, B.LOG); // pilares de la entrada
+    box(GARAGE.x0 + 1, 27, GARAGE.z1, GARAGE.x1 - 1, 27, GARAGE.z1, B.LANA_BLANCA); // dintel: la puerta queda de 6 de ancho y 2 de alto
+    box(GARAGE.x0 - 1, 28, GARAGE.z0, GARAGE.x1 + 1, 28, GARAGE.z1 + 1, B.TEJADO); box(GARAGE.x0 + 1, 29, GARAGE.z0, GARAGE.x1 - 1, 29, GARAGE.z1, B.TEJADO); // tejado
+    put(124, 28, 111, B.LIGHT); put(125, 28, 111, B.LIGHT); // luz del techo
   }
   function harbourWest(ox, oz) { // lonja del puerto: casa grande de ladrillo con cajas de pescado
     house(ox + 5, oz + 3, 17, 9, 1, B.BRICK, B.TEJADO);

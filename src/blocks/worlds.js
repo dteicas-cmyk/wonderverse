@@ -5,14 +5,14 @@
 // Para añadir uno: escribir su generador (como createHomeGen en gen.js: { sea, spawn, fill(data, cx, cz) }) y una entrada aquí.
 import { World, BLOCKS, ckey } from './world.js';
 import { createHomeGen } from './gen.js';
-import { createCityGen, PLOT } from './city.js';
+import { createCityGen, PLOT, GARAGE } from './city.js';
 import * as store from './store.js';
 import * as save from '../core/save.js';
 
 export const WORLDS = {
   home: { seed: 1, make: createHomeGen, sky: { horizon: 0xcfeaf6, zenith: 0x4d9fe3 }, radius: 5 },
   // Ciudad pequeña (Noche C-1): llana, calles, parcela de Ian. Siempre se entra en la parcela (resume: false).
-  city: { seed: 2, make: createCityGen, sky: { horizon: 0xd6ecf7, zenith: 0x5aa8e8 }, radius: 5, resume: false, plot: { x: (PLOT.x0 + PLOT.x1 + 1) / 2, z: (PLOT.z0 + PLOT.z1 + 1) / 2 } },
+  city: { seed: 2, make: createCityGen, sky: { horizon: 0xd6ecf7, zenith: 0x5aa8e8 }, radius: 5, resume: false, plot: { x: (PLOT.x0 + PLOT.x1 + 1) / 2, z: (PLOT.z0 + PLOT.z1 + 1) / 2 }, garage: { x: GARAGE.x, y: 25.01, z: GARAGE.z, yaw: GARAGE.yaw } }, // garage: donde aparece la moto (Noche C-2)
 };
 const gens = new Map(); // un generador por mundo (la isla se calcula una sola vez)
 

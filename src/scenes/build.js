@@ -21,6 +21,7 @@ import { createFinds } from '../blocks/finds.js';
 import { surface } from '../blocks/jobs.js';
 import { createAvatar } from '../blocks/avatar.js';
 import { createAvatarUI } from '../blocks/avatarui.js';
+import { createMoto } from '../blocks/moto.js';
 
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
 const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
@@ -34,7 +35,7 @@ const hex = c => '#' + c.toString(16).padStart(6, '0');
 const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k));
 const BTN = 'position:absolute;right:50px;width:108px;height:108px;border-radius:50%;border:5px solid rgba(255,255,255,.88);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s';
 // Vista desde fuera: la cámara va detrás y un poco por encima del personaje, algo hacia un hombro (así la mira no tapa al personaje).
-const CAM_DIST = 4, SHOULDER = .5, CAM_PAD = .25;
+const CAM_DIST = 4, CAM_MOTO = 6.2, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
 const GY_PLOT = 28; // altura (y) del punto al que apunta la flecha de la parcela
 const CUBE = 'M32 8 54 20 54 44 32 56 10 44 10 20Z';
 
@@ -106,7 +107,7 @@ export function mount(root, params = {}) {
     const posOk = pos && [pos.x, pos.y, pos.z, pos.yaw, pos.pitch].every(Number.isFinite) && Math.abs(pos.x) < LIMIT - 64 && Math.abs(pos.z) < LIMIT - 64 && pos.y > 0 && pos.y < H - 2;
     world.ensureAround(world.spawn.x, world.spawn.z, 1);
     if (garden) for (let cz = 0; cz < 3; cz++) for (let cx = 0; cx < 3; cx++) world.ensure(cx, cz); // la isla entera (cosas del jardín)
-    const easy = !!save.get().settings.easy, player = new Player(world, easy);
+    const city0 = worldId === 'city', easy = !!save.get().settings.easy, player = new Player(world, easy);
     if (posOk) {
       world.ensureAround(pos.x, pos.z, 1);
       if (!player.hit(pos.x, pos.y, pos.z)) { player.x = pos.x; player.y = pos.y; player.z = pos.z; player.yaw = pos.yaw; player.pitch = Math.max(-1.35, Math.min(1.35, pos.pitch)); }
@@ -116,6 +117,18 @@ export function mount(root, params = {}) {
     let view3 = save.get().settings.view !== 'first', camF = 1, camDist = CAM_DIST;
     const setView = v => { view3 = v !== 'first'; save.update(s => { s.settings.view = view3 ? 'third' : 'first'; }); if (view3) { avatar.snap(player.yaw); camF = 0; } };
     const mv = { x: 0, y: 0 }, lk = { x: 0, y: 0 };
+    let riding = false, camLen = CAM_DIST, camIdle = 9;
+
+    // Moto (Noche C-2): solo en la ciudad. Aparcada en el garaje; si se dejó en otro sitio, ahí sigue (save.build.moto).
+    const moto = city0 ? createMoto(world, { easy }) : null, seatP = { x: 0, y: 0, z: 0 };
+    if (moto) {
+      scene.add(moto.root);
+      const g = def.garage, sv = save.get().build?.moto;
+      let p = g, wasRiding = false;
+      if (sv && [sv.x, sv.y, sv.z, sv.yaw].every(Number.isFinite) && sv.x > 0 && sv.x < 200 && sv.z > 0 && sv.z < 200 && sv.y > 1 && sv.y < H - 3) { world.ensureAround(sv.x, sv.z, 1); moto.place(sv.x, sv.y, sv.z, sv.yaw); if (!moto.hit(sv.x, sv.y, sv.z)) { p = sv; wasRiding = !!sv.riding; } }
+      if (p === g) { world.ensureAround(g.x, g.z, 1); moto.place(g.x, g.y, g.z, g.yaw); }
+      if (wasRiding) { riding = true; Object.assign(player, { x: moto.x, y: moto.y, z: moto.z, vy: 0, yaw: moto.yaw, pitch: -.3, stepOff: 0 }); avatar.snap(moto.yaw); camIdle = 9; }
+    }
 
     // Punto de mira
     const bar = 'position:absolute;background:rgba(255,255,255,.85);border-radius:2px;box-shadow:0 0 4px rgba(0,0,0,.45)';
@@ -158,6 +171,7 @@ export function mount(root, params = {}) {
     const city = worldId === 'city', worldBtns = [];
     const toPlot = () => { // vuelve a la parcela (en el mundo libre, abre la ciudad)
       if (!city) { sfx('tap'); go('build', { world: 'city' }); return; }
+      if (moto) { riding = false; const g = def.garage; world.ensureAround(g.x, g.z, 1); moto.place(g.x, g.y, g.z, g.yaw); applyRide(); } // la moto vuelve al garaje
       const s = world.spawn; world.ensureAround(s.x, s.z, 1); Object.assign(player, { x: s.x, y: s.y + .01, z: s.z, vy: 0, yaw: s.yaw ?? 0, pitch: -.12, stepOff: 0 }); avatar.snap(player.yaw); camF = 0; sfx('tap');
     };
     if (!garden) {
@@ -166,6 +180,50 @@ export function mount(root, params = {}) {
       const leave = w => { if (leaving) return; leaving = true; sfx('tap'); go('build', { world: w }); };
       press(wb('🏠', 'Ir a mi parcela', 364), toPlot);
       press(wb(city ? '🌲' : '🏙️', city ? 'Mundo libre' : 'Volver a la ciudad', 478), () => leave(city ? 'home' : 'city'));
+    }
+    // Botón de la moto (🏍️): sale si estás a menos de 3 bloques o ya vas montado. También vale tocar la moto.
+    let motoBtn = null, motoShown = false, motoBadge = null;
+    const NORIDE = '.wv-bar,.wv-undo';
+    function applyRide() { // muestra/oculta lo que no se usa en moto (poner/quitar bloques, barra, mira, salto)
+      for (const e of [putBtn, delBtn, cross, controls.jb]) e.style.display = riding ? 'none' : (e === cross || e === controls.jb ? '' : 'flex');
+      if (!garden) for (const e of host.querySelectorAll(NORIDE)) e.style.visibility = riding ? 'hidden' : '';
+      if (motoBadge) motoBadge.textContent = riding ? '⬇️' : '⬆️';
+      if (riding && moto) camIdle = 9;
+    }
+    function mountMoto() {
+      if (!moto || riding || curtain) return;
+      riding = true; moto.speed = 0; Object.assign(player, { x: moto.x, y: moto.y, z: moto.z, vy: 0, stepOff: 0 }); avatar.snap(moto.yaw); camF = Math.min(camF, .4); sfx('ok'); applyRide(); persist(true);
+    }
+    function dismountMoto() {
+      if (!moto || !riding) return;
+      riding = false; moto.speed = 0;
+      const s = Math.sin(moto.yaw), c = Math.cos(moto.yaw), my = moto.y, rx = c, rz = -s, fx = -s, fz = -c;
+      let spot = null;
+      for (const [a, b] of [[-1.35, 0], [1.35, 0], [0, -1.7], [0, 1.7], [-1.35, -1.3], [1.35, -1.3], [-2.2, 0], [2.2, 0]]) {
+        const px = moto.x + rx * a + fx * b, pz = moto.z + rz * a + fz * b;
+        world.ensure(Math.floor(px) >> 4, Math.floor(pz) >> 4);
+        for (const dy of [0, 1]) { const py = my + dy; if (!player.hit(px, py, pz) && world.solidAt(Math.floor(px), Math.floor(py - .2), Math.floor(pz))) { spot = [px, py, pz]; break; } }
+        if (spot) break;
+      }
+      if (!spot) spot = [moto.x, my + 1.6, moto.z]; // todo ocupado: baja encima y cae
+      Object.assign(player, { x: spot[0], y: spot[1] + .01, z: spot[2], vy: 0, stepOff: 0, pitch: Math.max(-.5, Math.min(.2, player.pitch)) }); avatar.snap(moto.yaw);
+      camF = Math.min(camF, .4); sfx('tap'); applyRide(); persist(true);
+    }
+    if (moto) {
+      motoBtn = el('button', { ariaLabel: 'Moto', innerHTML: '<span style="font-size:68px;line-height:1;pointer-events:none">🏍️</span><span class="mb" style="position:absolute;right:2px;bottom:0;font-size:34px;line-height:1;pointer-events:none">⬆️</span>' });
+      motoBtn.style.cssText = BTN + ';bottom:448px;width:112px;height:112px;display:none;background:linear-gradient(#ffe2b8,#ffb066);box-shadow:0 8px 0 #d98030,0 12px 20px rgba(0,0,0,.25)';
+      motoBadge = motoBtn.querySelector('.mb'); host.append(motoBtn);
+      press(motoBtn, () => (riding ? dismountMoto() : mountMoto()));
+      // Tocar la moto (cerca) también sube: un toque corto sin arrastrar, sobre la moto en pantalla.
+      let tap0 = null;
+      controls.on(host, 'pointerdown', e => { tap0 = e.target.closest('button') ? null : [e.clientX, e.clientY, performance.now(), e.pointerId]; });
+      controls.on(host, 'pointerup', e => {
+        const t = tap0; tap0 = null;
+        if (!t || riding || t[3] !== e.pointerId || Math.hypot(e.clientX - t[0], e.clientY - t[1]) > 14 || performance.now() - t[2] > 450) return;
+        if (Math.hypot(player.x - moto.x, player.z - moto.z) > 3.5 || Math.abs(player.y - moto.y) > 2.5) return;
+        const r = host.getBoundingClientRect(); v3.set(moto.x, moto.y + .6, moto.z).project(camera);
+        if (v3.z < 1 && Math.hypot(r.left + (v3.x + 1) / 2 * r.width - e.clientX, r.top + (1 - v3.y) / 2 * r.height - e.clientY) < 95) mountMoto();
+      });
     }
     const plotEdge = city ? edgeArrow(host, { icon: '🏠' }) : null, v3 = new THREE.Vector3();
     const hotbar = garden ? { select() {}, dispose() {} } : createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id], { key: 'hot', gap: 900, soft: true }); });
@@ -180,10 +238,10 @@ export function mount(root, params = {}) {
     // Amigos de la aldea (Noche 1.1-5): solo en el mundo de casa al construir
     const bots = garden || worldId !== 'home' ? null : createBots({ scene, world, camera, player, host, atlas, save, say, sfx, parts, hotbar, easy });
     const finds = garden || worldId !== 'home' ? null : createFinds({ host, atlas, save, sfx, hotbar }); // primer mineral picado: se desbloquea
-    onSelected = () => { paintSel(); hotbar.select(selected); jobs.onSelect(); }; onSelected(); refreshUndo();
+    onSelected = () => { paintSel(); hotbar.select(selected); jobs.onSelect(); }; onSelected(); refreshUndo(); if (riding) applyRide();
 
     function doRemove() {
-      if (garden) return false;
+      if (garden || riding) return false;
       if (!has || !edits.canRemove(hit.x, hit.y, hit.z)) return false;
       edits.begin(); const id = edits.remove(hit.x, hit.y, hit.z); edits.commit(); refreshUndo();
       parts.burst(hit.x, hit.y, hit.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing();
@@ -191,7 +249,7 @@ export function mount(root, params = {}) {
       jobs.onRemove(); finds?.onRemove(id); return true;
     }
     function doPlace() {
-      if (garden) return false;
+      if (garden || riding) return false;
       const c = edits.placeCell(hit, has, player, selected);
       if (!c) return false;
       edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); avatar.swing(); jobs.onPlace(c, selected); return true;
@@ -215,16 +273,17 @@ export function mount(root, params = {}) {
     let lastPos = '', posT = 0;
     function persist(force) {
       const p = { x: +player.x.toFixed(2), y: +player.y.toFixed(2), z: +player.z.toFixed(2), yaw: +player.yaw.toFixed(2), pitch: +player.pitch.toFixed(2) };
-      const key = JSON.stringify(p);
+      const mo = moto ? { x: +moto.x.toFixed(2), y: +moto.y.toFixed(2), z: +moto.z.toFixed(2), yaw: +moto.yaw.toFixed(2), riding } : null;
+      const key = JSON.stringify([p, mo]);
       if (!force && key === lastPos) return;
-      lastPos = key; save.update(s => { s.worlds[worldId] = { ...s.worlds[worldId], pos: p }; });
+      lastPos = key; save.update(s => { s.worlds[worldId] = { ...s.worlds[worldId], pos: p }; if (mo) s.build.moto = mo; });
     }
     const onHide = () => { persist(true); save.saveNow(); };
     const onVis = () => { if (document.hidden) { persist(true); save.saveNow(); store.flush(); } };
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { worldId, toPlot, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, toPlot, moto, mountMoto, dismountMoto, get riding() { return riding; }, motoBtn, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
@@ -245,22 +304,39 @@ export function mount(root, params = {}) {
       }
       controls.consumeLook(lk);
       const sens = easy ? .005 : .0065; // más ágil para quien ya juega
+      const tp = view3 || riding; // en moto siempre se ve desde fuera
       player.yaw -= lk.x * sens;
-      player.pitch = Math.max(view3 ? -1.2 : -1.35, Math.min(view3 ? .55 : 1.35, player.pitch - lk.y * sens));
+      player.pitch = Math.max(tp ? -1.2 : -1.35, Math.min(tp ? .55 : 1.35, player.pitch - lk.y * sens));
+      if (riding) { // la cámara se coloca sola detrás de la moto; si el niño arrastra, manda él y vuelve sola al soltar
+        if (lk.x || lk.y || controls.look.id !== null || controls.mouse) camIdle = 0; else camIdle += dt;
+        if (camIdle > .9) {
+          const calm = document.documentElement.classList.contains('calm'), d = Math.atan2(Math.sin(moto.yaw - player.yaw), Math.cos(moto.yaw - player.yaw));
+          player.yaw += d * (1 - Math.exp(-(calm ? 1.6 : 3.5) * dt)); player.pitch += (-.3 - player.pitch) * (1 - Math.exp(-1.5 * dt));
+        }
+      }
+      camLen += ((riding ? CAM_MOTO : CAM_DIST) - camLen) * Math.min(1, dt * 3);
       const jump = controls.read(mv);
       if (fading || curtain) { mv.x = mv.y = 0; }
       world.ensureAround(player.x, player.z, 1); // el suelo alrededor siempre existe (aunque aún no se vea)
       const ox = player.x, oz = player.z;
-      if (!curtain) player.update(dt, mv, jump && !fading, controls.turn * 1.8, controls.running);
-      if (player.lost && !fading) { // se cae al agua: vuelve suavemente al último sitio seco cercano
+      if (moto && riding && !curtain && !fading) { // conduce: la moto manda y el jugador va pegado a ella
+        moto.update(dt, mv, controls.turn);
+        if (moto.ev) sfx(moto.ev === 1 ? 'try' : 'tap');
+        Object.assign(player, { x: moto.x, y: moto.y, z: moto.z, vy: 0, onGround: true, stepOff: moto.stepOff, waterT: 0 });
+        if (moto.y < -6) { riding = false; const g = def.garage; world.ensureAround(g.x, g.z, 1); moto.place(g.x, g.y, g.z, g.yaw); const s = world.spawn; Object.assign(player, { x: s.x, y: s.y + .01, z: s.z, vy: 0, stepOff: 0 }); applyRide(); }
+      } else {
+        if (!curtain) player.update(dt, mv, jump && !fading, controls.turn * 1.8, controls.running);
+        if (moto && !curtain && Math.hypot(player.x - moto.x, player.z - moto.z) < 40) { moto.update(dt, { x: 0, y: 0 }, 0); } // aparcada: solo se asienta
+      }
+      if (player.lost && !fading && !riding) { // se cae al agua: vuelve suavemente al último sitio seco cercano
         fading = true; fade.style.opacity = 1;
         timer = setTimeout(() => { player.respawn(true); fade.style.opacity = 0; timer = setTimeout(() => { fading = false; }, 300); }, 450);
       }
       // Cámara y rayo de apuntado. dir = hacia donde mira (el punto de mira está en el centro de la pantalla).
       const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch), dx = -sy * cp, dz = -cy * cp;
       const px = player.x, py = player.eyeY + .03, pz = player.z;
-      if (view3) {
-        const vx = -dx * CAM_DIST + cy * SHOULDER, vy = -sp * CAM_DIST, vz = -dz * CAM_DIST - sy * SHOULDER, L = Math.hypot(vx, vy, vz), n = Math.ceil(L / .12);
+      if (tp) {
+        const vx = -dx * camLen + cy * SHOULDER, vy = -sp * camLen, vz = -dz * camLen - sy * SHOULDER, L = Math.hypot(vx, vy, vz), n = Math.ceil(L / .12);
         let f = 1; // la cámara nunca entra en bloques: se acerca hasta justo antes del primero que toque
         for (let i = 1; i <= n && f === 1; i++) {
           const t = i / n, qx = px + vx * t, qy = py + vy * t, qz = pz + vz * t;
@@ -279,15 +355,15 @@ export function mount(root, params = {}) {
       }
       clouds.instanceMatrix.needsUpdate = true;
       // El personaje: se ve desde fuera, se desvanece si la cámara se le acerca mucho y no se ve en primera persona.
-      if (view3) {
+      if (tp) {
         let gy = player.y - 8; for (let k = 0; k < 9; k++) if (world.solidAt(Math.floor(px), Math.floor(player.y - .01) - k, Math.floor(pz))) { gy = Math.floor(player.y - .01) - k + 1; break; }
         const wx = mv.x * cy - mv.y * sy, wz = -mv.x * sy - mv.y * cy;
-        avatar.update(dt, { x: px, y: player.y + player.stepOff, z: pz, speed: dt > 0 && !curtain ? Math.hypot(px - ox, pz - oz) / dt : 0, mx: wx, mz: wz, camYaw: player.yaw, onGround: player.onGround, vy: player.vy, wet: player.waterT > 0, groundY: gy });
+        avatar.update(dt, riding ? { ...moto.seat(seatP), speed: 0, mx: 0, mz: 0, camYaw: player.yaw, onGround: true, vy: 0, wet: false, groundY: moto.y, sit: true, face: moto.yaw } : { x: px, y: player.y + player.stepOff, z: pz, speed: dt > 0 && !curtain ? Math.hypot(px - ox, pz - oz) / dt : 0, mx: wx, mz: wz, camYaw: player.yaw, onGround: player.onGround, vy: player.vy, wet: player.waterT > 0, groundY: gy });
         avatar.setOpacity(Math.max(0, Math.min(1, (camDist - .8) / .9)));
       } else avatar.setOpacity(0);
       // Apuntado (sin crear objetos): rayo desde la cámara hacia donde mira; desde fuera solo vale lo que está al alcance del personaje.
-      has = !fading && !curtain && raycast(world, camera.position.x, camera.position.y, camera.position.z, dx, sp, dz, view3 ? camDist + REACH + .5 : REACH, hit);
-      if (has && view3 && Math.hypot(hit.x + .5 - px, hit.y + .5 - py, hit.z + .5 - pz) > REACH + 1.4) has = false;
+      has = !fading && !curtain && !riding && raycast(world, camera.position.x, camera.position.y, camera.position.z, dx, sp, dz, tp ? camDist + REACH + .5 : REACH, hit);
+      if (has && tp && Math.hypot(hit.x + .5 - px, hit.y + .5 - py, hit.z + .5 - pz) > REACH + 1.4) has = false;
       outline.visible = has && !garden;
       face.visible = has && !garden && !!(hit.nx || hit.ny || hit.nz);
       if (has) {
@@ -299,6 +375,7 @@ export function mount(root, params = {}) {
         const q = def.plot;
         if (curtain || Math.hypot(q.x - player.x, q.z - player.z) < 12) plotEdge.hide(); else { v3.set(q.x, GY_PLOT, q.z).project(camera); plotEdge.update(v3.x, v3.y, v3.z > 1); }
       }
+      if (motoBtn) { const show = riding || (!curtain && Math.hypot(player.x - moto.x, player.z - moto.z) < 3 && Math.abs(player.y - moto.y) < 2.5); if (show !== motoShown) { motoShown = show; motoBtn.style.display = show ? 'flex' : 'none'; } }
       parts.update(dt); col.update(dt, time); jobs.update(dt, time); bots?.update(dt, time);
       posT += dt; if (posT > 1.5) { posT = 0; if (!curtain) persist(false); }
       view.update(player.x, player.z, curtain ? 40 : 4); // tras la cortina, carga deprisa; luego, poco a poco
@@ -315,7 +392,7 @@ export function mount(root, params = {}) {
 
     return () => {
       dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      motoBtn?.remove(); if (moto) { scene.remove(moto.root); moto.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };

@@ -68,7 +68,7 @@ export function createAvatar(look = {}) {
     root, setLook, get bodyYaw() { return bodyYaw; },
     snap(yaw) { bodyYaw = yaw; },
     swing() { act = .38; faceT = 1.2; },
-    // Hay que llamarlo cada fotograma. s: { x,y,z, speed (m/s), mx,mz (dirección de marcha en el mundo), camYaw, onGround, vy, wet, groundY, run }
+    // Hay que llamarlo cada fotograma. s: { x,y,z, speed (m/s), mx,mz (dirección de marcha en el mundo), camYaw, onGround, vy, wet, groundY, run, sit, face (hacia dónde mira) }
     update(dt, s) {
       time += dt; act = Math.max(0, act - dt); faceT = Math.max(0, faceT - dt);
       root.position.set(s.x, s.y, s.z);
@@ -86,6 +86,7 @@ export function createAvatar(look = {}) {
         phase += dt * (3 + speedS * 1.55); const amp = Math.min(1.05, .35 + speedS / 7), w = Math.sin(phase) * amp;
         lL = w; lR = -w; aL = -w * .95; aR = w * .95; bob = Math.abs(Math.cos(phase)) * .04; lean = -Math.min(.14, speedS * .02);
       } else { bob = Math.sin(time * 2.3) * .016; aL = Math.sin(time * 1.7) * .06; aR = -aL; phase = 0; }
+      if (s.sit) { aL = aR = 1.15; lL = lR = .95; bob = 0; lean = -.12; phase = 0; } // sentado en la moto: manos al manillar, piernas hacia delante
       if (s.wet) { bob = Math.sin(time * 3) * .05; aL = aR = 1.2 + Math.sin(time * 5) * .5; }
       if (s.wave) aR = 2.7 + Math.sin(time * 9) * .45; // saludo con la mano
       if (act > 0) aR = 2.5 * Math.sin((1 - act / .38) * Math.PI) - .3; // golpe: sube y baja

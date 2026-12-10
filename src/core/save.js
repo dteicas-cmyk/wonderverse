@@ -14,7 +14,7 @@ function fresh() {
     pet: { hatched: false, form: 0, xp: { memory: 0, path: 0, count: 0 } },
     games: {},            // { [gameId]: { level: 1, okStreak: 0, failStreak: 0, plays: 0 } }
     rewards: [],          // ids de objetos/ropa desbloqueados
-    build: { v: 2 },      // encargos de la mascota en el mundo de casa: job, jobSeq, easy, petHome (los bloques cambiados van en blocks/store.js)
+    build: { v: 2 },      // moto (ciudad): moto { x, y, z, yaw, riding }; encargos de la mascota en el mundo de casa: job, jobSeq, easy, petHome (los bloques cambiados van en blocks/store.js)
     worlds: {},           // por mundo ('home', luego 'under', 'sky', 'moon'): { pos: {x,y,z,yaw,pitch} }
     garden: { day: '', taken: [], bag: { fruta: 0, seta: 0, concha: 0, gema: 0 } }, // cosas recogidas (la mochila no se vacía; 'taken' se reinicia cada día)
     robot: { color: 0x3d8bff }, // robotito de las carreras (color principal)
