@@ -124,7 +124,7 @@ Minijuegos: casetas en la ciudad, partidas de 1-2 min, nunca se pierde nada.
 | A-3 ✅ | Alrededores II: montañas con nieve, rampas, mirador y túnel tapado; carreteras y carteles con dibujos que unen todo | S |
 | A-4 | Misiones I: vecino que espera en la puerta de casa y pide ayuda con bocadillo; flechas al sitio; fantasmas; regalo al acabar (bloque, herramienta, color). Misiones: puente del río (troncos del bosque en jeep) y repartir paquetes en moto | S |
 | A-5 | Minijuego 🎯 cañón de bolas: derribar torres de bloques y dianas. El mismo cañón de pelotas sirve para "¡Defiende la ciudad!" (A-5b) | S |
-| A-5b | ¡Defiende la ciudad! (Diego 2026-12-11): de vez en cuando llegan "virus" de diseño propio (bolitas pegajosas de colores, graciosas, nada de miedo) que ensucian calles y casas; Ian los revienta con su cañón de pelotas y salen confeti y estrellas; al acabar, los vecinos lo celebran y hay regalo. Nunca quitan nada ni hacen daño; si no se juega, se van solos | S |
+| A-5b ✅ | ¡Defiende la ciudad! (Diego 2026-12-11): de vez en cuando llegan "virus" de diseño propio (bolitas pegajosas de colores, graciosas, nada de miedo) que ensucian calles y casas; Ian los revienta con su cañón de pelotas y salen confeti y estrellas; al acabar, los vecinos lo celebran y hay regalo. Nunca quitan nada ni hacen daño; si no se juega, se van solos | S |
 | A-6 | Misiones II: gatito en un árbol (helicóptero), abrir el túnel de la montaña picando, construir un faro en el lago | S |
 | A-7 | Minijuego 🎈 globos en el lago: lanzar bolas de agua desde la barca | S |
 | A-8 | Minijuegos 🎳 bolos gigantes en la plaza y ⭐ atrapa estrellas en helicóptero | S |
@@ -142,7 +142,7 @@ Minijuegos: casetas en la ciudad, partidas de 1-2 min, nunca se pierde nada.
 | V-1 ✅ | Motor de ciudad viva: vecinos por la ciudad (bots) con ❗ que piden ayuda con bocadillo de dibujos; micromisiones (llevar, buscar, recoger N cosas) con flecha y anillo; recompensa (⭐/🪙 + confeti) y contador visible; vigilante anti-aburrimiento (al acabar, otra cerca; 2 min sin nada → alguien pide ayuda); misiones en el mapa. 8+ micromisiones | S |
 | V-2 ✅ | Misiones de construir con fantasmas: vecino que espera en la puerta de casa; puente del río (troncos del bosque en jeep), caseta del perro, parada de autobús, zona de picnic. Regalos: bloques nuevos, herramientas | S |
 | V-3 ✅ | Eventos de ciudad I: festival de globos, invasión de patitos, lluvia de regalos, camión de helados; tráfico sencillo que para si estás delante; en el mapa | S |
-| V-4 | ¡Defiende la ciudad!: virus graciosos + cañón de pelotas (también minijuego de derribar torres) | S |
+| V-4 ✅ | ¡Defiende la ciudad!: virus graciosos + cañón de pelotas (también minijuego de derribar torres) | S |
 | V-5 | Rescates: gatito en tejado (helicóptero), globo enganchado, abuelito despistado conduciendo, camión de piedras volcado + excavadora (vehículo nuevo) | S |
 | V-6 | Coleccionables y álbum: estrellas escondidas, pegatinas, patitos, huevos sorpresa; tesoros enterrados | S |
 | V-7 | Progresión: insignias y rangos con dibujos; tienda con 🪙: sombreros, capas, trajes, colores; mascota que acompaña | S |

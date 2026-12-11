@@ -293,7 +293,7 @@ export function mount(root, params = {}) {
     const life = city0 ? createLife({ scene, world, camera, player, host, save, say, sfx, parts, easy, getRide: () => (riding ? cur?.id : null), firstPerson: () => !view3 }) : null;
     // Eventos de ciudad (V-3): globos, patitos, regalos y camión de helados; el rebote del camión empuja a Ian (o a su vehículo) suavemente.
     const nudge = (dx, dz) => { if (riding && cur) { cur.v.x += dx; cur.v.z += dz; } player.x += dx; player.z += dz; };
-    const events = life ? createEvents({ scene, world, camera, player, host, life, sfx, parts, nudge, getRide: () => (riding ? cur?.id : null) }) : null;
+    const events = life ? createEvents({ scene, world, camera, player, host, life, sfx, parts, nudge, easy, getRide: () => (riding ? cur?.id : null) }) : null;
     // Misiones de construir (V-2): vecino en la puerta de la parcela, fantasmas, troncos del bosque y regalo (bloque nuevo para la barra).
     let hotbarRef = null;
     const builds = life ? createBuilds({ scene, world, camera, player, host, atlas, save, say, sfx, parts, easy, life, edits, hotbar: { glow: id => hotbarRef?.glow(id), add: id => hotbarRef?.add(id) }, select: id => { setSelected(id); }, inBar: id => BAR.includes(id), getRide: () => (riding ? cur?.id : null) }) : null;

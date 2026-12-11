@@ -1,6 +1,6 @@
 // Ciudad viva V-3: eventos de ciudad ("algo está pasando"). Solo en el mundo 'city'; se apoya en la API de life.js (monedas, confeti, vecinos).
 // Cada 3-5 minutos de juego (dt x life.timeScale) empieza UN evento (nunca dos a la vez) que dura 2-4 minutos o hasta completarlo.
-// Eventos (tabla EVENTS): 🎈 festival de globos · 🐥 invasión de patitos · 🎁 lluvia de regalos · 🍦 camión de helados.
+// Eventos (tabla EVENTS): 🎈 festival de globos · 🐥 invasión de patitos · 🎁 lluvia de regalos · 🍦 camión de helados · 🦠 ¡Defiende la ciudad! (virus graciosos + cañón de pelotas, V-4).
 // Todo con dibujos: aviso grande que bota, icono + puntitos de progreso arriba, flecha de borde, iconos en el mapa. Nada de texto, nada hace daño.
 // Para añadir un evento: una entrada en EVENTS (id, icon, color) y una función en BUILD que devuelve
 //   { update(dt, time), target() -> {x,y,z,icon}|null, marks() -> [...], prog() -> {n, total, extra}, done, cleanup() }.
@@ -15,6 +15,7 @@ export const EVENTS = [
   { id: 'patitos', icon: '🐥', color: '#ffc61a' },
   { id: 'regalos', icon: '🎁', color: '#9a5cf0' },
   { id: 'helados', icon: '🍦', color: '#ff8fb8' },
+  { id: 'virus', icon: '🦠', color: '#7ad04a' },
 ];
 const FOUNTAIN = { x: 124.5, z: 76.5, r: 9, orbit: 2.3, y: 25.15, icon: '⛲' }; // fuente de la plaza (agua en y 24)
 const LAKE_ZONE = { x: 196, z: -29, r: 8, orbit: 3, y: GY1 + .1, icon: '🏞️' };  // orilla del lago, al final de la carretera
@@ -49,7 +50,7 @@ const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(1, 12
 const HALF = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
 const MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-export function createEvents({ scene, world, camera, player, host, life, sfx, parts, nudge, getRide }) {
+export function createEvents({ scene, world, camera, player, host, life, sfx, parts, nudge, getRide, easy = false }) {
   let dead = false, E = null, nextT = rnd(150, 210), lastId = null, time0 = 0, blinkT = 0;
   const anims = new Set(), nodes = [], D = new THREE.Object3D(), v3 = new THREE.Vector3();
   const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
@@ -371,10 +372,153 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
     return ev;
   };
 
+  // ---- 🦠 ¡Defiende la ciudad! (V-4): virus graciosos que botan por las calles + cañón de pelotas ----
+  BUILD.virus = () => {
+    const N = irnd(12, 16), BALLS = 20, STAINS = 40, GRID = [4, 52, 100, 148, 196];
+    const VCOL = [0x9be12e, 0xa56cf0, 0xff6fb5];
+    // cuerpo (se tiñe con el color de la instancia): bola + pinchitos de gominola
+    const bp = [part(SPH, 0, 1, 0, 0xffffff, { sx: 1, sy: .96, sz: 1 })], DIRS = [];
+    for (let i = 0; i < 14; i++) { const y = 1 - (i + .5) / 7, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996; DIRS.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+    for (const [dx, dy, dz] of DIRS) {
+      if (dz > .55 && dy > -.5 && dy < .75) continue; // la cara queda libre
+      const a = -Math.asin(Math.max(-1, Math.min(1, dx))), b = Math.atan2(dz, dy);
+      bp.push(part(CYL, dx * 1.08, 1 + dy * 1.08, dz * 1.08, 0xffffff, { sx: .17, sy: .32, sz: .17, rx: b, rz: a }));
+      bp.push(part(SPH, dx * 1.38, 1 + dy * 1.38, dz * 1.38, 0xffffff, { sx: .27, sy: .27, sz: .27 }));
+    }
+    const bodyG = merge(bp);
+    // cara (sin teñir): ojitos bizcos, sonrisa traviesa, mofletes y lengüita
+    const fp = [], fz = (x, y) => Math.sqrt(Math.max(.05, 1 - x * x - y * y)) * .98;
+    for (const sx of [-1, 1]) {
+      fp.push(part(SPH, sx * .33, 1.3, fz(.33, .3), 0xffffff, { sx: .27, sy: .3, sz: .2 }));
+      fp.push(part(SPH, sx * .2, 1.27, fz(.2, .27) + .13, 0x222233, { sx: .11, sy: .12, sz: .08 })); // pupilas hacia la nariz
+      fp.push(part(SPH, sx * .64, .95, fz(.64, -.05) * .92, 0xff9ab8, { sx: .17, sy: .12, sz: .08 }));  // mofletes
+    }
+    for (let i = 0; i < 7; i++) { const x = -.42 + i * .14, y = .82 - .25 * (1 - (x / .45) ** 2) + (i === 6 ? .06 : 0); fp.push(part(SPH, x, 1 + (y - 1), fz(x, y - 1) , 0x3a2030, { sx: .075, sy: .075, sz: .06 })); }
+    fp.push(part(SPH, .12, .66, fz(.12, -.34) * .97, 0xff6f8f, { sx: .12, sy: .1, sz: .06 }));
+    const faceG = merge(fp);
+    const body = instanced(bodyG, N), face = instanced(faceG, N);
+    for (let i = 0; i < N; i++) body.setColorAt(i, new THREE.Color(VCOL[i % 3])); body.instanceColor.needsUpdate = true;
+    // manchitas planas (anillo de 40) y pelotas (pool de 20)
+    const dp = []; for (const [x, z, r] of [[0, 0, .95], [.7, .3, .45], [-.55, .55, .38], [-.2, -.75, .42]]) { const g = new THREE.CircleGeometry(1, 14); g.rotateX(-Math.PI / 2); dp.push(part(g, x, 0, z, 0xffffff, { sx: r, sy: 1, sz: r })); g.dispose(); }
+    const stainG = merge(dp), stainM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .8, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const stain = new THREE.InstancedMesh(stainG, stainM, STAINS); stain.frustumCulled = false; stain.renderOrder = 1; scene.add(stain);
+    const ballG = new THREE.SphereGeometry(.38, 12, 9), ballM = new THREE.MeshBasicMaterial({ color: 0xffffff }), ballIM = new THREE.InstancedMesh(ballG, ballM, BALLS); ballIM.frustumCulled = false; scene.add(ballIM);
+    const BCOL = [0xff5a5a, 0xffd23f, 0x4cc65a, 0x3d8bff, 0xff7fb5, 0x9a5cf0];
+    for (let i = 0; i < STAINS; i++) { stain.setColorAt(i, new THREE.Color(1, 1, 1)); hide(stain, i); } for (let i = 0; i < BALLS; i++) { ballIM.setColorAt(i, new THREE.Color(BCOL[i % 6])); hide(ballIM, i); }
+    stain.instanceColor.needsUpdate = ballIM.instanceColor.needsUpdate = true; stain.instanceMatrix.needsUpdate = ballIM.instanceMatrix.needsUpdate = true;
+    // ruta de aparición: un nodo del borde de la cuadrícula de calles
+    const nodes = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (i === 0 || i === 4 || j === 0 || j === 4) nodes.push([i, j]);
+    const far = nodes.filter(([i, j]) => { const d = Math.hypot(GRID[i] - player.x, GRID[j] - player.z); return d > 30 && d < 150; });
+    const [si, sj] = pick(far.length ? far : nodes), SPAWN = { x: GRID[si], z: GRID[sj] };
+    const speed = easy ? 1.5 : 2.4, hitR = easy ? 2.5 : 1.8, cone = easy ? .5 : .78, homeK = easy ? 6 : 3.4;
+    const vs = Array.from({ length: N }, (_, k) => ({ k, st: 'wait', x: SPAWN.x, z: SPAWN.z, i: si, j: sj, pi: -1, pj: -1, ti: si, tj: sj, ph: rnd(0, 6.28), lane: (k % 2 ? 1 : -1) * rnd(.8, 1.8), kx: 0, kz: 0, cool: 0, t: 0, yaw: 0, sc: 0, col: VCOL[k % 3], stT: rnd(1, 2.5), hy: 0 }));
+    const stains = Array.from({ length: STAINS }, () => ({ owner: -1 })); let stainI = 0;
+    const balls = Array.from({ length: BALLS }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, tg: null })); let ballI = 0;
+    const ev = { n: 0, total: N, done: false, dur: rnd(180, 240), spawned: 0, spT: .3, firing: false, cd: 0, shots: 0 };
+    const eyeY = () => { const r = getRide?.(); return player.y + (r ? ({ moto: 1.9, jeep: 2.1, heli: 2.4, boat: 2.0 }[r] || 2) : 1.45); };
+    const tgY = v => GY1 + 1.2 + v.hy;
+    function nextNode(v) {
+      const c = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [v.i + a, v.j + b]).filter(([a, b]) => a >= 0 && a <= 4 && b >= 0 && b <= 4 && !(a === v.pi && b === v.pj));
+      if (!c.length) return [v.pi, v.pj];
+      if (Math.random() < .45) { c.sort((p, q) => Math.hypot(GRID[p[0]] - player.x, GRID[p[1]] - player.z) - Math.hypot(GRID[q[0]] - player.x, GRID[q[1]] - player.z)); return c[0]; }
+      return pick(c);
+    }
+    function fire(target) { // una pelota desde Ian (o su vehículo) hacia donde mira la cámara
+      const b = balls[ballI]; ballI = (ballI + 1) % BALLS;
+      const ox = player.x, oy = eyeY(), oz = player.z;
+      camera.getWorldDirection(v3); const ax = camera.position.x + v3.x * 34, ay = camera.position.y + v3.y * 34, az = camera.position.z + v3.z * 34;
+      let dx = ax - ox, dy = ay - oy, dz = az - oz; const L = Math.hypot(dx, dy, dz) || 1, S = 25;
+      if (target) { dx = target.x - ox; dy = tgY(target) - oy; dz = target.z - oz; }
+      const L2 = Math.hypot(dx, dy, dz) || 1;
+      Object.assign(b, { on: true, x: ox - Math.sin(player.yaw) * .6, y: oy, z: oz - Math.cos(player.yaw) * .6, vx: dx / L2 * S, vy: dy / L2 * S + (target ? 1 : 3), vz: dz / L2 * S, t: 0, tg: target || null }); void L;
+      ev.shots++; sfx('bubble');
+    }
+    function hit(v) {
+      if (v.st !== 'alive') return; v.st = 'inflate'; v.t = 0; sfx('boing');
+    }
+    function finishPop(v, time) {
+      v.st = 'gone'; ev.n++; hide(body, v.k); hide(face, v.k); body.instanceMatrix.needsUpdate = face.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < STAINS; i++) if (stains[i].owner === v.k) { stains[i].owner = -1; hide(stain, i); } stain.instanceMatrix.needsUpdate = true;
+      sfx('pop'); sfx('giggle'); burst(v.x, GY1 + 1.6, v.z, v.col); burst(v.x, GY1 + 2.4, v.z, 0xffe14d);
+      puff(v.x, GY1 + 2 + v.hy, v.z, ['#ff5a5a', '#ffd23f', '#4cc65a', '#3d8bff', '#ff7fb5', '#9a5cf0', '#fff'], '🪙⭐'); life.give(1);
+      if (ev.n >= ev.total) { ev.done = true; life.give(12, 2); life.celebrate(12, 2); }
+    }
+    // botón del cañón: grande, a la izquierda de "poner"; mantener = ráfaga suave
+    const btn = mk('button', 'position:absolute;right:196px;bottom:196px;width:124px;height:124px;border-radius:50%;border:5px solid rgba(255,255,255,.92);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(#ffd0d0,#ff7d7d);box-shadow:0 8px 0 #c94a4a,0 12px 20px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent', '<span style="font-size:76px;line-height:1;pointer-events:none">🎯</span>');
+    btn.setAttribute('aria-label', 'Cañón'); host.append(btn);
+    const lay = () => { const port = host.clientHeight > host.clientWidth; btn.style.right = port ? '50px' : '196px'; btn.style.bottom = port ? '574px' : '196px'; }; // vertical: columna derecha, sobre el botón de vehículo
+    lay(); window.addEventListener('resize', lay);
+    const on = e => { e.preventDefault(); e.stopPropagation(); btn.setPointerCapture?.(e.pointerId); ev.firing = true; btn.style.transform = 'translateY(6px)'; if (ev.cd <= 0) { fire(null); ev.cd = .26; } };
+    const off = () => { ev.firing = false; btn.style.transform = ''; };
+    btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off); btn.addEventListener('pointercancel', off); btn.addEventListener('lostpointercapture', off);
+    const onTap = e => { // tocar un virus en pantalla dispara hacia él
+      if (e.target.closest?.('button') || ev.cd > 0) return; const r = host.getBoundingClientRect(); let bv = null, bd = 100;
+      for (const v of vs) { if (v.st !== 'alive') continue; const p = screenOf(v.x, tgY(v), v.z); if (!p) continue; const d = Math.hypot(p.x + r.left - e.clientX, p.y + r.top - e.clientY); if (d < bd && Math.hypot(v.x - player.x, v.z - player.z) < 70) { bd = d; bv = v; } }
+      if (bv) { fire(bv); ev.cd = .25; }
+    };
+    host.addEventListener('pointerdown', onTap, true);
+    function nearest(any) { let b = null, bd = 1e9; for (const v of vs) if (v.st === 'alive') { const d = Math.hypot(v.x - player.x, v.z - player.z); if (d < bd) { bd = d; b = v; } } return any ? b : b; }
+    Object.assign(ev, {
+      update(dt, time) {
+        // aparición escalonada por el borde
+        if (ev.spawned < N) { ev.spT -= dt; if (ev.spT <= 0) { ev.spT = easy ? 4 : 3; const v = vs[ev.spawned++]; v.st = 'alive'; v.x = SPAWN.x; v.z = SPAWN.z; [v.ti, v.tj] = nextNode(v); sfx('boing'); } }
+        ev.cd -= dt; if (ev.firing && ev.cd <= 0) { fire(null); ev.cd = .26; }
+        for (const v of vs) {
+          if (v.st === 'wait' || v.st === 'gone') continue;
+          const hop = Math.abs(Math.sin(time * 3.3 + v.ph)); v.hy = hop * 1.3; const land = Math.pow(1 - hop, 5);
+          if (v.st === 'alive') {
+            v.sc = Math.min(1, v.sc + dt * 2.2);
+            const tx = GRID[v.ti] + v.lane, tz = GRID[v.tj] + v.lane, dx = tx - v.x, dz = tz - v.z, dd = Math.hypot(dx, dz);
+            if (dd < .7) { v.pi = v.i; v.pj = v.j; v.i = v.ti; v.j = v.tj; [v.ti, v.tj] = nextNode(v); } else { const m = Math.min(dd, speed * dt * (.4 + hop)); v.x += dx / dd * m; v.z += dz / dd * m; }
+            v.yaw = Math.atan2(player.x - v.x, player.z - v.z); // miran a Ian
+            v.x += v.kx * dt; v.z += v.kz * dt; const dec = Math.exp(-3.5 * dt); v.kx *= dec; v.kz *= dec; v.cool -= dt;
+            v.stT -= dt; if (v.stT <= 0 && land > .5) { v.stT = rnd(2.2, 3.5); const i = stainI; stainI = (stainI + 1) % STAINS; stains[i].owner = v.k; stain.setColorAt(i, new THREE.Color(v.col)); stain.instanceColor.needsUpdate = true; put(stain, i, v.x + rnd(-.4, .4), GY1 + .04, v.z + rnd(-.4, .4), rnd(1, 1.5), rnd(0, 6.28)); stain.instanceMatrix.needsUpdate = true; }
+            const dp = Math.hypot(v.x - player.x, v.z - player.z); // si tocan a Ian: rebotan y se ríen
+            if (dp < 2.4 && Math.abs(player.y - GY1) < 5 && v.cool <= 0 && dp > .01) { v.cool = 1.2; v.kx = (v.x - player.x) / dp * 9; v.kz = (v.z - player.z) / dp * 9; v.ph = -time * 3.3 + Math.PI / 2; sfx('giggle'); }
+          } else { // se infla (boing) y explota
+            v.t += dt; const e = Math.min(1, v.t / .5); v.sc = 1 + .75 * e * e + Math.sin(e * 25) * .06 * e; if (v.t >= .5) { finishPop(v, time); continue; }
+          }
+          const sq = 1 - .3 * land + (v.st === 'inflate' ? 0 : 0), s = 1.2 * v.sc * (v.st === 'alive' ? 1 : 1);
+          put(body, v.k, v.x, GY1 + v.hy * (v.st === 'alive' ? 1 : .2), v.z, s * (1 + .12 * land), v.yaw, 0, s * sq); put(face, v.k, v.x, GY1 + v.hy * (v.st === 'alive' ? 1 : .2), v.z, s * (1 + .12 * land), v.yaw, 0, s * sq);
+        }
+        body.instanceMatrix.needsUpdate = face.instanceMatrix.needsUpdate = true;
+        // pelotas: arco, rebote y puntería generosa hacia el virus más cercano delante
+        for (let bi = 0; bi < BALLS; bi++) {
+          const b = balls[bi]; if (!b.on) continue; b.t += dt;
+          let tg = b.tg && b.tg.st === 'alive' ? b.tg : null, hv = false;
+          const sp = Math.hypot(b.vx, b.vy, b.vz) || 1;
+          if (!tg) { let bd = 1e9; for (const v of vs) { if (v.st !== 'alive') continue; const dx = v.x - b.x, dy = tgY(v) - b.y, dz = v.z - b.z, d = Math.hypot(dx, dy, dz); if (d < 1 || d > 44) continue; if ((dx * b.vx + dy * b.vy + dz * b.vz) / (d * sp) < cone) continue; if (d < bd) { bd = d; tg = v; } } }
+          if (tg) { const dx = tg.x - b.x, dy = tgY(tg) - b.y, dz = tg.z - b.z, d = Math.hypot(dx, dy, dz) || 1, k = Math.min(1, homeK * dt); b.vx += (dx / d * sp - b.vx) * k; b.vy += (dy / d * sp - b.vy) * k; b.vz += (dz / d * sp - b.vz) * k; hv = true; }
+          if (!hv) b.vy -= 9 * dt;
+          let nx = b.x + b.vx * dt, ny = b.y + b.vy * dt, nz = b.z + b.vz * dt;
+          const sol = (x, y, z) => world.solidAt(Math.floor(x), Math.floor(y), Math.floor(z)); // rebote por ejes
+          if (sol(b.x, ny + (b.vy < 0 ? -.3 : .3), b.z)) { b.vy = -b.vy * .6; ny = b.y; b.vx *= .9; b.vz *= .9; if (Math.abs(b.vy) < 1.5) b.vy = 2.5; }
+          if (sol(nx, ny, b.z)) { b.vx = -b.vx * .6; nx = b.x; }
+          if (sol(nx, ny, nz)) { b.vz = -b.vz * .6; nz = b.z; }
+          b.x = nx; b.y = ny; b.z = nz;
+          for (const v of vs) if (v.st === 'alive' && Math.hypot(v.x - b.x, tgY(v) - b.y, v.z - b.z) < hitR) { hit(v); b.t = 99; break; }
+          if (b.t > 3.4 || b.y < 5) { b.on = false; hide(ballIM, bi); } else put(ballIM, bi, b.x, b.y, b.z, b.t > 2.8 ? Math.max(.1, (3.4 - b.t) / .6) : 1);
+        }
+        ballIM.instanceMatrix.needsUpdate = true;
+      },
+      target() { const v = nearest(); return v ? { x: v.x, y: GY1 + 3, z: v.z, icon: '🦠' } : (ev.spawned < N ? { x: SPAWN.x, y: GY1 + 3, z: SPAWN.z, icon: '🦠' } : null); },
+      marks: () => vs.filter(v => v.st === 'alive').map(v => ({ x: v.x, z: v.z, icon: '🦠', s: 46, ring: '#7ad04a' })),
+      prog: () => ({ n: ev.n, total: N }),
+      cleanup() {
+        host.removeEventListener('pointerdown', onTap, true); window.removeEventListener('resize', lay); btn.remove(); for (const m of [body, face, stain, ballIM]) dropIM(m);
+        for (const g of [bodyG, faceG, stainG, ballG]) g.dispose(); stainM.dispose(); ballM.dispose();
+      },
+      debug: { vs, balls, stains, spawn: SPAWN, btn, nearest, fire, hit, stainCount: () => stains.filter(s => s.owner >= 0).length, ballsOn: () => balls.filter(b => b.on).length,
+        face(v) { v = v || nearest(); if (!v) return; const dx = v.x - player.x, dz = v.z - player.z, dy = tgY(v) - eyeY(); player.yaw = Math.atan2(-dx, -dz); player.pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
+        popAll() { for (const v of vs) { if (v.st === 'wait') { v.st = 'alive'; ev.spawned++; } if (v.st === 'alive') hit(v); } } },
+    });
+    return ev;
+  };
+
   // ======================================================================== planificador ========================================================================
   function start(id) {
     if (E || dead) return false; const def = EVENTS.find(e => e.id === id); if (!def) return false;
-    const ev = BUILD[id](); E = { def, ev, t: 0, dur: rnd(120, 240), lingerT: 0 }; lastId = id; chipKey = '';
+    const ev = BUILD[id](); E = { def, ev, t: 0, dur: ev.dur || rnd(120, 240), lingerT: 0 }; lastId = id; chipKey = '';
     chip.style.display = 'flex'; banner(def); sfx('event'); life.quietT = 0; life.hideArrow = true; paintChip(def, 0, ev.prog().total, ''); return true;
   }
   function stop(quiet = true) {
