@@ -86,6 +86,10 @@ export function createMap({ host, world, bounds, plot, getState, onPick, sfx }) 
       const n = mk('div', ICON + `;width:${z}px;height:${z}px;background:#fff;border:${z < 60 ? 3 : 5}px solid ${m.ring || '#ff3b30'};box-shadow:0 ${z < 60 ? 3 : 5}px 0 rgba(0,0,0,.25);font-size:${Math.round(z * .62)}px;line-height:1;pointer-events:none`, `<span>${m.icon}</span>${b}`);
       put(n, m.x, m.z);
     }
+    if (st.stars) { // contador de estrellas escondidas (las que faltan son secretas: no se dibujan)
+      const c = mk('div', 'position:absolute;left:16px;top:16px;display:flex;align-items:center;gap:8px;padding:6px 22px 6px 14px;border-radius:50px;background:#fffdf6;border:5px solid #fff;box-shadow:0 0 0 3px #e3c996,0 6px 12px rgba(0,0,0,.3);font-size:46px;font-weight:800;line-height:1;color:#7a5a00;pointer-events:none;z-index:2', `<span>⭐</span><span data-i="stars">${st.stars.n}/${st.stars.total}</span>`);
+      icons.append(c);
+    }
     // Ian: muñeco con aro y flecha hacia donde mira (siempre encima de todo).
     const a = Math.atan2(-Math.cos(st.player.yaw), -Math.sin(st.player.yaw)); // dirección en el mapa (x derecha, z abajo)
     const me = mk('div', ICON + ';width:92px;height:92px;background:#fff;border:6px solid #3a8f3a;box-shadow:0 0 0 6px rgba(255,255,255,.7),0 6px 14px rgba(0,0,0,.4);font-size:58px;line-height:1;pointer-events:none;z-index:2', '<span data-i="me">🧒</span>');
