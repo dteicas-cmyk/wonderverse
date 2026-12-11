@@ -5,7 +5,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { B, SOLID } from './world.js';
 import { createAvatar } from './avatar.js';
-import { PLOT } from './city.js';
+import { PLOT, HELIPADS } from './city.js';
 import { edgeArrow } from '../core/ui.js';
 
 const GY1 = 25; // altura de los pies sobre el suelo llano de la ciudad
@@ -33,6 +33,7 @@ export const MISSIONS = [
   { id: 'medicina', kind: 'deliver', item: '💊', to: ['fire', 'shop'], ask: ['💊', '➡️', '🏥'], coins: [7, 11], star: .25 },
   { id: 'helado', kind: 'deliver', item: '🍦', to: 'park', ask: ['🍦', '➡️', '🌳'], coins: [6, 10], star: .2 },
   { id: 'gatito', kind: 'find', thing: '🐱', ask: ['🐱', '❓'], sound: 'meow', coins: [9, 14], star: .35 },
+  { id: 'gatito-tejado', kind: 'find', roof: true, thing: '🐱', ask: ['🐱', '⬆️', '🏠', '🚁'], sound: 'meow', coins: [12, 18], star: 1 },
   { id: 'pelota', kind: 'find', thing: '⚽', ask: ['⚽', '❓'], coins: [7, 11], star: .25 },
   { id: 'llave', kind: 'find', thing: '🔑', ask: ['🔑', '❓'], coins: [7, 11], star: .25 },
   { id: 'peluche', kind: 'find', thing: '🧸', ask: ['🧸', '❓'], coins: [8, 12], star: .3 },
@@ -201,6 +202,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
       if (to === 'npc') { const c = neighbors.filter(o => o !== nb).sort((a, b) => Math.abs(nd(a) - 40) - Math.abs(nd(b) - 40)); const r = pick(c.slice(0, 3)); return { recipient: r, targets: [{ x: r.x, z: r.z, icon: '🏠', ref: r }], ask: [def.item, '➡️', def.ask[2]] }; }
       const p = PLACES[to]; return { targets: [{ x: p.x, z: p.z, icon: p.icon, place: to }], ask: [def.item, '➡️', p.icon] };
     }
+    if (def.roof) { const h = pick(['shop', 'fire', 'gas']); const H = HELIPADS[h]; return { targets: [{ x: H.x + .5, z: H.z + .5, y: H.y + 1, icon: def.thing, item: true }], ask: def.ask }; }
     if (def.kind === 'find') { const p = spotNear(30, 75, [nb]); return { targets: [{ x: p[0], z: p[1], icon: def.thing, item: true }], ask: def.ask }; }
     const T = [];
     if (def.by === 'park') { const l = PARK_PATH.slice().sort(() => Math.random() - .5).slice(0, def.n); for (const p of l) T.push({ x: p[0], z: p[1], icon: def.thing, item: true }); }
@@ -248,7 +250,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     if (!M) return;
     M.t += dt;
     const def = M.def;
-    const near = (t, r) => Math.hypot(t.x - player.x, t.z - player.z) < r && Math.abs(player.y - GY1) < 14;
+    const near = (t, r) => Math.hypot(t.x - player.x, t.z - player.z) < r && Math.abs(player.y - (t.y ?? GY1)) < 14;
     for (const t of M.targets) if (t.ref) { t.x = t.ref.x; t.z = t.ref.z; }
     if (def.kind === 'deliver') { if (near(M.targets[0], ARRIVE + .4)) finish(); return; }
     if (M.phase === 'back') { const t = M.targets[0]; if (near(t, ARRIVE)) finish(); return; }
@@ -387,9 +389,9 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     // balizas
     for (const b of beacons) if (b.used) {
       const t = M?.targets.find(q => q.b === b); if (!t) continue;
-      b.g.position.set(t.x, GY1 + .06, t.z); const pul = 1 + Math.sin(time * 4 + (t.x | 0)) * .08; b.ring.scale.set(pul, 1, pul);
+      b.g.position.set(t.x, (t.y ?? GY1) + .06, t.z); const pul = 1 + Math.sin(time * 4 + (t.x | 0)) * .08; b.ring.scale.set(pul, 1, pul);
       b.col.rotation.y = time * .8;
-      if (b.spr) b.spr.position.set(t.x, GY1 + (t.item ? 1.5 + Math.abs(Math.sin(time * 3)) * .5 : 5.2), t.z);
+      if (b.spr) b.spr.position.set(t.x, (t.y ?? GY1) + (t.item ? 1.5 + Math.abs(Math.sin(time * 3)) * .5 : 5.2), t.z);
     }
     // vigilante: nunca sin ❗, y si pasa tiempo sin misión, alguien se acerca
     if (spawnT == null && (offersCount() < (M ? 1 : 2)) && (offersCount() < 3)) spawnT = initial > 0 ? .4 : rnd(5, 15);
@@ -398,8 +400,8 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     // flecha
     let ae = null;
     if (M) {
-      const tg = M.targets.filter(t => !t.got), me = M.def.kind === 'find' && M.phase === 'go';
-      if (tg.length && (!me || easy || M.t > 25)) { let b = tg[0], bd = 1e9; for (const t of tg) { const d = Math.hypot(t.x - player.x, t.z - player.z); if (d < bd) { bd = d; b = t; } } if (bd > (easy ? 6 : 10)) ae = [b.x, GY1 + 3, b.z, b.icon === '🏠' || b.ref ? (b.ref?.face || '🏠') : b.icon]; }
+      const tg = M.targets.filter(t => !t.got), me = M.def.kind === 'find' && !M.def.roof && M.phase === 'go';
+      if (tg.length && (!me || easy || M.t > 25)) { let b = tg[0], bd = 1e9; for (const t of tg) { const d = Math.hypot(t.x - player.x, t.z - player.z); if (d < bd) { bd = d; b = t; } } if (bd > (easy ? 6 : 10)) ae = [b.x, (b.y ?? GY1) + 3, b.z, b.icon === '🏠' || b.ref ? (b.ref?.face || '🏠') : b.icon]; }
     } else {
       const o = neighbors.filter(n => n.offer).sort((a, b) => nd(a) - nd(b))[0];
       if (o && nd(o) > 8) ae = [o.x, GY1 + 3, o.z, '❗'];
@@ -416,7 +418,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
 
   const api = {
     neighbors, marks, update, accept, abandon, ev, MISSIONS,
-    get mission() { return M ? { id: M.def.id, kind: M.def.kind, phase: M.phase, nb: M.nb.id, targets: M.targets.map(t => ({ x: t.x, z: t.z, icon: t.icon, got: !!t.got })), carry: M.carry, got: M.got, ducks: M.ducks, t: M.t } : null; },
+    get mission() { return M ? { id: M.def.id, kind: M.def.kind, phase: M.phase, nb: M.nb.id, targets: M.targets.map(t => ({ x: t.x, y: t.y, z: t.z, icon: t.icon, got: !!t.got })), carry: M.carry, got: M.got, ducks: M.ducks, t: M.t } : null; },
     get coins() { return L().coins; }, get stars() { return L().stars; }, get done() { return L().done; },
     get idleT() { return idleT; }, set idleT(v) { idleT = v; },
     get quietT() { return quietT; }, set quietT(v) { quietT = v; }, get busy() { return !!M; }, set hideArrow(v) { hideArrow = !!v; }, get blocked() { return blocked; }, set blocked(v) { blocked = !!v; },

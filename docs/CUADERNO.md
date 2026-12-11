@@ -4,7 +4,7 @@
 - Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
 
 ## Próxima tarea
-**2026-12-11: plan "Ciudad viva" (final de docs/PLAN.md). V-1 a V-4 hechas y V-6 parte 1 (20 estrellas, src/blocks/stars.js). Siguiente: V-5 (ver la fila V-5 del plan). De V-6 falta el resto: pegatinas, patitos, huevos sorpresa, álbum y tesoros enterrados.**
+**2026-12-11: plan "Ciudad viva". V-1 a V-4, V-5 parte 1 (rescate del gatito en el tejado) y V-6 parte 1 (20 estrellas) hechas. Siguiente: resto de V-5: 🎈 globo enganchado, 👴 abuelito despistado conduciendo, 🚛 camión de piedras volcado + excavadora (vehículo nuevo). De V-6 falta: pegatinas, patitos, huevos sorpresa, álbum y tesoros enterrados.**
 Pistas V-5 (tras V-4): el cañón de pelotas está en src/blocks/events.js (BUILD.virus: pool de 20 pelotas instanciadas, fire(target), rebote por ejes con world.solidAt, puntería con cono); para el minijuego de derribar torres (A-5) reutiliza ese pool y la ayuda de puntería. Botón 🎯 creado dentro del evento (horizontal: right 196/bottom 196; vertical: right 50/bottom 574). Debug: __wvDebug.events.ev.debug (vs, balls, face(v), fire(), popAll(), stainCount(), btn).
 Pendiente de V-4: sin probar con dedos reales en iPad; el chip de eventos en vertical pisa el botón deshacer; los virus que quedan al acabar el tiempo desaparecen de golpe; los virus no esquivan edificios (solo siguen calles); la pelota rebota en bloques pero no en vecinos/vehículos; sonido de risita/pop sin oír en el navegador de pruebas.
 Pistas V-4 (tras V-2): src/blocks/builds.js tiene DEFS (misiones de construir), fantasmas instanciados, baliza, perrito de cajas y vecino de la puerta; life.blocked silencia las micromisiones mientras dura una obra; para un minijuego nuevo reutiliza life.give/celebrate, edgeArrow y el patrón de events.js. __wvDebug.builds: force(id), accept(), fill(n), state, ghostCount, cd.
@@ -23,6 +23,9 @@ Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa 
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
 
 ## Historial
+### 2026-12-11 · V-5 (parte 1): rescate del gatito en el tejado
+- Misión nueva 'gatito-tejado' en MISSIONS (src/blocks/life.js, kind find con roof:true): bocadillo 🐱⬆️🏠🚁; el gatito maúlla en el tejado plano de tienda, bomberos o gasolinera (HELIPADS) con columna de luz y flecha siempre visible; se coge al llegar (helicóptero flotando encima) y se devuelve al vecino: monedas 12-18 + ⭐ siempre. Los objetivos admiten altura propia (t.y). sw.js wv-c.15.
+- Prueba (Playwright 1180x820 táctil): forzada, helicóptero teletransportado al tejado y luego al vecino: se completa (+18, ⭐), 0 errores de consola. Sin probar a pie ni en iPad.
 ### 2026-12-11 · Pulido: solapes de chip y flechas, despedida de virus
 - Chip de progreso de eventos movido bajo el botón de deshacer (top 120, right 16): 0 solapes en 1180x820 y 820x1180. Flechas de borde (core/ui.js) esquivan el aro del joystick y se separan entre sí; despedida de los virus al acabar el tiempo (botan y se encogen ~1 s con risita). sw.js wv-c.12. Pendiente: si la columna izquierda está llena, una segunda flecha puede quedar sobre el joystick (caso extremo).
 ### 2026-12-11 · Ciudad viva V-6 (parte 1) · 20 estrellas escondidas
