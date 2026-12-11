@@ -11,6 +11,8 @@ import { hash, noise, sm, clamp } from './noise.js';
 export const CITY = { size: 201, pitch: 48, street: 9, gy: 24 };
 export const GARAGE = { x0: 121, z0: 108, x1: 128, z1: 114, x: 124.5, z: 111.5, yaw: Math.PI }; // garaje de la parcela (la moto aparece dentro, mirando a la parcela)
 export const PLOT = { x0: 107, z0: 107, x1: 130, z1: 130 }; // parcela de Ian (24x24, incluidos los extremos)
+// Helipuertos (Noche C-4): centro (x, z) del círculo, y = bloque donde se pinta (el helicóptero se posa en y+1), r = radio. Parcela de Ian y tres tejados planos.
+export const HELIPADS = { plot: { x: 117, z: 125, y: 24, r: 4 }, shop: { x: 70, z: 33, y: 28, r: 3 }, fire: { x: 124, z: 30, y: 31, r: 4 }, gas: { x: 74, z: 138, y: 28, r: 3 } };
 const GY = 24, PITCH = 48, LAST = 200;
 const AIR = 0;
 // Camino de tierra de la colina (puntos de una poligonal) y cumbre
@@ -34,6 +36,19 @@ export function createCityGen(seed = 2) {
   const at = (x, y, z) => (x >= X0 && x < X0 + 16 && z >= Z0 && z < Z0 + 16 ? D[(x - X0) | ((z - Z0) << 4) | (y << 8)] : -1);
   const flower = (x, z, p, k) => { if (rnd(x, z, k) < p && at(x, GY, z) === B.GRASS && at(x, GY + 1, z) === AIR) put(x, GY + 1, z, rnd(x, z, k + 1) < .5 ? B.FLOWER : B.FLOWER2); };
   const flowers = (xa, za, xb, zb, p, k) => { for (let z = Math.max(za, Z0); z <= Math.min(zb, Z0 + 15); z++) for (let x = Math.max(xa, X0); x <= Math.min(xb, X0 + 15); x++) flower(x, z, p, k); };
+
+  // Helipuerto: círculo de asfalto con aro amarillo, cuatro luces y una H blanca (pintado con bloques).
+  function helipad({ x: cx, z: cz, y, r }) {
+    if (cx + r + 1 < X0 || cx - r - 1 > X0 + 15 || cz + r + 1 < Z0 || cz - r - 1 > Z0 + 15) return;
+    const hx = r > 3 ? 2 : 1;
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      const d = Math.hypot(dx, dz); if (d > r + .4) continue;
+      let id = B.ASFALTO;
+      if (d > r - .9) id = (dx === 0 && Math.abs(dz) === r) || (dz === 0 && Math.abs(dx) === r) ? B.LIGHT : B.LANA_AMARILLA;
+      else if ((Math.abs(dx) === hx && Math.abs(dz) <= hx) || (dz === 0 && Math.abs(dx) <= hx)) id = B.LANA_BLANCA;
+      put(cx + dx, y, cz + dz, id);
+    }
+  }
 
   // ---- terreno: altura y tipo de superficie (0 hierba, 1 arena, 2 piedra, 3 tierra de camino) ----
   let K = 0, DIST = 0;
@@ -140,6 +155,7 @@ export function createCityGen(seed = 2) {
     for (let x = x0 + 2; x <= x1 - 2; x += 2) box(x, 25, z0 + 1, x, 26, z0 + 1, [B.LANA_ROJA, B.LANA_VERDE, B.LANA_AMARILLA, B.LANA_ROSA, B.LANA_AZUL][(x >> 1) % 5]); // estantes
     put(x0 + 8, 27, z0 + 1, B.LIGHT);
     box(dxs - 2, 30, z1, dxs + 4, 32, z1, B.LANA_AMARILLA); box(dxs, 31, z1, dxs + 2, 31, z1, B.LANA_ROJA); put(dxs + 1, 32, z1, B.LANA_VERDE); // cartel con una manzana
+    helipad(HELIPADS.shop); // helipuerto en el tejado plano
     houseBlock(ox, oz, 1);
   }
   function fire(ox, oz) { // parque de bomberos: rojo, puerta grande, torre con luz y camión
@@ -157,6 +173,7 @@ export function createCityGen(seed = 2) {
     box(dxc, 28, z0 + 4, dxc, 28, z0 + 9, B.LANA_BLANCA); put(dxc, 28, z0 + 10, B.LIGHT);
     for (const wz of [z0 + 5, z0 + 9]) { box(dxc - 2, 25, wz, dxc - 2, 25, wz, B.CARBON); box(dxc + 2, 25, wz, dxc + 2, 25, wz, B.CARBON); }
     box(x1 + 2, 25, z1 + 4, x1 + 2, 26, z1 + 4, B.LANA_ROJA); // boca de incendios
+    helipad(HELIPADS.fire); // helipuerto en el tejado plano
     houseBlock(ox, oz, 1, 3);
   }
   function park(ox, oz) {
@@ -214,6 +231,7 @@ export function createCityGen(seed = 2) {
     box(kx0 + 1, 26, kz0, kd - 2, 27, kz0, B.GLASS); box(kd + 2, 26, kz0, kx1 - 1, 27, kz0, B.GLASS); box(kd, 25, kz0, kd + 1, 27, kz0, AIR);
     box(kx0 - 1, 28, kz0 - 1, kx1 + 1, 28, kz1 + 1, B.LANA_BLANCA); put(kd, 27, kz0 + 3, B.LIGHT); box(kx0 + 2, 25, kz1 - 2, kx0 + 6, 25, kz1 - 2, B.PLANK);
     box(ox + 36, 25, oz + 2, ox + 36, 31, oz + 2, B.LOG); box(ox + 35, 31, oz + 2, ox + 37, 33, oz + 2, B.LANA_AMARILLA); put(ox + 36, 32, oz + 2, B.LANA_ROJA); // cartel alto
+    helipad(HELIPADS.gas); // helipuerto en el tejado de la tienda
     houseBlock(ox, oz, 0);
   }
   function plot() { // parcela de Ian: césped vacío con valla, puerta al oeste, buzón y el sitio del garaje
@@ -229,6 +247,7 @@ export function createCityGen(seed = 2) {
     box(106, 25, 125, 106, 25, 125, B.LOG); box(106, 26, 125, 106, 26, 126, B.LANA_AZUL); put(106, 27, 126, B.LANA_ROJA); put(106, 27, 125, B.LANA_BLANCA); // buzón
     for (let x = 121; x <= 128; x++) for (let z = 108; z <= 114; z++) put(x, GY, z, ((x === 121 || x === 128 || z === 108 || z === 114) && ((x + z) & 1) === 0) ? B.LANA_AMARILLA : B.STONE); // sitio del garaje
     garage();
+    helipad(HELIPADS.plot); // helipuerto de Ian: el helicóptero aparece aquí
   }
   function garage() { // garaje (Noche C-2): x 121..128, z 108..114; paredes y tejado de ladrillo, abierto por el sur hacia la parcela
     box(GARAGE.x0, 25, GARAGE.z0, GARAGE.x1, 27, GARAGE.z0, B.BRICK); // pared del fondo

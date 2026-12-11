@@ -137,3 +137,22 @@ function synth(steps) {
     o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + d + 0.02);
   }
 }
+
+// Zumbido suave del rotor del helicóptero (Noche C-4): ruido grave filtrado con un pulso lento. level 0..1; 0 lo apaga; -1 lo suelta del todo.
+// Discreto a propósito: mucho más bajo que los demás sonidos y casi nada en modo calma.
+let rotorN = null;
+export function rotorHum(level) {
+  if (!ctx) return;
+  if (level < 0) { if (rotorN) { try { rotorN.src.stop(); rotorN.lfo.stop(); } catch {} rotorN = null; } return; }
+  if (!rotorN) {
+    if (level <= 0) return;
+    if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), am = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+    src.buffer = noiseBuf; src.loop = true; f.type = 'lowpass'; f.frequency.value = 260;
+    am.gain.value = .65; lfo.frequency.value = 9; lg.gain.value = .35; lfo.connect(lg).connect(am.gain); // pulso de las palas
+    g.gain.value = 0.0001; src.connect(f).connect(am).connect(g).connect(ctx.destination); src.start(); lfo.start();
+    rotorN = { src, f, g, lfo };
+  }
+  const calm = document.documentElement.classList.contains('calm'), vol = save.get().settings.volume * (calm ? .02 : .06) * Math.min(1, level);
+  rotorN.g.gain.setTargetAtTime(Math.max(0.0001, vol), ctx.currentTime, .15); rotorN.lfo.frequency.setTargetAtTime(6 + level * 8, ctx.currentTime, .3); rotorN.f.frequency.setTargetAtTime(180 + level * 160, ctx.currentTime, .3);
+}

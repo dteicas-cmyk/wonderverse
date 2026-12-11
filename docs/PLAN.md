@@ -95,7 +95,7 @@ Nada hace daño: los coches y vehículos rebotan, no hay choques que quiten nada
 | C-1 ✅ | Ciudad y parcela: mundo nuevo 'city' en worlds.js con su generador (llano, ~192x192 bloques, rodeado de bosque/agua como límite). Cuadrícula de calles de asfalto (bloque nuevo) con líneas y pasos de cebra, aceras, manzanas con edificios sencillos de bloques (casas de vecinos, tienda, gasolinera, parque de bomberos, plaza con fuente, parque con árboles), playa con puerto en un borde y una colina con caminos de tierra en otro. Parcela de Ian cerca del centro (unos 24x24, césped, valla, buzón, sitio para garaje) vacía para construir. Al entrar a construir se aparece en la parcela; botón 🏠 vuelve a la parcela; botón 🌲 lleva al "mundo libre" (biomas, lo de antes intacto). Flecha guía a la parcela. Comprobar rendimiento en tamaño iPad | S |
 | C-2 ✅ | Moto y garaje: moto de diseño propio por código; botón grande para subir/bajar; conducir con el joystick (acelera sola al empujar), cámara detrás, rápida y ágil en asfalto, más lenta en césped; no atraviesa edificios (rebota suave). Garaje en la parcela donde aparece la moto | S |
 | C-3 ✅ | Jeep: más alto, salta en la colina y por el campo, rampas; puede llevar a un amigo o a la mascota. Aparece en el garaje | S |
-| C-4 | Helicóptero: helipuerto en la parcela y en algunos tejados; botones grandes subir/bajar, el joystick lo mueve; aterriza en cualquier tejado o suelo plano; nunca se estrella (si suelta todo, baja despacio) | S |
+| C-4 ✅ | Helicóptero: helipuerto en la parcela y en algunos tejados; botones grandes subir/bajar, el joystick lo mueve; aterriza en cualquier tejado o suelo plano; nunca se estrella (si suelta todo, baja despacio) | S |
 | C-5 ⛔ | (sustituida por "Ciudad ampliada") Misiones I: tablero con dibujos (en el buzón de la parcela); misiones cortas (llevar un paquete 📦 en moto, recoger troncos con el jeep, construir algo con fantasmas); flecha y anillo brillante en el destino; premios: piezas para la casa y colores de vehículos. Sin límite de tiempo | S |
 | C-6 | Vecinos y tráfico: los amigos de la aldea viven en la ciudad (cada uno en su casa) y piden misiones con bocadillos; coches sencillos que circulan por las calles y paran si estás delante; peatones que pasean. Nada hace daño | S |
 | C-7 | La casa: muebles como bloques especiales (cama, mesa, silla, sofá, tele, nevera, lámpara, estantería), puertas que se abren, ventanas con cristal, tejados en pendiente; plantillas de "casa rápida" con fantasmas para rellenar | S |
@@ -117,7 +117,7 @@ Minijuegos: casetas en la ciudad, partidas de 1-2 min, nunca se pierde nada.
 
 | Noche | Tarea | Modelo |
 |---|---|---|
-| A-1 | Helicóptero (= C-4, ver arriba) | S |
+| A-1 ✅ | Helicóptero (= C-4, ver arriba) | S |
 | A-2 | Alrededores I: mundo más grande, bosque y lago con río, muelle y barca. Rendimiento en iPad | S |
 | A-3 | Alrededores II: montañas con nieve, rampas, mirador y túnel tapado; carreteras y carteles con dibujos que unen todo | S |
 | A-4 | Misiones I: vecino que espera en la puerta de casa y pide ayuda con bocadillo; flechas al sitio; fantasmas; regalo al acabar (bloque, herramienta, color). Misiones: puente del río (troncos del bosque en jeep) y repartir paquetes en moto | S |
