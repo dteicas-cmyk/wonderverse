@@ -1,6 +1,6 @@
 // Funciona sin conexión: guarda una copia de los archivos del juego en el iPad.
 // Al cambiar archivos, sube VERSION para que el iPad descargue la nueva versión.
-const VERSION = 'wv-c.11';
+const VERSION = 'wv-c.12';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'src/style.css', 'src/main.js',
   'src/core/save.js', 'src/core/audio.js', 'src/core/access.js', 'src/core/session.js', 'src/core/adapt.js', 'src/core/router.js', 'src/core/ui.js', 'src/core/scenery.js', 'src/core/pet.js',

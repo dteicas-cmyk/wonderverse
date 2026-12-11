@@ -23,6 +23,8 @@ Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa 
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
 
 ## Historial
+### 2026-12-11 · Pulido: solapes de chip y flechas, despedida de virus
+- Chip de progreso de eventos movido bajo el botón de deshacer (top 120, right 16): 0 solapes en 1180x820 y 820x1180. Flechas de borde (core/ui.js) esquivan el aro del joystick y se separan entre sí; despedida de los virus al acabar el tiempo (botan y se encogen ~1 s con risita). sw.js wv-c.12. Pendiente: si la columna izquierda está llena, una segunda flecha puede quedar sobre el joystick (caso extremo).
 ### 2026-12-11 · Ciudad viva V-4 · ¡Defiende la ciudad!
 - Quinto evento 🦠 en src/blocks/events.js (entra en el planificador; dura 3-4 min): 12-16 virus de diseño propio (bolita verde lima/morada/rosa con pinchitos de gominola, ojitos bizcos, sonrisa y mofletes; miran a Ian) que aparecen desde un nodo del borde de la cuadrícula de calles (aviso 🦠 grande + flecha) y botan por las calles; sueltan manchitas de colores (anillo de 40 decals planos) que se quitan al reventar el virus.
 - Cañón: botón 🎯 de 124 px (a la izquierda de "poner"; en vertical en la columna derecha sobre el vehículo), disparo inmediato al tocar y ráfaga suave al mantener (~4/s). Pelota desde Ian o su vehículo hacia donde apunta la cámara, con arco y rebote; se curva hacia el virus más cercano en un cono amplio (más ancho y rápido en fácil, virus más lentos); tocar un virus en pantalla dispara a él.

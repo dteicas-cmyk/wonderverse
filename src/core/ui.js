@@ -117,7 +117,9 @@ export function pointArrow(target, { hand = false, duration = 0, dx = 0, dy = 0 
 // Flecha en el borde de la pantalla para algo que está fuera de la vista (3D). Con update(ndcX, ndcY, detras) la mueve:
 // coordenadas de pantalla normalizadas (-1..1, y hacia arriba) como las da Vector3.project(); si está a la vista se oculta.
 const EDGE = '<svg viewBox="0 0 100 100" width="100" height="100"><circle cx="50" cy="50" r="46" fill="rgba(255,255,255,.88)" stroke="#c98a00" stroke-width="4"/><path d="M22 38h30V22l30 28-30 28V62H22z" fill="#ffd23f" stroke="#c98a00" stroke-width="4" stroke-linejoin="round"/></svg>';
+const EDGE_PLACED = new WeakMap(); // por escena: dónde está cada flecha de borde visible, para que dos flechas no se pisen
 export function edgeArrow(host, { margin = 78, icon = '' } = {}) {
+  const me = { x: 0, y: 0, on: false }; let placed = EDGE_PLACED.get(host); if (!placed) EDGE_PLACED.set(host, placed = new Set()); placed.add(me);
   const n = el('div', { className: 'wv-edge', innerHTML: EDGE }); n.setAttribute('aria-hidden', 'true');
   if (icon) n.append(el('span', { className: 'wv-edge-i', textContent: icon }));
   n.style.display = 'none'; host.append(n);
@@ -137,25 +139,34 @@ export function edgeArrow(host, { margin = 78, icon = '' } = {}) {
     update(nx, ny, behind = false) {
       const W = host.clientWidth, H = host.clientHeight;
       let vx = behind ? -nx : nx, vy = behind ? -ny : ny; // detrás de la cámara: la proyección sale al revés
-      if (!behind && Math.abs(nx) < .88 && Math.abs(ny) < .82) { n.style.display = 'none'; return false; }
+      if (!behind && Math.abs(nx) < .88 && Math.abs(ny) < .82) { n.style.display = 'none'; me.on = false; return false; }
       if (behind && Math.abs(vx) < .05) vx = .05;
       const dx = vx * W / 2, dy = -vy * H / 2, k = Math.min((W / 2 - margin) / (Math.abs(dx) || 1e-6), (H / 2 - margin) / (Math.abs(dy) || 1e-6), 1e6);
       let x = W / 2 + dx * k, y = H / 2 + dy * k; const a = Math.atan2(dy, dx), hs = 54;
       // Si queda debajo de un botón, se desliza por el borde hasta quedar libre (arriba/abajo si está en un lado; a los lados si está arriba/abajo).
-      const bx = measure(), hit = (px, py) => bx.find(b => px + hs > b[0] && px - hs < b[2] && py + hs > b[1] && py - hs < b[3]);
+      const bx = measure().concat([[0, H - 250, 250, H]]); // + el aro del joystick (abajo a la izquierda)
+      for (const o of placed) if (o !== me && o.on) bx.push([o.x - 10, o.y - 10, o.x + 10, o.y + 10]); // + las otras flechas
+      const hit = (px, py) => bx.find(b => px + hs > b[0] && px - hs < b[2] && py + hs > b[1] && py - hs < b[3]);
       if (hit(x, y)) { // candidatos pegados a cada botón (arriba, abajo, izquierda, derecha); gana el libre más cercano
         let best = null, bd = 1e9;
         for (const b of bx) for (const [px, py] of [[b[0] - hs - 4, y], [b[2] + hs + 4, y], [x, b[1] - hs - 4], [x, b[3] + hs + 4]]) {
           if (px < margin || px > W - margin || py < margin || py > H - margin || hit(px, py)) continue;
           const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [px, py]; }
         }
+        if (!best) { // sin hueco pegado a un botón: barrido por el borde más cercano hasta un sitio libre
+          const side = (x < margin + 1 || x > W - margin - 1), x0 = x, y0 = y;
+          for (let d = 24; d < Math.max(W, H) && !best; d += 24) for (const sg of [-1, 1]) {
+            const px = side ? x0 : x0 + sg * d, py = side ? y0 + sg * d : y0;
+            if (px < margin || px > W - margin || py < margin || py > H - margin || hit(px, py)) continue; best = [px, py]; break;
+          }
+        }
         if (best) [x, y] = best;
       }
-      n.style.display = 'block'; n.style.setProperty('--x', x + 'px'); n.style.setProperty('--y', y + 'px'); n.style.setProperty('--a', a + 'rad');
+      me.x = x; me.y = y; me.on = true; n.style.display = 'block'; n.style.setProperty('--x', x + 'px'); n.style.setProperty('--y', y + 'px'); n.style.setProperty('--a', a + 'rad');
       return true;
     },
-    hide() { n.style.display = 'none'; },
-    remove() { n.remove(); },
+    hide() { n.style.display = 'none'; me.on = false; },
+    remove() { n.remove(); me.on = false; placed.delete(me); },
   };
 }
 

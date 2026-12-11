@@ -130,7 +130,7 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
   const COLS = ['#ff5a5a', '#ffd23f', '#4cc65a', '#3d8bff', '#ff7fb5', '#9a5cf0'];
 
   // ---- pantalla: aviso grande que bota, icono + puntitos de progreso, flecha ----
-  const chip = mk('div', 'position:absolute;top:12px;left:calc(50% + 150px);z-index:7;display:none;align-items:center;gap:10px;padding:4px 18px 4px 8px;border-radius:50px;background:rgba(255,255,255,.92);border:4px solid #fff;box-shadow:0 0 0 3px #e3c996,0 6px 12px rgba(0,0,0,.25);pointer-events:none');
+  const chip = mk('div', 'position:absolute;top:120px;right:16px;z-index:7;display:none;align-items:center;gap:10px;padding:4px 18px 4px 8px;border-radius:50px;background:rgba(255,255,255,.92);border:4px solid #fff;box-shadow:0 0 0 3px #e3c996,0 6px 12px rgba(0,0,0,.25);pointer-events:none');
   const chipIcon = mk('div', 'font-size:44px;line-height:1'), chipPips = mk('div', 'display:flex;gap:5px;flex-wrap:wrap;max-width:150px;align-items:center'), chipExtra = mk('div', 'font-size:30px;line-height:1');
   chip.append(chipIcon, chipPips, chipExtra); chip.setAttribute('aria-hidden', 'true'); host.append(chip); nodes.push(chip);
   let chipKey = '';
@@ -461,7 +461,7 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
     Object.assign(ev, {
       update(dt, time) {
         // aparición escalonada por el borde
-        if (ev.spawned < N) { ev.spT -= dt; if (ev.spT <= 0) { ev.spT = easy ? 4 : 3; const v = vs[ev.spawned++]; v.st = 'alive'; v.x = SPAWN.x; v.z = SPAWN.z; [v.ti, v.tj] = nextNode(v); sfx('boing'); } }
+        if (ev.spawned < N && !ev.byeing) { ev.spT -= dt; if (ev.spT <= 0) { ev.spT = easy ? 4 : 3; const v = vs[ev.spawned++]; v.st = 'alive'; v.x = SPAWN.x; v.z = SPAWN.z; [v.ti, v.tj] = nextNode(v); sfx('boing'); } }
         ev.cd -= dt; if (ev.firing && ev.cd <= 0) { fire(null); ev.cd = .26; }
         for (const v of vs) {
           if (v.st === 'wait' || v.st === 'gone') continue;
@@ -475,6 +475,8 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
             v.stT -= dt; if (v.stT <= 0 && land > .5) { v.stT = rnd(2.2, 3.5); const i = stainI; stainI = (stainI + 1) % STAINS; stains[i].owner = v.k; stain.setColorAt(i, new THREE.Color(v.col)); stain.instanceColor.needsUpdate = true; put(stain, i, v.x + rnd(-.4, .4), GY1 + .04, v.z + rnd(-.4, .4), rnd(1, 1.5), rnd(0, 6.28)); stain.instanceMatrix.needsUpdate = true; }
             const dp = Math.hypot(v.x - player.x, v.z - player.z); // si tocan a Ian: rebotan y se ríen
             if (dp < 2.4 && Math.abs(player.y - GY1) < 5 && v.cool <= 0 && dp > .01) { v.cool = 1.2; v.kx = (v.x - player.x) / dp * 9; v.kz = (v.z - player.z) / dp * 9; v.ph = -time * 3.3 + Math.PI / 2; sfx('giggle'); }
+          } else if (v.st === 'bye') { // despedida: botan y se encogen con una risita
+            v.t += dt; const e = Math.min(1, v.t / .95); v.sc = Math.max(.001, 1 - e * e); v.hy = hop * 1.8 * (1 - e * .4); if (v.t >= .95) { v.st = 'gone'; hide(body, v.k); hide(face, v.k); for (let i = 0; i < STAINS; i++) if (stains[i].owner === v.k) { stains[i].owner = -1; hide(stain, i); } stain.instanceMatrix.needsUpdate = true; continue; }
           } else { // se infla (boing) y explota
             v.t += dt; const e = Math.min(1, v.t / .5); v.sc = 1 + .75 * e * e + Math.sin(e * 25) * .06 * e; if (v.t >= .5) { finishPop(v, time); continue; }
           }
@@ -501,6 +503,7 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
         }
         ballIM.instanceMatrix.needsUpdate = true;
       },
+      bye() { ev.byeing = true; ev.firing = false; let any = false; for (const v of vs) { if (v.st === 'alive') { v.st = 'bye'; v.t = rnd(0, .15); any = true; } else if (v.st === 'wait') v.st = 'gone'; } if (any) sfx('giggle'); },
       target() { const v = nearest(); return v ? { x: v.x, y: GY1 + 3, z: v.z, icon: '🦠' } : (ev.spawned < N ? { x: SPAWN.x, y: GY1 + 3, z: SPAWN.z, icon: '🦠' } : null); },
       marks: () => vs.filter(v => v.st === 'alive').map(v => ({ x: v.x, z: v.z, icon: '🦠', s: 46, ring: '#7ad04a' })),
       prog: () => ({ n: ev.n, total: N }),
@@ -529,8 +532,9 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
     const tdt = dt * life.timeScale;
     if (E) {
       E.t += tdt; E.ev.update(dt, time); const p = E.ev.prog(); paintChip(E.def, p.n, p.total, p.extra);
-      aim(E.ev.done ? null : E.ev.target());
-      if (E.ev.done) { E.lingerT += dt; if (E.lingerT > 3.5) stop(); } else if (E.t > E.dur) stop(false);
+      aim(E.ev.done || E.ev.byeing ? null : E.ev.target());
+      if (E.ev.done) { E.lingerT += dt; if (E.lingerT > 3.5) stop(); }
+      else if (E.t > E.dur) { if (E.ev.bye) { if (!E.ev.byeing) E.ev.bye(); E.lingerT += dt; if (E.lingerT > 1.1) stop(false); } else stop(false); }
       return;
     }
     nextT -= tdt;
