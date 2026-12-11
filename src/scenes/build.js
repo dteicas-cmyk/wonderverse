@@ -25,6 +25,7 @@ import { createMoto } from '../blocks/moto.js';
 import { createJeep } from '../blocks/jeep.js';
 import { createHeli } from '../blocks/heli.js';
 import { createBoat } from '../blocks/boat.js';
+import { createMap } from '../blocks/map.js';
 
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
 const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
@@ -130,12 +131,11 @@ export function mount(root, params = {}) {
     const addVehicle = (id, v, icon, grad, shadow) => {
       const o = { id, v, icon, grad, shadow, btn: null, badge: null, shown: false, passenger: false };
       scene.add(v.root); vehicles.push(o);
+      // Al entrar (cargar la escena, recargar o volver de otra zona) los vehículos siempre empiezan en su sitio y Ian a pie (A-9c).
+      // Dentro de la visita se quedan donde los deje; la posición guardada (save.build) solo sirve para el mapa y para el acompañante del jeep.
       const g = vSpot[id], sv = save.get().build?.[id];
-      let p = g, wasRiding = false;
-      if (sv && [sv.x, sv.y, sv.z, sv.yaw].every(Number.isFinite) && Math.abs(sv.x) < LIMIT - 64 && Math.abs(sv.z) < LIMIT - 64 && sv.y > 1 && sv.y < H - 3) { world.ensureAround(sv.x, sv.z, 1); v.place(sv.x, sv.y, sv.z, sv.yaw); if (!v.hit(sv.x, sv.y, sv.z)) { p = sv; wasRiding = !!sv.riding; } }
-      if (p === g) { world.ensureAround(g.x, g.z, 1); v.place(g.x, g.y, g.z, g.yaw); }
+      world.ensureAround(g.x, g.z, 1); v.place(g.x, g.y, g.z, g.yaw);
       if (id === 'jeep') o.passenger = !!sv?.passenger;
-      if (wasRiding && !cur) { cur = o; riding = true; Object.assign(player, { x: v.x, y: v.y, z: v.z, vy: 0, yaw: v.yaw, pitch: -.3, stepOff: 0 }); avatar.snap(v.yaw); camIdle = 9; }
       return o;
     };
     let moto = null, jeep = null, heli = null, boat = null, motoO = null, jeepO = null, heliO = null, boatO = null, pax = null;
@@ -286,6 +286,17 @@ export function mount(root, params = {}) {
       });
     }
     const plotEdge = city ? edgeArrow(host, { icon: '🏠' }) : null, v3 = new THREE.Vector3();
+    // Mapa (A-9c): botón 🗺️ grande abajo en la columna izquierda; tocar un vehículo en el mapa pone una flecha guía hacia él.
+    let guide = null, guideO = null;
+    const mapUI = city ? createMap({ host, world, bounds: def.heliBounds, plot: def.plot, sfx,
+      getState: () => ({ player: { x: player.x, z: player.z, yaw: player.yaw }, vehicles: vehicles.map(o => ({ id: o.id, icon: o.icon, x: o.v.x, z: o.v.z })) }),
+      onPick: id => { guideO = vehicles.find(o => o.id === id) || null; guide?.remove(); guide = guideO ? edgeArrow(host, { icon: guideO.icon }) : null; } }) : null;
+    let mapBtn = null;
+    if (mapUI) {
+      mapBtn = el('button', { ariaLabel: 'Mapa', innerHTML: '<span style="font-size:62px;line-height:1;pointer-events:none">🗺️</span>' });
+      mapBtn.style.cssText = 'position:absolute;left:16px;top:588px;width:100px;height:100px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#e6f6d8,#a9dc8a);box-shadow:0 7px 0 #6aa84f,0 12px 18px rgba(0,0,0,.25)';
+      host.append(mapBtn); press(mapBtn, () => mapUI.toggle());
+    }
     const hotbar = garden ? { select() {}, dispose() {} } : createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id], { key: 'hot', gap: 900, soft: true }); });
     const undoUI = garden ? { refresh() {}, nope() {}, dispose() {} } : createUndo(host, () => history(false), () => history(true));
     const refreshUndo = () => undoUI.refresh(edits.undos.length > 0, edits.redos.length > 0);
@@ -343,7 +354,7 @@ export function mount(root, params = {}) {
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { worldId, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, mapBtn, get guide() { return guide; }, get guideId() { return guideO?.id; }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
@@ -435,6 +446,11 @@ export function mount(root, params = {}) {
         const q = def.plot;
         if (curtain || Math.hypot(q.x - player.x, q.z - player.z) < 12) plotEdge.hide(); else { v3.set(q.x, GY_PLOT, q.z).project(camera); plotEdge.update(v3.x, v3.y, v3.z > 1); }
       }
+      if (guide) { // flecha guía hacia el vehículo elegido en el mapa: se apaga al llegar o al subirse
+        const v = guideO.v;
+        if (curtain || cur === guideO || Math.hypot(v.x - player.x, v.z - player.z) < 8) { if (cur === guideO || !curtain) { guide.remove(); guide = guideO = null; } else guide.hide(); }
+        else { v3.set(v.x, v.y + 2, v.z).project(camera); guide.update(v3.x, v3.y, v3.z > 1); }
+      }
       for (const o of vehicles) { const v = o.v, show = cur === o || (!cur && !curtain && Math.hypot(player.x - v.x, player.z - v.z) < (o === jeepO || o === heliO || o === boatO ? 4.3 : 3) && Math.abs(player.y - v.y) < 2.5); if (show !== o.shown) { o.shown = show; o.btn.style.display = show ? 'flex' : 'none'; } }
       if (boatO) boatO.btn.style.opacity = cur === boatO && !boat.canExit ? .5 : 1; // la barca solo deja bajar junto a tierra
       if (heliO) { // el botón de bajar del helicóptero se apaga mientras vuela (solo se baja posado); zumbido suave del rotor, más bajo cuanto más lejos
@@ -461,7 +477,7 @@ export function mount(root, params = {}) {
 
     return () => {
       dead = true; rotorHum(-1); cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); mapBtn?.remove(); guide?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };

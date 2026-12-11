@@ -129,5 +129,7 @@ Minijuegos: casetas en la ciudad, partidas de 1-2 min, nunca se pierde nada.
 | A-7 | Minijuego 🎈 globos en el lago: lanzar bolas de agua desde la barca | S |
 | A-8 | Minijuegos 🎳 bolos gigantes en la plaza y ⭐ atrapa estrellas en helicóptero | S |
 | A-9 | Vecinos y coches que circulan por la ciudad (paran si estás delante), peatones; nada hace daño | S |
+| A-9b | Sorpresas divertidas en la ciudad (Diego 2026-12-11): cada pocos minutos pasa algo gracioso con aviso de dibujo y flecha: un abuelito despistado conduce en zigzag y hay que guiarle a casa; el camión de las piedras ha volcado y hay que ir a por la excavadora (vehículo nuevo, en el garaje de obras) y recoger las piedras; un perrito se ha escapado; los globos de la fiesta se han soltado (helicóptero). Nada hace daño, nadie se hace daño en los accidentes (todo de risa), sin tiempo límite | S |
+| A-9c | Mapa grande y vehículos (Diego 2026-12-11): botón 🗺️ con el mapa de la ciudad y alrededores, dónde está Ian, dónde ha dejado cada vehículo y las misiones; al salir y volver a entrar al juego los vehículos aparecen siempre en su garaje (se hace YA el 2026-12-11) | S | ✅ 2026-12-11
 | A-10 | La casa: muebles, puertas que se abren, ventanas | S |
 | A-11 | Repaso final con el modelo potente: rendimiento en iPad, pruebas, arreglos | O |
