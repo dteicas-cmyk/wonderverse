@@ -9,11 +9,11 @@ import { B, H, CH, ckey } from './world.js';
 export const STAR_SITES = [
   [0, 70, 33], [1, 124, 30], [2, 74, 138],        // tejados con helipuerto (tienda, bomberos, gasolinera)
   [3, 322, 150],                                  // mirador de la montaña
-  [4, 200, -73],                                  // islita del lago
+  [4, 196, -73],                                  // islita del lago
   [5, -90, 100],                                  // cabaña del bosque (sobre el tejado)
-  [6, -130, -56],                                 // final del río
+  [6, -112, -56],                                 // final del río
   [7, 100, 196],                                  // final del muelle del puerto
-  [8, 125, 176],                                  // playa del puerto
+  [8, 125, 168],                                  // playa del puerto
   [9, 195, -44],                                  // muelle del lago
   [10, -76, 16],                                  // claro de los troncos
   [11, -70, 195],                                 // claro del bosque del sur
