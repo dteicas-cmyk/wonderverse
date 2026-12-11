@@ -178,7 +178,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
   }
 
   // ---- misión aceptada ----
-  let calmT = 0, M = null, idleT = 0, spawnT = null, spawnForce = false, initial = 2, hist = [], lastGreet = 0;
+  let calmT = 0, M = null, idleT = 0, quietT = 0, hideArrow = false, spawnT = null, spawnForce = false, initial = 2, hist = [], lastGreet = 0;
   const offersCount = () => neighbors.reduce((a, n) => a + (n.offer ? 1 : 0), 0);
 
   function pickDef(avoid) {
@@ -215,7 +215,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     M = { def, nb: n, phase: 'go', targets: mk.targets, recipient: mk.recipient || null, ask: mk.ask, carry: def.kind === 'deliver' ? def.item : null, got: 0, t: 0, ducks: 0, meowT: 0 };
     n.offer = null; n.greeted = true; wave(n, 1.6); sfx('ok');
     for (const t of M.targets) setBeacon(t, def.kind !== 'collect' || def.by === 'park');
-    idleT = 0; hist.push(def.id); if (hist.length > 8) hist.shift();
+    idleT = 0; quietT = 0; hist.push(def.id); if (hist.length > 8) hist.shift();
     carry.setIcon(M.carry); paintHud(); log('accept', def.id, n.id);
     return true;
   }
@@ -235,7 +235,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     sfx('fanfare'); sfx('coin'); confetti(c, star);
     talk(who, '¡Gracias!', ['🎉', '🪙'], 3200);
     for (const [dx, dz, col] of [[0, 0, 0xffe066], [1, 0, 0xff8fa3], [-1, 0, 0x6ad1ff], [0, 1, 0x8be05a]]) parts.burst(Math.floor(who.x + dx), GY1 + 1, Math.floor(who.z + dz), col);
-    idleT = 0; calmT = 4; spawnT = rnd(5, 15); spawnForce = true; paintHud(); bump();
+    idleT = 0; quietT = 0; calmT = 4; spawnT = rnd(5, 15); spawnForce = true; paintHud(); bump();
   }
 
   // ---- progreso de la misión ----
@@ -393,7 +393,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     // vigilante: nunca sin ❗, y si pasa tiempo sin misión, alguien se acerca
     if (spawnT == null && (offersCount() < (M ? 1 : 2)) && (offersCount() < 3)) spawnT = initial > 0 ? .4 : rnd(5, 15);
     if (spawnT != null) { spawnT -= tdt; if (spawnT <= 0) { spawnT = null; if (initial > 0) initial--; if (offersCount() < 3) addOffer(); spawnForce = false; } }
-    if (!M) { if (!inPlot() || editT > 40) { idleT += tdt; } if (idleT >= 120 && !inPlot() && !neighbors.some(n => n.come > 0) && !talkN) approach(); }
+    if (!M) { if (!inPlot() || editT > 40) { idleT += tdt; quietT += tdt; } if (idleT >= 120 && !inPlot() && !neighbors.some(n => n.come > 0) && !talkN) approach(); }
     // flecha
     let ae = null;
     if (M) {
@@ -403,7 +403,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
       const o = neighbors.filter(n => n.offer).sort((a, b) => nd(a) - nd(b))[0];
       if (o && nd(o) > 8) ae = [o.x, GY1 + 3, o.z, '❗'];
     }
-    if (ae) aim(ae[0], ae[1], ae[2], ae[3]); else arrow.hide();
+    if (ae && !(hideArrow && !M)) aim(ae[0], ae[1], ae[2], ae[3]); else arrow.hide();
   }
 
   function marks() { // para el mapa: vecinos con ❗ y metas de la misión
@@ -418,6 +418,9 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     get mission() { return M ? { id: M.def.id, kind: M.def.kind, phase: M.phase, nb: M.nb.id, targets: M.targets.map(t => ({ x: t.x, z: t.z, icon: t.icon, got: !!t.got })), carry: M.carry, got: M.got, ducks: M.ducks, t: M.t } : null; },
     get coins() { return L().coins; }, get stars() { return L().stars; }, get done() { return L().done; },
     get idleT() { return idleT; }, set idleT(v) { idleT = v; },
+    get quietT() { return quietT; }, set quietT(v) { quietT = v; }, get busy() { return !!M; }, set hideArrow(v) { hideArrow = !!v; },
+    give(c, st = 0) { save.update(s => { const l = s.life && typeof s.life === 'object' ? s.life : (s.life = { v: 1 }); l.coins = num(l.coins) + c; l.stars = num(l.stars) + st; }); save.saveNow?.(); bump(); }, // monedas/estrellas sin contar misión (eventos)
+    celebrate(c, star) { confetti(c, star); sfx('fanfare'); sfx('coin'); bump(); },
     get timeScale() { return tScale; }, set timeScale(v) { tScale = Math.max(0, +v || 1); },
     get offers() { return neighbors.filter(n => n.offer).map(n => ({ id: n.id, def: n.offer.def.id, x: n.x, z: n.z, active: n.active })); },
     get approaching() { return neighbors.filter(n => n.come > 0).map(n => n.id); },

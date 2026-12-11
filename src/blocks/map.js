@@ -81,8 +81,9 @@ export function createMap({ host, world, bounds, plot, getState, onPick, sfx }) 
       b.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); sfx?.('ok'); api.close(); onPick(v.id); });
       put(b, v.x, v.z);
     }
-    for (const m of st.marks || []) { // vecinos con ❗ y metas de la misión (solo se ven)
-      const n = mk('div', ICON + ';width:84px;height:84px;background:#fff;border:5px solid #ff3b30;box-shadow:0 5px 0 rgba(0,0,0,.25);font-size:52px;line-height:1;pointer-events:none', `<span>${m.icon}</span><span style="position:absolute;right:-18px;top:-28px;font-size:46px;line-height:1">${m.badge}</span>`);
+    for (const m of st.marks || []) { // vecinos con ❗, metas de la misión y cosas de los eventos (solo se ven); m.s = tamaño (por defecto 84)
+      const z = m.s || 84, b = m.badge ? `<span style="position:absolute;right:${-z * .21}px;top:${-z * .33}px;font-size:${Math.round(z * .55)}px;line-height:1">${m.badge}</span>` : '';
+      const n = mk('div', ICON + `;width:${z}px;height:${z}px;background:#fff;border:${z < 60 ? 3 : 5}px solid ${m.ring || '#ff3b30'};box-shadow:0 ${z < 60 ? 3 : 5}px 0 rgba(0,0,0,.25);font-size:${Math.round(z * .62)}px;line-height:1;pointer-events:none`, `<span>${m.icon}</span>${b}`);
       put(n, m.x, m.z);
     }
     // Ian: muñeco con aro y flecha hacia donde mira (siempre encima de todo).

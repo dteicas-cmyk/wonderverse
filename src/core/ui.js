@@ -121,6 +121,17 @@ export function edgeArrow(host, { margin = 78, icon = '' } = {}) {
   const n = el('div', { className: 'wv-edge', innerHTML: EDGE }); n.setAttribute('aria-hidden', 'true');
   if (icon) n.append(el('span', { className: 'wv-edge-i', textContent: icon }));
   n.style.display = 'none'; host.append(n);
+  // Zonas que la flecha esquiva: los botones visibles (columna izquierda, poner/quitar, barra...). Se miden como mucho cada medio segundo.
+  let boxes = [], boxT = -1e9;
+  const measure = () => {
+    const now = performance.now(); if (now - boxT < 500) return boxes; boxT = now;
+    const r = host.getBoundingClientRect(); boxes = [];
+    for (const b of host.querySelectorAll('button,.wv-bar,.wv-undo')) {
+      if (!b.offsetParent || n.contains(b)) continue; const q = b.getBoundingClientRect();
+      if (q.width > 40 && q.height > 40) boxes.push([q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]);
+    }
+    return boxes;
+  };
   return {
     el: n,
     update(nx, ny, behind = false) {
@@ -129,7 +140,17 @@ export function edgeArrow(host, { margin = 78, icon = '' } = {}) {
       if (!behind && Math.abs(nx) < .88 && Math.abs(ny) < .82) { n.style.display = 'none'; return false; }
       if (behind && Math.abs(vx) < .05) vx = .05;
       const dx = vx * W / 2, dy = -vy * H / 2, k = Math.min((W / 2 - margin) / (Math.abs(dx) || 1e-6), (H / 2 - margin) / (Math.abs(dy) || 1e-6), 1e6);
-      const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx);
+      let x = W / 2 + dx * k, y = H / 2 + dy * k; const a = Math.atan2(dy, dx), hs = 54;
+      // Si queda debajo de un botón, se desliza por el borde hasta quedar libre (arriba/abajo si está en un lado; a los lados si está arriba/abajo).
+      const bx = measure(), hit = (px, py) => bx.find(b => px + hs > b[0] && px - hs < b[2] && py + hs > b[1] && py - hs < b[3]);
+      if (hit(x, y)) { // candidatos pegados a cada botón (arriba, abajo, izquierda, derecha); gana el libre más cercano
+        let best = null, bd = 1e9;
+        for (const b of bx) for (const [px, py] of [[b[0] - hs - 4, y], [b[2] + hs + 4, y], [x, b[1] - hs - 4], [x, b[3] + hs + 4]]) {
+          if (px < margin || px > W - margin || py < margin || py > H - margin || hit(px, py)) continue;
+          const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [px, py]; }
+        }
+        if (best) [x, y] = best;
+      }
       n.style.display = 'block'; n.style.setProperty('--x', x + 'px'); n.style.setProperty('--y', y + 'px'); n.style.setProperty('--a', a + 'rad');
       return true;
     },

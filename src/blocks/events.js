@@ -1,0 +1,412 @@
+// Ciudad viva V-3: eventos de ciudad ("algo está pasando"). Solo en el mundo 'city'; se apoya en la API de life.js (monedas, confeti, vecinos).
+// Cada 3-5 minutos de juego (dt x life.timeScale) empieza UN evento (nunca dos a la vez) que dura 2-4 minutos o hasta completarlo.
+// Eventos (tabla EVENTS): 🎈 festival de globos · 🐥 invasión de patitos · 🎁 lluvia de regalos · 🍦 camión de helados.
+// Todo con dibujos: aviso grande que bota, icono + puntitos de progreso arriba, flecha de borde, iconos en el mapa. Nada de texto, nada hace daño.
+// Para añadir un evento: una entrada en EVENTS (id, icon, color) y una función en BUILD que devuelve
+//   { update(dt, time), target() -> {x,y,z,icon}|null, marks() -> [...], prog() -> {n, total, extra}, done, cleanup() }.
+// Rendimiento: todo instanciado (globos, patitos, regalos: 1-6 llamadas de dibujo) y el camión es UNA malla; al acabar se quita todo.
+import * as THREE from '../vendor/three/three.module.js';
+import { B, H, CS, CH, ckey } from './world.js';
+import { edgeArrow } from '../core/ui.js';
+
+const GY1 = 25;
+export const EVENTS = [
+  { id: 'globos', icon: '🎈', color: '#ff5a5a' },
+  { id: 'patitos', icon: '🐥', color: '#ffc61a' },
+  { id: 'regalos', icon: '🎁', color: '#9a5cf0' },
+  { id: 'helados', icon: '🍦', color: '#ff8fb8' },
+];
+const FOUNTAIN = { x: 124.5, z: 76.5, r: 9, orbit: 2.3, y: 25.15, icon: '⛲' }; // fuente de la plaza (agua en y 24)
+const LAKE_ZONE = { x: 196, z: -29, r: 8, orbit: 3, y: GY1 + .1, icon: '🏞️' };  // orilla del lago, al final de la carretera
+const PLAZA_BALLOONS = [[115, 76], [134, 76], [124.5, 64]];
+const ROOFS = [[70, 33], [124, 30], [74, 138]];                                   // tejados con helipuerto
+const rnd = (a, b) => a + Math.random() * (b - a);
+const irnd = (a, b) => Math.floor(rnd(a, b + 1));
+const pick = a => a[(Math.random() * a.length) | 0];
+const streetPt = () => { const i = irnd(0, 4), t = rnd(14, 186); return Math.random() < .5 ? [4 + 48 * i + rnd(-2, 2), t] : [t, 4 + 48 * i + rnd(-2, 2)]; };
+const FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
+
+// ---- geometría con color y sombreado "cocinado" en los vértices (sin luces; una sola malla por modelo) ----
+const LIGHT = new THREE.Vector3(.4, .8, .45).normalize();
+function part(geo, x, y, z, color, { sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0 } = {}) {
+  const g = geo.clone(); g.scale(sx, sy, sz);
+  if (rx || ry || rz) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)));
+  g.translate(x, y, z); g.deleteAttribute('uv');
+  const c = new THREE.Color(color), n = g.attributes.normal, col = new Float32Array(n.count * 3);
+  for (let i = 0; i < n.count; i++) { const k = .68 + .32 * Math.max(0, n.getX(i) * LIGHT.x + n.getY(i) * LIGHT.y + n.getZ(i) * LIGHT.z); col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('normal'); return g;
+}
+function merge(list) {
+  const pos = [], col = [], idx = []; let off = 0;
+  for (const g of list) {
+    pos.push(...g.attributes.position.array); col.push(...g.attributes.color.array);
+    if (g.index) for (const i of g.index.array) idx.push(i + off); else for (let i = 0; i < g.attributes.position.count; i++) idx.push(i + off);
+    off += g.attributes.position.count; g.dispose();
+  }
+  const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); m.setIndex(idx); return m;
+}
+const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(1, 12, 9), CYL = new THREE.CylinderGeometry(1, 1, 1, 12), CONE = new THREE.ConeGeometry(1, 1, 12);
+const HALF = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+const MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
+
+export function createEvents({ scene, world, camera, player, host, life, sfx, parts, nudge, getRide }) {
+  let dead = false, E = null, nextT = rnd(150, 210), lastId = null, time0 = 0, blinkT = 0;
+  const anims = new Set(), nodes = [], D = new THREE.Object3D(), v3 = new THREE.Vector3();
+  const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
+  const anim = (node, kf, opt) => { const a = node.animate(kf, { fill: 'forwards', ...opt }); anims.add(a); const d = () => anims.delete(a); a.finished.then(d, d); return a; };
+  const riding = () => !!getRide?.();
+  const hd = (a, x, z) => Math.hypot(a.x - x, a.z - z);
+
+  // ---- suelo: y de los pies sobre el bloque más alto (también donde el trozo aún no está cargado, con el generador) ----
+  const hcache = new Map();
+  function chunkTop(cx, cz) {
+    const k = ckey(cx, cz); let h = hcache.get(k); if (h) return h;
+    const tmp = new Uint8Array(CH); world.gen.fill(tmp, cx, cz); h = new Int16Array(256);
+    for (let i = 0; i < 256; i++) { h[i] = -1; for (let y = H - 1; y > 0; y--) { const id = tmp[i | (y << 8)]; if (id !== 0 && id !== B.FLOWER && id !== B.FLOWER2) { h[i] = (id === B.WATER || id === B.LEAVES || id === B.LOG) ? -1 : y + 1; break; } } }
+    hcache.set(k, h); return h;
+  }
+  function surfY(x, z) {
+    const ix = Math.floor(x), iz = Math.floor(z);
+    if (world.loaded(ix, iz)) { for (let y = H - 1; y > 0; y--) { const id = world.get(ix, y, iz); if (id !== 0 && id !== B.FLOWER && id !== B.FLOWER2) return (id === B.WATER || id === B.LEAVES || id === B.LOG) ? -1 : y + 1; } return -1; }
+    return chunkTop(ix >> 4, iz >> 4)[(ix & 15) | ((iz & 15) << 4)];
+  }
+
+  // ---- dibujos para sprites ----
+  const texCache = new Map(), spriteMats = new Map(), sprites = new Set();
+  function emojiTex(e) {
+    if (texCache.has(e)) return texCache.get(e);
+    const wide = [...e].length > 1 && !/^.️?$/u.test(e), cv = document.createElement('canvas'); cv.width = wide ? 256 : 128; cv.height = 128; const c = cv.getContext('2d');
+    c.font = `${wide ? 84 : 96}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e, cv.width / 2, 70);
+    const t = new THREE.CanvasTexture(cv); texCache.set(e, t); return t;
+  }
+  function sprite(e, scale, { depthTest = true } = {}) {
+    const key = e + depthTest; let m = spriteMats.get(key); if (!m) { m = new THREE.SpriteMaterial({ map: emojiTex(e), transparent: true, fog: false, depthTest, depthWrite: false }); spriteMats.set(key, m); }
+    const s = new THREE.Sprite(m), wide = emojiTex(e).image.width > 128; s.scale.set(scale * (wide ? 2 : 1), scale, 1); s.renderOrder = depthTest ? 4 : 6; s.frustumCulled = false; scene.add(s); sprites.add(s); return s;
+  }
+  const dropSprite = s => { scene.remove(s); sprites.delete(s); };
+
+  // ---- anillos y columnas de luz instanciados (1 + 1 llamadas de dibujo para todos) ----
+  const ringG = new THREE.RingGeometry(1.6, 2.5, 36); ringG.rotateX(-Math.PI / 2);
+  const colG = new THREE.CylinderGeometry(.7, .7, 40, 14, 1, true); colG.translate(0, 20, 0);
+  const ringM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const colM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .2, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  function beaconSet(cap, color) {
+    const ring = new THREE.InstancedMesh(ringG, ringM, cap), col = new THREE.InstancedMesh(colG, colM, cap), c = new THREE.Color(color);
+    for (const m of [ring, col]) { m.frustumCulled = false; m.renderOrder = 3; scene.add(m); for (let i = 0; i < cap; i++) m.setColorAt(i, c); m.instanceColor.needsUpdate = true; }
+    const off = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < cap; i++) { ring.setMatrixAt(i, off); col.setMatrixAt(i, off); }
+    return {
+      set(i, x, y, z, on, time, tall = 1, sc = 1) {
+        if (!on) { ring.setMatrixAt(i, off); col.setMatrixAt(i, off); } else {
+          const p = (1 + Math.sin(time * 4 + i) * .08) * sc; D.position.set(x, y + .06, z); D.rotation.set(0, 0, 0); D.scale.set(p, 1, p); D.updateMatrix(); ring.setMatrixAt(i, D.matrix);
+          D.rotation.set(0, time * .8, 0); D.scale.set(1, tall, 1); D.updateMatrix(); col.setMatrixAt(i, D.matrix);
+        }
+        ring.instanceMatrix.needsUpdate = col.instanceMatrix.needsUpdate = true;
+      },
+      dispose() { scene.remove(ring); scene.remove(col); ring.dispose(); col.dispose(); },
+    };
+  }
+  function instanced(geo, n) { const im = new THREE.InstancedMesh(geo, MAT, n); im.frustumCulled = false; scene.add(im); const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < n; i++) im.setMatrixAt(i, z); return im; }
+  const put = (im, i, x, y, z, s = 1, ry = 0, rz = 0, sy = s) => { D.position.set(x, y, z); D.rotation.set(0, ry, rz); D.scale.set(s, sy, s); D.updateMatrix(); im.setMatrixAt(i, D.matrix); };
+  const hide = (im, i) => { D.position.set(0, -50, 0); D.rotation.set(0, 0, 0); D.scale.set(0, 0, 0); D.updateMatrix(); im.setMatrixAt(i, D.matrix); };
+  const dropIM = im => { scene.remove(im); im.dispose(); };
+
+  // ---- efectos de pantalla: confeti pequeño y monedas que suben ----
+  function screenOf(x, y, z) { v3.set(x, y, z).project(camera); if (v3.z > 1) return null; const r = host.getBoundingClientRect(); return { x: (v3.x * .5 + .5) * r.width, y: (1 - (v3.y * .5 + .5)) * r.height }; }
+  function puff(x, y, z, colors, icon) {
+    const p = screenOf(x, y, z); if (!p) return;
+    for (let i = 0; i < 9; i++) {
+      const s = mk('div', `position:absolute;left:${p.x}px;top:${p.y}px;width:${irnd(9, 15)}px;height:${irnd(12, 20)}px;background:${pick(colors)};border-radius:3px;pointer-events:none;z-index:9`); host.append(s);
+      const a = rnd(0, 6.28), d = rnd(50, 120);
+      anim(s, [{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d - 30}px) rotate(${rnd(-500, 500)}deg)`, opacity: 0 }], { duration: rnd(600, 900), easing: 'ease-out' }).finished.then(() => s.remove(), () => s.remove());
+    }
+    if (icon) {
+      const s = mk('div', `position:absolute;left:${p.x}px;top:${p.y}px;font-size:54px;line-height:1;pointer-events:none;z-index:9`, icon); host.append(s);
+      anim(s, [{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 1 }, { transform: 'translate(-50%,-190%) scale(1.2)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-260%) scale(1)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }).finished.then(() => s.remove(), () => s.remove());
+    }
+  }
+  const burst = (x, y, z, c) => parts.burst(Math.floor(x), Math.floor(y), Math.floor(z), c);
+  const COLS = ['#ff5a5a', '#ffd23f', '#4cc65a', '#3d8bff', '#ff7fb5', '#9a5cf0'];
+
+  // ---- pantalla: aviso grande que bota, icono + puntitos de progreso, flecha ----
+  const chip = mk('div', 'position:absolute;top:12px;left:calc(50% + 150px);z-index:7;display:none;align-items:center;gap:10px;padding:4px 18px 4px 8px;border-radius:50px;background:rgba(255,255,255,.92);border:4px solid #fff;box-shadow:0 0 0 3px #e3c996,0 6px 12px rgba(0,0,0,.25);pointer-events:none');
+  const chipIcon = mk('div', 'font-size:44px;line-height:1'), chipPips = mk('div', 'display:flex;gap:5px;flex-wrap:wrap;max-width:150px;align-items:center'), chipExtra = mk('div', 'font-size:30px;line-height:1');
+  chip.append(chipIcon, chipPips, chipExtra); chip.setAttribute('aria-hidden', 'true'); host.append(chip); nodes.push(chip);
+  let chipKey = '';
+  function paintChip(def, n, total, extra) {
+    const k = `${def.id}|${n}|${total}|${extra}`; if (k === chipKey) return; chipKey = k;
+    chipIcon.textContent = def.icon; chipPips.textContent = ''; chipExtra.textContent = extra || '';
+    const sm = total > 8 ? 13 : 18;
+    for (let i = 0; i < total; i++) chipPips.append(mk('span', `width:${sm}px;height:${sm}px;border-radius:50%;background:${i < n ? def.color : '#e8e2d2'};border:2px solid ${i < n ? '#fff' : '#cfc7b0'};box-shadow:0 1px 3px rgba(0,0,0,.3)`));
+  }
+  const arrow = edgeArrow(host, { icon: '🎈' }); nodes.push(arrow.el);
+  const arrowIcon = arrow.el.querySelector('.wv-edge-i'); let arrowE = '';
+  function aim(t) {
+    if (!t || Math.hypot(t.x - player.x, t.z - player.z) < 10) return arrow.hide();
+    if (t.icon !== arrowE) { arrowE = t.icon; if (arrowIcon) arrowIcon.textContent = t.icon; }
+    v3.set(t.x, t.y ?? GY1 + 3, t.z).project(camera); arrow.update(v3.x, v3.y, v3.z > 1);
+  }
+  function banner(def) {
+    const b = mk('div', `position:absolute;left:50%;top:104px;width:190px;height:190px;margin-left:-95px;border-radius:50%;background:#fff;border:9px solid ${def.color};box-shadow:0 10px 0 rgba(0,0,0,.18),0 18px 30px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:118px;line-height:1;z-index:8;pointer-events:none`, def.icon); host.append(b);
+    const up = (o, y, s, op) => ({ transform: `translateY(${y}px) scale(${s})`, opacity: op, offset: o });
+    anim(b, [up(0, -30, 0, 0), up(.08, 0, 1.25, 1), up(.14, 0, 1, 1), up(.25, -26, 1, 1), up(.36, 0, 1, 1), up(.47, -26, 1, 1), up(.58, 0, 1, 1), up(.69, -26, 1, 1), up(.8, 0, 1, 1), up(1, -70, .2, 0)], { duration: 4600 }).finished.then(() => b.remove(), () => b.remove());
+  }
+
+  // ======================================================================== EVENTOS ========================================================================
+  const BUILD = {};
+
+  // ---- 🎈 festival de globos ----
+  BUILD.globos = () => {
+    const N = irnd(12, 15), pts = [];
+    const c = []; for (let k = 0; k < 90; k++) { const p = streetPt(), d = Math.hypot(p[0] - player.x, p[1] - player.z); if (d > 6 && d < 120) c.push([p[0], p[1], d]); }
+    c.sort((a, b) => a[2] - b[2]); for (const p of c) { if (pts.length >= N - 3) break; if (pts.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 9)) pts.push(p); }
+    for (const p of PLAZA_BALLOONS) pts.push(p);
+    while (pts.length < N) pts.push(streetPt());
+    const geo = merge([part(SPH, 0, .9, 0, 0xffffff, { sx: .72, sy: .86, sz: .72 }), part(CONE, 0, .02, 0, 0xffffff, { sx: .14, sy: .22, sz: .14, rx: Math.PI }), part(BOX, 0, -.8, 0, 0xcfcfcf, { sx: .035, sy: 1.7, sz: .035 })]);
+    const im = new THREE.InstancedMesh(geo, MAT, pts.length); im.frustumCulled = false; scene.add(im);
+    const PAL = [0xff4d4d, 0xffb02e, 0xffe14d, 0x4cd964, 0x3ea6ff, 0xb06cff, 0xff7fc0];
+    const items = pts.map((p, i) => ({ x: p[0], z: p[1], y: GY1 + 2.1 + rnd(0, 1.5), ph: rnd(0, 6.28), alive: true, col: PAL[i % PAL.length] }));
+    items.forEach((b, i) => im.setColorAt(i, new THREE.Color(b.col))); im.instanceColor.needsUpdate = true;
+    const ev = { n: 0, total: items.length, done: false };
+    const bx = (b, time) => b.y + Math.sin(time * 1.6 + b.ph) * .35;
+    function pop(i, time) {
+      const b = items[i]; if (!b.alive) return; b.alive = false; ev.n++; hide(im, i); im.instanceMatrix.needsUpdate = true;
+      sfx('pop'); burst(b.x, bx(b, time) + .8, b.z, b.col); puff(b.x, bx(b, time) + .9, b.z, [COLS[i % 6], '#' + b.col.toString(16).padStart(6, '0'), '#fff'], '🪙'); life.give(1);
+      if (ev.n >= ev.total) { ev.done = true; life.give(8, 1); life.celebrate(8, 1); }
+    }
+    const onTap = e => { // tocar un globo cerca de Ian lo revienta
+      const r = host.getBoundingClientRect(); let bi = -1, bd = 85;
+      items.forEach((b, i) => { if (!b.alive || Math.hypot(b.x - player.x, b.z - player.z) > 18) return; const p = screenOf(b.x, bx(b, time0) + .9, b.z); if (!p) return; const d = Math.hypot(p.x + r.left - e.clientX, p.y + r.top - e.clientY); if (d < bd) { bd = d; bi = i; } });
+      if (bi >= 0) pop(bi, time0);
+    };
+    host.addEventListener('pointerdown', onTap, true);
+    Object.assign(ev, {
+      update(dt, time) {
+        const r = riding(), py = player.y + (r ? 0 : 1);
+        items.forEach((b, i) => {
+          if (!b.alive) return; put(im, i, b.x, bx(b, time), b.z, 1, Math.sin(time * .7 + b.ph) * .4, Math.sin(time * 1.1 + b.ph) * .06);
+          if (Math.hypot(b.x - player.x, b.z - player.z) < (r ? 4.3 : 2.4) && Math.abs(bx(b, time) + .8 - py) < (r ? 4.2 : 3.4)) pop(i, time);
+        });
+        im.instanceMatrix.needsUpdate = true;
+      },
+      target() { let best = null, bd = 1e9; for (const b of items) if (b.alive) { const d = Math.hypot(b.x - player.x, b.z - player.z); if (d < bd) { bd = d; best = b; } } return best && { x: best.x, y: best.y + 1, z: best.z, icon: '🎈' }; },
+      marks: () => items.filter(b => b.alive).map(b => ({ x: b.x, z: b.z, icon: '🎈', s: 50, ring: '#ff5a5a' })),
+      prog: () => ({ n: ev.n, total: ev.total }),
+      cleanup() { host.removeEventListener('pointerdown', onTap, true); dropIM(im); geo.dispose(); },
+      debug: { pop: i => pop(i ?? items.findIndex(b => b.alive), time0), items, popAll() { items.forEach((b, i) => pop(i, time0)); } },
+    });
+    return ev;
+  };
+
+  // ---- 🐥 invasión de patitos ----
+  BUILD.patitos = () => {
+    const TOTAL = 10, geo = merge([
+      part(SPH, 0, .55, 0, 0xffd93d, { sx: .5, sy: .42, sz: .65 }), part(SPH, 0, 1.0, .42, 0xffd93d, { sx: .32, sy: .32, sz: .32 }), part(BOX, 0, .95, .78, 0xff8a2b, { sx: .26, sy: .1, sz: .26 }),
+      part(CONE, 0, .72, -.68, 0xffc61a, { sx: .18, sy: .4, sz: .18, rx: -Math.PI / 2 }), part(SPH, -.27, .6, -.02, 0xf2b705, { sx: .12, sy: .22, sz: .38 }), part(SPH, .27, .6, -.02, 0xf2b705, { sx: .12, sy: .22, sz: .38 }),
+      part(SPH, -.14, 1.07, .68, 0x222222, { sx: .06, sy: .06, sz: .06 }), part(SPH, .14, 1.07, .68, 0x222222, { sx: .06, sy: .06, sz: .06 }),
+    ]);
+    const im = new THREE.InstancedMesh(geo, MAT, TOTAL); im.frustumCulled = false; scene.add(im);
+    // fila por una calle cercana, a unos 20-60 bloques de Ian
+    let line = null; for (let k = 0; k < 40 && !line; k++) { const p = streetPt(), d = Math.hypot(p[0] - player.x, p[1] - player.z); if (d > 18 && d < 60) line = { axis: Math.abs(p[0] - (4 + 48 * Math.round((p[0] - 4) / 48))) < 3 ? 'z' : 'x', p }; }
+    if (!line) { const p = streetPt(); line = { axis: Math.random() < .5 ? 'x' : 'z', p }; }
+    const fixed = line.axis === 'x' ? 4 + 48 * Math.round((line.p[1] - 4) / 48) : 4 + 48 * Math.round((line.p[0] - 4) / 48);
+    const head = { s: line.axis === 'x' ? line.p[0] : line.p[1], dir: Math.random() < .5 ? 1 : -1 };
+    const ducks = Array.from({ length: TOTAL }, (_, k) => ({ k, st: 'line', x: 0, z: 0, y: GY1, yaw: 0, hopT: 0, a0: rnd(0, 6.28), sx: 0, sz: 0 }));
+    const followers = [], zones = [FOUNTAIN, LAKE_ZONE], beacons = beaconSet(2, 0x66d9ff);
+    const ev = { n: 0, total: TOTAL, done: false };
+    function release(z, time) {
+      if (!followers.length) return; sfx('quack'); const base = rnd(0, 6.28);
+      followers.forEach((d, i) => { d.st = 'home'; d.zone = z; d.t = 0; d.sx = d.x; d.sz = d.z; d.a0 = base + i * 2.1; d.sy = d.y; ev.n++; life.give(1); puff(d.x, d.y + 1, d.z, ['#ffd93d', '#66d9ff', '#fff'], '🪙'); });
+      followers.length = 0;
+      if (ev.n >= TOTAL) { ev.done = true; life.give(10, 1); life.celebrate(10, 1); }
+    }
+    Object.assign(ev, {
+      update(dt, time) {
+        head.s += head.dir * 1.5 * dt; if (head.s > 170) head.dir = -1; if (head.s < 30) head.dir = 1;
+        const r = riding();
+        for (const d of ducks) {
+          if (d.st === 'line') {
+            const s = head.s - head.dir * d.k * 2.1, wob = Math.sin(time * 2 + d.k) * .35;
+            d.x = line.axis === 'x' ? s : fixed + 1.5 + wob; d.z = line.axis === 'x' ? fixed + 1.5 + wob : s; d.y = GY1 + Math.abs(Math.sin(time * 7 + d.k)) * .1; d.yaw = line.axis === 'x' ? head.dir * Math.PI / 2 : (head.dir > 0 ? 0 : Math.PI);
+            if (Math.hypot(d.x - player.x, d.z - player.z) < 2.4 && Math.abs(player.y - GY1) < 4.5) { d.st = 'follow'; followers.push(d); sfx('quack'); burst(d.x, d.y + 1, d.z, 0xffd93d); }
+          } else if (d.st === 'follow') {
+            const i = followers.indexOf(d), L = i > 0 ? followers[i - 1] : player, dx = L.x - d.x, dz = L.z - d.z, dd = Math.hypot(dx, dz);
+            if (dd > 24) { d.x = player.x - 2 - i * .3; d.z = player.z - 2; } else if (dd > 1.8) { const m = Math.min(dd - 1.8, (4 + dd * 2.2) * dt); d.x += dx / dd * m; d.z += dz / dd * m; d.yaw = Math.atan2(dx, dz); }
+            d.y = (r ? Math.max(GY1, player.y - 1.3) : GY1) + Math.abs(Math.sin(time * 7 + i * 2)) * .2;
+          } else { // en el agua: salta hasta el borde y da vueltas despacio
+            d.t += dt; const z = d.zone, a = d.a0 + time * .5 * (d.k % 2 ? 1 : -1), tx = z.x + Math.cos(a) * z.orbit, tz = z.z + Math.sin(a) * z.orbit, e = Math.min(1, d.t / 1.1), q = e * e * (3 - 2 * e);
+            d.x = d.sx + (tx - d.sx) * q; d.z = d.sz + (tz - d.sz) * q; d.y = d.sy + (z.y - d.sy) * q + Math.sin(e * Math.PI) * 1.6 + (e >= 1 ? Math.sin(time * 3 + d.k) * .05 : 0);
+            { const sg = d.k % 2 ? 1 : -1; d.yaw = Math.atan2(-sg * Math.sin(a), sg * Math.cos(a)); }
+          }
+          put(im, d.k, d.x, d.y, d.z, 1, d.yaw, d.st === 'line' ? Math.sin(time * 8 + d.k) * .12 : 0);
+        }
+        im.instanceMatrix.needsUpdate = true;
+        if (followers.length) for (const z of zones) if (Math.hypot(z.x - player.x, z.z - player.z) < z.r) { release(z, time); break; }
+        zones.forEach((z, i) => beacons.set(i, z.x, z === FOUNTAIN ? GY1 : z.y - .1, z.z, followers.length > 0 && !ev.done, time, 1, 2.6));
+      },
+      target() {
+        if (followers.length) { let b = null, bd = 1e9; for (const z of zones) { const d = Math.hypot(z.x - player.x, z.z - player.z); if (d < bd) { bd = d; b = z; } } return { x: b.x, y: GY1 + 3, z: b.z, icon: b.icon }; }
+        let b = null, bd = 1e9; for (const d of ducks) if (d.st === 'line') { const q = Math.hypot(d.x - player.x, d.z - player.z); if (q < bd) { bd = q; b = d; } } return b && { x: b.x, y: GY1 + 2, z: b.z, icon: '🐥' };
+      },
+      marks() { const o = ducks.filter(d => d.st === 'line').map(d => ({ x: d.x, z: d.z, icon: '🐥', s: 46, ring: '#ffc61a' })); if (followers.length) for (const z of zones) o.push({ x: z.x, z: z.z, icon: z.icon, badge: '🐥', ring: '#66d9ff' }); return o; },
+      prog: () => ({ n: ev.n, total: TOTAL, extra: followers.length ? '🐥'.repeat(Math.min(3, followers.length)) : '' }),
+      cleanup() { dropIM(im); geo.dispose(); beacons.dispose(); },
+      debug: { ducks, followers, catchAll() { for (const d of ducks) if (d.st === 'line') { d.st = 'follow'; followers.push(d); } }, release: () => release(FOUNTAIN, time0) },
+    });
+    return ev;
+  };
+
+  // ---- 🎁 lluvia de regalos ----
+  BUILD.regalos = () => {
+    const sites = [], add = (x, z, tag) => { const y = surfY(x, z); if (y > 0) sites.push({ x, z, y, tag }); };
+    for (let k = 0; k < 40 && sites.filter(s => s.tag === 'calle').length < 2; k++) { const p = streetPt(), d = Math.hypot(p[0] - player.x, p[1] - player.z); if (d > 14 && d < 90) add(p[0], p[1], 'calle'); }
+    add(124.5, 94, 'plaza');
+    for (const r of ROOFS.slice().sort(() => Math.random() - .5).slice(0, 2)) add(r[0], r[1], 'tejado');
+    add(-30 + rnd(-3, 3), pick([52, 100, 148]) + rnd(-1, 1), 'bosque');
+    add(196, -40, 'lago'); add(322, 154, 'montaña'); add(262 + rnd(-3, 3), 150, 'montaña');
+    while (sites.length > 8) sites.splice(irnd(2, sites.length - 1), 1);
+    while (sites.length < 6) { const p = streetPt(); add(p[0], p[1], 'calle'); }
+    const N = sites.length, PAL = [0xff6b6b, 0x4dabf7, 0x69db7c, 0xffd43b, 0xda77f2, 0xff922b, 0x38d9a9, 0xf783ac];
+    const bodyG = merge([part(BOX, 0, .5, 0, 0xffffff, { sx: .95, sy: .75, sz: .95 })]), lidG = merge([part(BOX, 0, 0, 0, 0xffffff, { sx: 1.1, sy: .25, sz: 1.1 })]);
+    const rib1G = merge([part(BOX, 0, .5, 0, 0xfff3bf, { sx: .2, sy: .8, sz: 1 })]), rib2G = merge([part(BOX, 0, .5, 0, 0xfff3bf, { sx: 1, sy: .8, sz: .2 })]);
+    const chuteG = merge([part(HALF, 0, 0, 0, 0xffffff, { sx: 1.9, sy: 1.1, sz: 1.9 })]), ropeG = merge([part(BOX, 0, .9, 0, 0xeeeeee, { sx: .05, sy: 1.8, sz: .05 })]);
+    const body = instanced(bodyG, N), lid = instanced(lidG, N), r1 = instanced(rib1G, N), r2 = instanced(rib2G, N), chute = instanced(chuteG, N), rope = instanced(ropeG, N), ims = [body, lid, r1, r2, chute, rope];
+    const gifts = sites.map((s, i) => ({ ...s, i, ph: rnd(0, 6.28), delay: i * .55, t: 0, cy: s.y + 26, landed: false, opened: false, ot: 0, gone: false, col: PAL[i % PAL.length], chuteCol: PAL[(i + 3) % PAL.length] }));
+    gifts.forEach(g => { body.setColorAt(g.i, new THREE.Color(g.col)); lid.setColorAt(g.i, new THREE.Color(g.col).offsetHSL(0, 0, .08)); chute.setColorAt(g.i, new THREE.Color(g.chuteCol)); r1.setColorAt(g.i, new THREE.Color(1, 1, 1)); r2.setColorAt(g.i, new THREE.Color(1, 1, 1)); rope.setColorAt(g.i, new THREE.Color(1, 1, 1)); });
+    for (const m of ims) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    const beacons = beaconSet(N, 0xffe9a0);
+    const ev = { n: 0, total: N, done: false, gifts };
+    function open(g, time) {
+      if (g.opened) return; g.opened = true; g.ot = 0; ev.n++; sfx('star'); sfx('coin');
+      const c = irnd(3, 6), star = Math.random() < .3 ? 1 : 0; life.give(c, star); puff(g.x, g.y + 1.2, g.z, COLS, star ? '⭐' : '🪙'); burst(g.x, g.y + 1, g.z, g.col);
+      if (ev.n >= ev.total) { ev.done = true; life.give(8, 1); life.celebrate(8, 1); }
+    }
+    Object.assign(ev, {
+      update(dt, time) {
+        const r = riding();
+        for (const g of gifts) {
+          if (g.gone) { beacons.set(g.i, 0, 0, 0, false, time); continue; }
+          if (g.delay > 0) g.delay -= dt; else if (!g.landed) { g.t += dt; const e = Math.min(1, g.t / 5); g.cy = g.y + 26 * (1 - e * (2 - e)); if (e >= 1) { g.landed = true; g.cy = g.y; burst(g.x, g.y + .5, g.z, 0xffffff); } }
+          const sway = g.landed ? 0 : Math.sin(time * 1.5 + g.ph) * .6, x = g.x + sway, cy = g.cy;
+          if (!g.opened) {
+            put(body, g.i, x, cy, g.z, 1, g.ph); put(lid, g.i, x, cy + 1.25, g.z, 1, g.ph); put(r1, g.i, x, cy, g.z, 1, g.ph); put(r2, g.i, x, cy, g.z, 1, g.ph);
+            if (g.landed) { hide(chute, g.i); hide(rope, g.i); } else { put(chute, g.i, x, cy + 2.7, g.z, 1, g.ph); put(rope, g.i, x, cy + 1.3, g.z, 1, g.ph); }
+            if (g.landed && Math.hypot(g.x - player.x, g.z - player.z) < 3 && Math.abs(player.y + 1 - (g.y + .6)) < (r ? 5 : 3.2)) open(g, time);
+          } else { // se abre: la tapa sale volando y todo se encoge
+            g.ot += dt; const k = Math.max(0, 1 - g.ot / .7);
+            if (k <= 0) { g.gone = true; for (const m of [body, lid, r1, r2, chute, rope]) hide(m, g.i); } else {
+              put(body, g.i, x, cy, g.z, k, g.ph); put(r1, g.i, x, cy, g.z, k, g.ph); put(r2, g.i, x, cy, g.z, k, g.ph); put(lid, g.i, x, cy + 1.25 + g.ot * 5, g.z, k, g.ph + g.ot * 9); hide(chute, g.i); hide(rope, g.i);
+            }
+          }
+          beacons.set(g.i, g.x, g.y, g.z, !g.opened, time, g.landed ? 1 : .8);
+        }
+        for (const m of ims) m.instanceMatrix.needsUpdate = true;
+      },
+      target() { let b = null, bd = 1e9; for (const g of gifts) if (!g.opened) { const d = Math.hypot(g.x - player.x, g.z - player.z); if (d < bd) { bd = d; b = g; } } return b && { x: b.x, y: b.y + 3, z: b.z, icon: '🎁' }; },
+      marks: () => gifts.filter(g => !g.opened).map(g => ({ x: g.x, z: g.z, icon: '🎁', s: 66, ring: '#9a5cf0' })),
+      prog: () => ({ n: ev.n, total: ev.total }),
+      cleanup() { for (const m of ims) dropIM(m); for (const g of [bodyG, lidG, rib1G, rib2G, chuteG, ropeG]) g.dispose(); beacons.dispose(); },
+      debug: { gifts, open: i => open(gifts[i ?? gifts.findIndex(g => !g.opened)], time0) },
+    });
+    return ev;
+  };
+
+  // ---- 🍦 camión de helados ----
+  BUILD.helados = () => {
+    const P = (g, x, y, z, c, o) => part(g, x, y, z, c, o);
+    const geo = merge([
+      P(BOX, 0, 1.75, -.5, 0xffc4dc, { sx: 2.7, sy: 2.1, sz: 3.7 }),                    // caja rosa
+      P(BOX, 0, 1.45, 2.1, 0xb8f0d8, { sx: 2.5, sy: 1.5, sz: 1.5 }),                    // cabina menta
+      P(BOX, 0, 1.95, 2.86, 0xcdeeff, { sx: 2.1, sy: .75, sz: .1 }),                    // parabrisas
+      P(BOX, 0, 3, -.5, 0xfff0c8, { sx: 2.9, sy: .16, sz: 3.9 }),                       // techo crema
+      P(BOX, -1.37, 2.05, -.5, 0xfff7b8, { sx: .06, sy: .95, sz: 1.7 }), P(BOX, 1.37, 2.05, -.5, 0xfff7b8, { sx: .06, sy: .95, sz: 1.7 }), // ventanillas
+      P(BOX, -1.55, 2.7, -.5, 0xff8fb0, { sx: .75, sy: .1, sz: 2.1, rz: .25 }), P(BOX, 1.55, 2.7, -.5, 0xff8fb0, { sx: .75, sy: .1, sz: 2.1, rz: -.25 }), // toldos
+      P(BOX, -1.55, 2.72, -1.1, 0xffffff, { sx: .76, sy: .11, sz: .45, rz: .25 }), P(BOX, 1.55, 2.72, -1.1, 0xffffff, { sx: .76, sy: .11, sz: .45, rz: -.25 }),
+      P(BOX, -1.55, 2.72, .1, 0xffffff, { sx: .76, sy: .11, sz: .45, rz: .25 }), P(BOX, 1.55, 2.72, .1, 0xffffff, { sx: .76, sy: .11, sz: .45, rz: -.25 }),
+      P(CONE, 0, 4, -.5, 0xe8b878, { sx: .85, sy: 1.8, sz: .85, rx: Math.PI }),         // cucurucho gigante (punta abajo)
+      P(SPH, 0, 5.3, -.5, 0xffb3d1, { sx: .95, sy: .8, sz: .95 }), P(SPH, 0, 6.05, -.5, 0xc6f0d8, { sx: .72, sy: .62, sz: .72 }), P(SPH, 0, 6.6, -.5, 0xff5a6e, { sx: .2, sy: .2, sz: .2 }),
+      ...[[-1.35, 1.8], [1.35, 1.8], [-1.35, -1.9], [1.35, -1.9]].map(([x, z]) => P(CYL, x, .55, z, 0x4a4a5c, { sx: .55, sy: .36, sz: .55, rz: Math.PI / 2 })),
+      P(SPH, -.8, 1.0, 2.9, 0xfff3a0, { sx: .2, sy: .2, sz: .2 }), P(SPH, .8, 1.0, 2.9, 0xfff3a0, { sx: .2, sy: .2, sz: .2 }),
+    ]);
+    const mesh = new THREE.Mesh(geo, MAT); mesh.frustumCulled = false; scene.add(mesh);
+    // recorrido: una vuelta cuadrada por las calles más cercanas a Ian
+    const I0 = Math.max(0, Math.min(3, Math.round((player.x - 4) / 48 - .5))), J0 = Math.max(0, Math.min(3, Math.round((player.z - 4) / 48 - .5))), X0 = 4 + 48 * I0, Z0 = 4 + 48 * J0, X1 = X0 + 48, Z1 = Z0 + 48;
+    const way = [[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]], T = { x: X0, z: Z0, seg: 1, yaw: Math.PI / 2, pause: 0 }; mesh.position.set(T.x, GY1, T.z);
+    const kids = ['👧', '🧒', '👦'].map(e => sprite(e, 1.9)); kids.forEach(k => { k.center.set(.5, 0); });
+    const nbs = life.neighbors.slice().sort(() => Math.random() - .5).slice(0, 3);
+    const reqs = nbs.map(n => ({ n, got: false, spr: sprite('❗🍦', 2.2, { depthTest: false }) }));
+    const ev = { n: 0, total: 3, done: false, carry: 0, jT: 0, truck: T };
+    const carrySpr = sprite('🍦', 1.4, { depthTest: false }); carrySpr.visible = false;
+    function deliver(r) { r.got = true; r.spr.visible = false; ev.carry--; ev.n++; sfx('ok'); sfx('star'); r.n.hop = 1.8; r.n.waveT = 2.5; r.n.talkT = 3; life.give(4); puff(r.n.x, GY1 + 2.4, r.n.z, ['#ffb3d1', '#c6f0d8', '#fff3a0'], '🍦'); if (ev.n >= 3) { ev.done = true; life.give(8, 1); life.celebrate(8, 1); } }
+    Object.assign(ev, {
+      update(dt, time) {
+        // el camión avanza despacio por la vuelta y se para un rato cuando Ian llega
+        const dTruck = Math.hypot(T.x - player.x, T.z - player.z), low = Math.abs(player.y - GY1) < 6;
+        if (T.pause > 0) T.pause -= dt; else { const w = way[T.seg], dx = w[0] - T.x, dz = w[1] - T.z, dd = Math.hypot(dx, dz), m = Math.min(dd, 3.3 * dt); if (dd < .2) T.seg = (T.seg + 1) % 4; else { T.x += dx / dd * m; T.z += dz / dd * m; const ty = Math.atan2(dx, dz); let da = ty - T.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); T.yaw += da * Math.min(1, dt * 3); } }
+        mesh.position.set(T.x, GY1 + Math.sin(time * 6) * .02, T.z); mesh.rotation.y = T.yaw;
+        // la cola de niños detrás
+        const fx = Math.sin(T.yaw), fz = Math.cos(T.yaw);
+        kids.forEach((k, i) => { const back = 4.6 + i * 1.7, side = (i % 2 ? .8 : -.8); k.position.set(T.x - fx * back + fz * side, GY1 + Math.abs(Math.sin(time * 5 + i * 2)) * .15, T.z - fz * back - fx * side); });
+        // musiquita suave si Ian está cerca
+        ev.jT -= dt; if (ev.jT <= 0) { ev.jT = 4.6; if (dTruck < 45) sfx('jingle'); }
+        // rebote suave: nada hace daño
+        if (low && dTruck < 3.4 && dTruck > .01) { const push = (3.4 - dTruck) * Math.min(1, dt * 10); nudge((player.x - T.x) / dTruck * push, (player.z - T.z) / dTruck * push); }
+        // helados: al llegar al camión le dan 3; luego se llevan a los vecinos que los piden
+        if (ev.carry === 0 && ev.n < 3 && low && dTruck < 5.8) { ev.carry = 3 - ev.n; T.pause = 3; sfx('ok'); sfx('star'); puff(T.x, GY1 + 3, T.z, ['#ffb3d1', '#c6f0d8', '#fff3a0'], '🍦'); }
+        for (const r of reqs) if (!r.got) {
+          r.spr.position.set(r.n.x, (r.n.y || GY1) + 5.3 + Math.abs(Math.sin(time * 3 + r.n.i)) * .5, r.n.z);
+          if (ev.carry > 0 && low && Math.hypot(r.n.x - player.x, r.n.z - player.z) < 3.6) deliver(r);
+        }
+        carrySpr.visible = ev.carry > 0; if (carrySpr.visible) carrySpr.position.set(player.x, player.y + ({ moto: 3.2, jeep: 3.7, heli: 4.2, boat: 4.6 }[getRide?.()] || 2.8) + Math.sin(time * 4) * .12, player.z);
+      },
+      target() {
+        if (ev.carry > 0) { let b = null, bd = 1e9; for (const r of reqs) if (!r.got) { const d = Math.hypot(r.n.x - player.x, r.n.z - player.z); if (d < bd) { bd = d; b = r; } } if (b) return { x: b.n.x, y: GY1 + 3, z: b.n.z, icon: '🍦' }; }
+        return { x: T.x, y: GY1 + 6, z: T.z, icon: '🍦' };
+      },
+      marks() { const o = [{ x: T.x, z: T.z, icon: '🍦', badge: '🚚', ring: '#ff8fb8' }]; if (ev.carry > 0) for (const r of reqs) if (!r.got) o.push({ x: r.n.x, z: r.n.z, icon: r.n.face, badge: '🍦', s: 70, ring: '#ff8fb8' }); return o; },
+      prog: () => ({ n: ev.n, total: 3, extra: ev.carry > 0 ? '🍦'.repeat(ev.carry) : '' }),
+      cleanup() { scene.remove(mesh); geo.dispose(); for (const s of [...kids, carrySpr, ...reqs.map(r => r.spr)]) dropSprite(s); },
+      debug: { truck: T, reqs, give() { ev.carry = 3 - ev.n; }, deliver: i => deliver(reqs[i ?? reqs.findIndex(r => !r.got)]) },
+    });
+    return ev;
+  };
+
+  // ======================================================================== planificador ========================================================================
+  function start(id) {
+    if (E || dead) return false; const def = EVENTS.find(e => e.id === id); if (!def) return false;
+    const ev = BUILD[id](); E = { def, ev, t: 0, dur: rnd(120, 240), lingerT: 0 }; lastId = id; chipKey = '';
+    chip.style.display = 'flex'; banner(def); sfx('event'); life.quietT = 0; life.hideArrow = true; paintChip(def, 0, ev.prog().total, ''); return true;
+  }
+  function stop(quiet = true) {
+    if (!E) return; E.ev.cleanup(); E = null; chip.style.display = 'none'; arrow.hide(); life.hideArrow = false; nextT = rnd(180, 300); life.quietT = 0; if (!quiet) sfx('tap');
+  }
+  function update(dt, time, busy) {
+    time0 = time; if (busy || dead) return;
+    const tdt = dt * life.timeScale;
+    if (E) {
+      E.t += tdt; E.ev.update(dt, time); const p = E.ev.prog(); paintChip(E.def, p.n, p.total, p.extra);
+      aim(E.ev.done ? null : E.ev.target());
+      if (E.ev.done) { E.lingerT += dt; if (E.lingerT > 3.5) stop(); } else if (E.t > E.dur) stop(false);
+      return;
+    }
+    nextT -= tdt;
+    if (nextT <= 0 || (life.quietT >= 240 && !life.busy)) {
+      if (life.busy) { nextT = 20; return; } // con una misión en marcha, se espera
+      start(pick(EVENTS.filter(e => e.id !== lastId)).id);
+    }
+  }
+  const api = {
+    update, start, stop, EVENTS,
+    marks: () => (E ? E.ev.marks() : []),
+    get active() { return !!E; },
+    get state() { return E ? { id: E.def.id, t: +E.t.toFixed(1), dur: +E.dur.toFixed(0), n: E.ev.prog().n, total: E.ev.prog().total, done: E.ev.done, carry: E.ev.carry } : null; },
+    get ev() { return E?.ev || null; },
+    get nextT() { return nextT; }, set nextT(v) { nextT = v; },
+    dispose() {
+      dead = true; if (E) { E.ev.cleanup(); E = null; } anims.forEach(a => a.cancel()); nodes.forEach(n => n.remove()); arrow.remove();
+      for (const s of [...sprites]) dropSprite(s); for (const m of spriteMats.values()) m.dispose(); for (const t of texCache.values()) t.dispose();
+      ringG.dispose(); colG.dispose(); ringM.dispose(); colM.dispose(); life.hideArrow = false;
+    },
+  };
+  return api;
+}

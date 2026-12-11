@@ -127,6 +127,9 @@ const RACE = {
   help:   [['triangle', 523, 523, .12, .6, 0], ['triangle', 659, 659, .12, .6, .12], ['triangle', 784, 784, .25, .6, .24]],
   meow:   [['triangle', 520, 820, .16, .6, 0], ['triangle', 820, 430, .3, .6, .14]],       // maullido
   coin:   [['square', 1318, 1318, .07, .25, 0], ['square', 1760, 1760, .2, .25, .07]],  // moneda
+  quack:  [['sawtooth', 460, 300, .09, .35, 0], ['sawtooth', 430, 280, .11, .35, .13]],   // cuá cuá
+  event:  [['triangle', 523, 523, .1, .6, 0], ['triangle', 659, 659, .1, .6, .1], ['triangle', 784, 784, .1, .6, .2], ['triangle', 1047, 1047, .1, .6, .3], ['triangle', 784, 784, .1, .5, .4], ['triangle', 1047, 1047, .3, .7, .5]], // aviso alegre de evento
+  jingle: [['sine', 659, 659, .22, .3, 0], ['sine', 784, 784, .22, .3, .26], ['sine', 880, 880, .22, .3, .52], ['sine', 784, 784, .4, .3, .78]], // musiquita del camión de helados
   fanfare:[['triangle', 523, 523, .16, .8, 0], ['triangle', 659, 659, .16, .8, .16], ['triangle', 784, 784, .16, .8, .32], ['triangle', 1047, 1047, .5, .9, .48], ['sine', 1319, 1319, .5, .5, .5], ['sine', 784, 784, .6, .4, .48]],
 };
 function synth(steps) {
