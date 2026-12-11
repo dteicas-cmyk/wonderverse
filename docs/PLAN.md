@@ -133,3 +133,22 @@ Minijuegos: casetas en la ciudad, partidas de 1-2 min, nunca se pierde nada.
 | A-9c | Mapa grande y vehículos (Diego 2026-12-11): botón 🗺️ con el mapa de la ciudad y alrededores, dónde está Ian, dónde ha dejado cada vehículo y las misiones; al salir y volver a entrar al juego los vehículos aparecen siempre en su garaje (se hace YA el 2026-12-11) | S | ✅ 2026-12-11
 | A-10 | La casa: muebles, puertas que se abren, ventanas | S |
 | A-11 | Repaso final con el modelo potente: rendimiento en iPad, pruebas, arreglos | O |
+
+> **2026-12-11 (tarde):** Diego pide que la ciudad tenga "vida" (ver docs/CIUDAD-VIVA.md, regla principal y catálogo). Las filas A-4..A-11 que quedan se REORDENAN en el plan "Ciudad viva" (V-1..V-13). Hechas: A-1 (helicóptero), A-2 (bosque, lago, barca), A-3 (montañas, túnel tapado, carteles), A-9c (mapa y vehículos al garaje).
+
+# Plan "Ciudad viva" (Diego 2026-12-11)
+| Noche | Tarea | Modelo |
+|---|---|---|
+| V-1 | Motor de ciudad viva: vecinos por la ciudad (bots) con ❗ que piden ayuda con bocadillo de dibujos; micromisiones (llevar, buscar, recoger N cosas) con flecha y anillo; recompensa (⭐/🪙 + confeti) y contador visible; vigilante anti-aburrimiento (al acabar, otra cerca; 2 min sin nada → alguien pide ayuda); misiones en el mapa. 8+ micromisiones | S |
+| V-2 | Misiones de construir con fantasmas: vecino que espera en la puerta de casa; puente del río (troncos del bosque en jeep), caseta del perro, parada de autobús, zona de picnic. Regalos: bloques nuevos, herramientas | S |
+| V-3 | Eventos de ciudad I: festival de globos, invasión de patitos, lluvia de regalos, camión de helados; tráfico sencillo que para si estás delante; en el mapa | S |
+| V-4 | ¡Defiende la ciudad!: virus graciosos + cañón de pelotas (también minijuego de derribar torres) | S |
+| V-5 | Rescates: gatito en tejado (helicóptero), globo enganchado, abuelito despistado conduciendo, camión de piedras volcado + excavadora (vehículo nuevo) | S |
+| V-6 | Coleccionables y álbum: estrellas escondidas, pegatinas, patitos, huevos sorpresa; tesoros enterrados | S |
+| V-7 | Progresión: insignias y rangos con dibujos; tienda con 🪙: sombreros, capas, trajes, colores; mascota que acompaña | S |
+| V-8 | Exploración: abrir el túnel picando, cueva secreta, cascada escondida, isla misteriosa, huellas de dinosaurio | S |
+| V-9 | Feria con minijuegos: tiro al blanco, globos desde la barca, bolos, pesca de premios, atrapa estrellas en helicóptero | S |
+| V-10 | Eventos por zonas (barrio, parque, playa, hospital, bomberos) comunes / poco comunes / raros; granja nueva | S |
+| V-11 | Oficios: repartidor de pizzas, autobús, tren turístico, jardinero, pescador, socorrista; kart y bici | S |
+| V-12 | La casa: muebles, puertas, ventanas | S |
+| V-13 | Repaso con el modelo potente | O |
