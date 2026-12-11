@@ -21,7 +21,7 @@ export const BRIDGE = { x: 100, z: -33, x0: 96, x1: 104 };     // sitio del futu
 export const CABIN = { x0: -94, x1: -86, z0: 96, z1: 104 };    // cabaña del bosque (puerta al este)
 export const LOGPILE = { x: -76, z: 16 };                      // claro de los troncos (misión A-4)
 const GY = 24, PITCH = 48, LAST = 200;
-const EXT_W = 70, EXT_N = 90, EXT_E = 0, EXT_S = 0;            // cuánto se estira la tierra antes de que empiece el mar de siempre (38 más allá)
+const EXT_W = 70, EXT_N = 90, EXT_E = 140, EXT_S = 0;            // cuánto se estira la tierra antes de que empiece el mar de siempre (38 más allá)
 const FOREST = { x0: -102, x1: -6, z0: -24, z1: 232 };
 // Caminos de tierra del bosque (poligonales) que salen de tres calles de la ciudad, y claros redondos [x, z, radio].
 const PATHS = [
@@ -34,10 +34,21 @@ const CLEARS = [[-86, 100, 12], [-76, 16, 9], [-70, 195, 9]];
 const RIVER = [[150, -64], [138, -60], [126, -52], [114, -41], [106, -35], [100, -33], [94, -33], [86, -35], [70, -38], [56, -37], [42, -31], [28, -29], [14, -33], [0, -41], [-14, -47], [-30, -46], [-46, -41], [-62, -39], [-78, -43], [-94, -50], [-110, -54], [-132, -56]];
 const ROADS_N = [[100, -26], [196, -29]]; // carreteras que salen al norte: [x del centro, z donde acaban]
 const AIR = 0;
+// Montañas (Noche A-3, el mundo crece 140 hacia el este): [x, z, radio, altura sobre el suelo]. El mundo mide 64 de alto: la más alta llega a y=54.
+const MT = [[318, 20, 50, 30], [322, 150, 54, 22], [342, 92, 30, 26]]; // 0 nevada, 1 del mirador, 2 del túnel
+export const MIRADOR = { x: 322, z: 150, y: 41 };                        // plataforma de madera en la cima de la montaña 1
+const SNOW_Y = 46;
+const ROAD_E = { z: 148, x1: 262 };                                        // carretera de asfalto: la calle z 144..152 sigue al este hasta el cruce de las montañas
+// Caminos de tierra de 5 de ancho: el zigzag al mirador (sube) y el del túnel y el del lago (llanos). Cada punto [x, z].
+const ZIG = [[262, 148], [284, 150], [294, 172], [304, 132], [316, 162], [322, 150]];
+const TRACKS = [[[262, 148], [262, 106], [286, 100], [308, 93]], [[200, -26], [240, -24], [268, -12], [282, 6]]];
+export const TUNNEL = { z: 92 };                                           // el túnel va de oeste a este por z 89..95 (la entrada oeste está tapada con piedra); x0/x1 se calculan al generar
+// Carteles (Noche A-3): [x, z, eje de la normal, icono]. Poste de troncos con un panel de bloques de 9x9 con un dibujo.
+export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 157, 'x', 'mount'], [256, 112, 'x', 'mount'], [188, -8, 'z', 'lake'], [-6, 92, 'x', 'tree'], [-6, 44, 'x', 'tree'], [-6, 140, 'x', 'tree'], [208, -33, 'z', 'mount'], [276, -3, 'x', 'lake']];
 // Camino de tierra de la colina (puntos de una poligonal) y cumbre
 const HILL = { x: 250, z: 56, r: 56, peak: 17 };
 // Rampas [x, z, dir, escalones, ancho] (ver ramp() dentro del generador): dos en la colina (al este) y una en el prado, al este de la ciudad.
-const RAMPS = [[238, 56, 1, 3, 5], [228, 76, 2, 3, 5], [218, 130, 0, 3, 5]];
+const RAMPS = [[238, 56, 1, 3, 5], [228, 76, 2, 3, 5], [218, 130, 0, 3, 5], [244, 172, 0, 3, 5], [272, 190, 0, 4, 5]]; // las dos últimas (A-3): prado del sureste, al lado de la carretera de las montañas
 const PATH = [[201, 52], [212, 52], [222, 44], [232, 38], [246, 40], [256, 48], [262, 58], [256, 66], [248, 62], [250, 56]];
 
 export function createCityGen(seed = 2) {
@@ -98,7 +109,27 @@ export function createCityGen(seed = 2) {
   const flat = (h, w) => (w >= .999 ? GY : w <= 0 ? h : h + (GY - h) * w); // acerca la altura al suelo de la ciudad (w 0..1)
   const fw = (v, full, span) => sm(clamp(1 - (v - full) / span, 0, 1)); // peso 1 hasta `full` y baja a 0 en `span` más
 
-  // ---- terreno: altura y tipo de superficie (0 hierba, 1 arena, 2 piedra, 3 tierra de camino) ----
+  // ---- montañas y caminos del este (Noche A-3) ----
+  let MA = 0, TH = GY;
+  function mtn(x, z) { // altura que suman las montañas en (x, z) (guardada en MA; las cimas se funden con el máximo)
+    MA = 0; if (x < 268 || x > 380 || z < -32 || z > 206) return;
+    for (let i = 0; i < MT.length; i++) {
+      const m = MT[i], dx = x - m[0], dz = z - m[1], r2 = dx * dx + dz * dz; if (r2 >= m[2] * m[2]) continue;
+      const t = 1 - Math.sqrt(r2) / m[2], v = m[3] * (.5 * sm(t) + .5 * Math.pow(t, 1.4)) + (noise(x / 8, z / 8, s + 41) - .5) * 4.5 * sm(clamp(t * 3, 0, 1));
+      if (v > MA) MA = v;
+    }
+  }
+  const ZH = (() => { const a = [GY, GY]; let len = [0, 22]; for (let i = 2; i < ZIG.length; i++) len.push(len[i - 1] + Math.hypot(ZIG[i][0] - ZIG[i - 1][0], ZIG[i][1] - ZIG[i - 1][1])); for (let i = 2; i < ZIG.length; i++) a.push(GY + (MIRADOR.y - GY) * (len[i] - 22) / (len[len.length - 1] - 22)); return a; })();
+  function trackD(x, z) { // distancia al camino de tierra más cercano del este; su altura objetivo queda en TH
+    if (x < 196 || x > 330 || z < -34 || z > 192) return 99;
+    let m = 99; TH = GY;
+    for (let i = 0; i < ZIG.length - 1; i++) { const a = ZIG[i], b = ZIG[i + 1], ex = b[0] - a[0], ez = b[1] - a[1], u = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez), 0, 1), q = Math.hypot(x - a[0] - ex * u, z - a[1] - ez * u); if (q < m) { m = q; TH = ZH[i] + (ZH[i + 1] - ZH[i]) * u; } }
+    for (const P of TRACKS) for (let i = 0; i < P.length - 1; i++) { const q = segD(x, z, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (q < m) { m = q; TH = GY; } }
+    return m;
+  }
+  const roadED = (x, z) => (x < 196 || x > 270 || z < 138 || z > 158 ? 99 : Math.hypot(Math.max(Math.abs(z - ROAD_E.z) - 4.5, 0), Math.max(x - ROAD_E.x1, 0))); // carretera de asfalto hacia las montañas (9 de ancho)
+
+  // ---- terreno: altura y tipo de superficie (0 hierba, 1 arena, 2 piedra, 3 tierra de camino, 4 nieve) ----
   let K = 0, DIST = 0;
   function col(x, z) {
     const d = Math.max(-x, x - LAST, -z, z - LAST, 0); DIST = d;
@@ -109,6 +140,14 @@ export function createCityGen(seed = 2) {
       const f = d < 5 ? 0 : Math.min(1, (d - 5) / 8);
       h += (noise(x / 22, z / 22, s) * 4 - .3) * f;
       if (dd > 38) h -= Math.min(12, (dd - 38) * .5) * (1 - clamp(hillT * 2.5, 0, 1)); // más allá de la tierra, el terreno baja al mar
+    }
+    MA = 0;
+    if (x > LAST) { // montañas, camino en zigzag, carretera y plataforma del mirador (Noche A-3)
+      mtn(x, z); if (MA > 0) h += MA;
+      const td = trackD(x, z), rd = roadED(x, z), dm = Math.hypot(x - MIRADOR.x, z - MIRADOR.z);
+      if (td < 90) { const w = fw(td, 3.5, 4); h += (TH - h) * w; if (td <= 3.5) dirt = true; }
+      if (rd < 90) h = flat(h, fw(rd, 1, 6));
+      if (dm < 12) h += (MIRADOR.y - h) * fw(dm, 7, 4);
     }
     let hillAdd = 0;
     if (hillT > 0) { hillAdd = HILL.peak * sm(hillT) + noise(x / 9, z / 9, s + 5) * 1.6 * hillT; h += hillAdd; }
@@ -136,6 +175,8 @@ export function createCityGen(seed = 2) {
     if (h < GY || shore) k = 1;
     else if (dd > 34 && h <= GY + 1) k = 1;
     if (hillAdd > 14.5) k = 2;
+    if (MA > 0 && h > GY + 7 + (noise(x / 5, z / 5, s + 43) - .5) * 5) k = 2;   // laderas altas: piedra
+    if (MA > 0 && h >= SNOW_Y + (noise(x / 6, z / 6, s + 44) - .5) * 3) k = 4;   // cumbre: nieve
     if (dirt && h >= GY) k = 3;
     if (hillT > 0) { // caminos de tierra
       for (let i = 0; i < PATH.length - 1; i++) {
@@ -193,6 +234,8 @@ export function createCityGen(seed = 2) {
     if (x >= 86 && x <= 114 && z >= -50 && z <= -16) return true;            // puente del río
     if (x >= 186 && x <= 206 && z >= -58 && z <= -20) return true;            // muelle del lago
     if (pathD(x, z) < 6.5 || clearD(x, z) < 4 || roadD(x, z) < 6) return true;
+    if (x > LAST && (trackD(x, z) < 7.5 || roadED(x, z) < 6 || Math.hypot(x - MIRADOR.x, z - MIRADOR.z) < 13)) return true;
+    if (x > 300 && x < 350 && z > 84 && z < 100) return true; // el túnel y su entrada
     return false;
   }
 
@@ -477,16 +520,78 @@ export function createCityGen(seed = 2) {
   for (const [x0, z0, x1, z1, fn] of [[CABIN.x0 - 3, CABIN.z0 - 3, CABIN.x1 + 14, CABIN.z1 + 12, cabin], [LOGPILE.x - 8, LOGPILE.z - 7, LOGPILE.x + 8, LOGPILE.z + 7, logpile], [190, -56, 202, -28, lakePier], [196, -78, 204, -68, lakeIsland], [BRIDGE.x0 - 4, BRIDGE.z - 9, BRIDGE.x1 + 4, BRIDGE.z + 9, bridgeSite]]) add(x0, z0, x1, z1, fn, true);
   add(88, 166, 112, 199, pier); add(HILL.x - 3, HILL.z - 3, HILL.x + 3, HILL.z + 3, summit);
 
+  // ---- mirador (A-3): plataforma de tablones en la cima de la montaña 1, con barandilla (la entrada da al sur, donde llega el camino), bandera y bancos ----
+  function mirador() {
+    const { x: mx, z: mz, y } = MIRADOR;
+    box(mx - 4, y, mz - 4, mx + 4, y, mz + 4, B.PLANK);
+    for (let a = -4; a <= 4; a++) for (const [px, pz] of [[mx + a, mz - 4], [mx + a, mz + 4], [mx - 4, mz + a], [mx + 4, mz + a]]) {
+      if (pz === mz + 4 && Math.abs(px - mx) <= 1) continue; // entrada de 3 de ancho
+      put(px, y + 1, pz, (a & 1) ? B.PLANK : B.LOG);
+      if (Math.abs(a) === 4 || a === 0) put(px, y + 2, pz, B.LOG);
+    }
+    box(mx, y + 1, mz - 2, mx, y + 6, mz - 2, B.LOG); box(mx + 1, y + 5, mz - 2, mx + 3, y + 6, mz - 2, B.LANA_ROJA); // bandera
+    box(mx - 3, y + 1, mz - 3, mx - 2, y + 1, mz - 3, B.PLANK); box(mx + 2, y + 1, mz - 3, mx + 3, y + 1, mz - 3, B.PLANK); // bancos
+    put(mx - 4, y + 3, mz - 4, B.FAROL); put(mx + 4, y + 3, mz - 4, B.FAROL);
+  }
+  add(MIRADOR.x - 6, MIRADOR.z - 6, MIRADOR.x + 6, MIRADOR.z + 6, mirador, true);
+
+  // ---- túnel (A-3): atraviesa la montaña 2 de oeste a este por z 89..95. Se calcula dónde la montaña es lo bastante alta (techo) y se excava; la entrada oeste queda tapada con piedra y rocas ----
+  const TZ0 = TUNNEL.z - 3, TZ1 = TUNNEL.z + 3;
+  const TUN = (() => { let a = -1, b = -1; for (let x = 316; x < 380; x++) { let mn = 99; for (let z = TZ0; z <= TZ1; z++) mn = Math.min(mn, col(x, z)); if (mn >= 31) { if (a < 0) a = x; b = x; } } return { x0: a, x1: b }; })();
+  TUNNEL.x0 = TUN.x0; TUNNEL.x1 = TUN.x1; TUNNEL.plug = TUN.x0 + 2; TUNNEL.floor = GY;
+  function tunnel() {
+    const { x0, x1 } = TUN;
+    for (let x = x0 - 13; x <= x1; x++) {
+      if (x < X0 || x > X0 + 15) continue;
+      for (let z = TZ0; z <= TZ1; z++) {
+        if (z < Z0 || z > Z0 + 15) continue;
+        if (x < x0) { box(x, GY + 1, z, x, 52, z, AIR); put(x, GY, z, B.DIRT); continue; } // zanja de entrada
+        box(x, GY + 1, z, x, GY + 5, z, AIR); put(x, GY, z, B.ASFALTO);
+        if (at(x, 30, z) === AIR) put(x, 30, z, B.STONE);
+        if (at(x, 31, z) === AIR) put(x, 31, z, B.STONE);
+      }
+      if (x > x0 + 3 && x < x1 - 1 && (x - x0) % 8 === 5) for (let z = TZ0; z <= TZ1; z++) { // marcos de madera con luz
+        if (z < Z0 || z > Z0 + 15) continue;
+        put(x, GY + 5, z, z === TUNNEL.z ? B.LIGHT : B.PLANK);
+        if (z === TZ0 || z === TZ1) box(x, GY + 1, z, x, GY + 4, z, B.LOG);
+      }
+    }
+    for (let x = x0; x <= x0 + 2; x++) for (let z = TZ0; z <= TZ1; z++) box(x, GY, z, x, GY + 6, z, B.STONE); // el tapón
+    for (let x = x0 - 5; x < x0; x++) for (let z = TZ0; z <= TZ1; z++) { const hh = (hash(x, z, s + 61) * 3.2 | 0) * (x >= x0 - 3 ? 1 : .6) | 0; if (hh > 0 && x >= X0 && x <= X0 + 15 && z >= Z0 && z <= Z0 + 15) box(x, GY + 1, z, x, GY + hh, z, B.STONE); } // rocas apiladas delante
+  }
+  add(TUN.x0 - 14, TZ0 - 1, TUN.x1 + 1, TZ1 + 1, tunnel, true);
+
+  // ---- carteles (A-3): poste de troncos y un panel de 9x9 bloques con un dibujo (sin texto) ----
+  const ICONS = {
+    tree:  ['...G...', '..GGG..', '.GGGGG.', '..GGG..', '.GGGGG.', '...T...', '...T...'],
+    lake:  ['.......', '..BBB..', '.BBWBB.', 'BBBBBBB', '.BBBWB.', '..BBB..', '.......'],
+    mount: ['...W...', '..WWW..', '..SWS..', '.SSSSS.', '.SSSSS.', 'SSSSSSS', 'SSSSSSS'],
+    home:  ['...R...', '..RRR..', '.RRRRR.', 'RRRRRRR', '.WBWBW.', '.WWTWW.', '.WWTWW.'],
+  };
+  const ICOLOR = { '.': B.LANA_AMARILLA, G: B.LANA_VERDE, T: B.LOG, B: B.LANA_AZUL, W: B.LANA_BLANCA, S: B.STONE, R: B.LANA_ROJA };
+  function sign(cx, cz, axis, icon) {
+    const y = col(cx, cz), rows = ICONS[icon], along = axis === 'x';
+    box(cx, y + 1, cz, cx, y + 3, cz, B.LOG);
+    for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+      const edge = r < 0 || r > 6 || c < 0 || c > 6, id = edge ? B.LOG : ICOLOR[rows[r][c]], o = c - 3, yy = y + 11 - r - 1 + 1;
+      if (along) put(cx, yy, cz + o, id); else put(cx + o, yy, cz, id);
+    }
+  }
+  for (const [x, z, ax, ic] of SIGNS) add(x - 5, z - 5, x + 5, z + 5, () => sign(x, z, ax, ic), true);
+
   const spawn = { x: 112.5, y: GY + 1, z: 119.5, yaw: Math.PI / 2 }; // en la parcela, mirando a la calle (oeste)
   function fill(data, cx, cz) {
     D = data; X0 = cx << 4; Z0 = cz << 4;
     const inCity = X0 < LAST + 1 && Z0 < LAST + 1 && X0 + 15 >= 0 && Z0 + 15 >= 0;
     for (let lz = 0; lz < 16; lz++) for (let lx = 0; lx < 16; lx++) {
       const x = X0 + lx, z = Z0 + lz, i = lx | (lz << 4), h = col(x, z), d = DIST;
-      let k = K, id = k === 1 ? B.SAND : k === 2 ? B.STONE : k === 3 ? B.DIRT : B.GRASS;
+      let k = K, id = k === 1 ? B.SAND : k === 2 ? B.STONE : k === 3 ? B.DIRT : k === 4 ? B.NIEVE : B.GRASS;
       if (h === GY && d === 0) { // dentro de la ciudad: calles y aceras (y arena de la playa)
         const st = street(x, z);
         if (st) id = st; else if (z >= 161 && x >= 60 && x <= 141) id = B.SAND;
+      } else if (x > LAST && h === GY && k !== 1 && roadED(x, z) <= .01) { // carretera al este (a las montañas)
+        const a = z - 144;
+        id = a === 0 || a === 8 ? B.ACERA : a === 4 && (x & 3) < 2 ? B.LINEA : B.ASFALTO;
       } else if (z < 0 && h === GY && k !== 1 && roadD(x, z) <= .01) { // carreteras que salen al norte (al río y al lago)
         const a = x - (x < 150 ? 96 : 192);
         id = a === 0 || a === 8 ? B.ACERA : a === 4 && (z & 3) < 2 ? B.LINEA : B.ASFALTO;
@@ -494,7 +599,7 @@ export function createCityGen(seed = 2) {
       HC[i] = h; KC[i] = k;
       const sub = k === 1 ? B.SAND : B.DIRT, top = Math.max(0, h - 3);
       for (let y = 0; y < top; y++) data[i | (y << 8)] = B.STONE;
-      for (let y = top; y < h; y++) data[i | (y << 8)] = k === 2 ? B.STONE : sub;
+      for (let y = top; y < h; y++) data[i | (y << 8)] = k === 2 || k === 4 ? B.STONE : sub;
       data[i | (h << 8)] = id;
       for (let y = h + 1; y < GY; y++) data[i | (y << 8)] = B.WATER;
     }
@@ -513,12 +618,23 @@ export function createCityGen(seed = 2) {
         const r = hash(gx, gz, s + 7); if (r > .72) continue;
         const x = gx * 6 + (hash(gx, gz, s + 8) * 6 | 0), z = gz * 6 + (hash(gx, gz, s + 9) * 6 | 0);
         if (x >= -4 && x <= LAST + 4 && z >= -4 && z <= LAST + 4) continue; // dentro de la ciudad (y su orilla) no hay bosque
-        const h = col(x, z); if (K !== 0 || h < GY || h > 52 || DIST < 6) continue;
+        const h = col(x, z); if (K !== 0 || h < GY || h > 52 || DIST < 6 || MA > 0) continue; // las laderas de las montañas llevan sus propios pinos (abajo)
         if (x > LAST && Math.hypot(x - HILL.x, z - HILL.z) < 5) continue;
         if (reserved(x, z)) continue; // caminos, claros, carreteras, puente y muelle: sin árboles
         const dd = DIST, dense = dd < 40 ? 1 : .5; if (hash(gx, gz, s + 10) > dense) continue;
         if (x >= FOREST.x0 && x <= FOREST.x1 && z >= FOREST.z0 && z <= FOREST.z1) { forestTree(x, h, z, hash(gx, gz, s + 11), hash(gx, gz, s + 12)); continue; }
         tree(x, h, z, h > 30 ? 2 : r < .1 ? 1 : 0, hash(gx, gz, s + 11));
+      }
+      if (X0 + 18 > 262 && X0 - 3 < 380) { // pinos en las laderas de las montañas: una pieza por celda de 4x4
+        const ga = Math.floor((X0 - 3) / 4), gb = Math.floor((X0 + 18) / 4), za = Math.floor((Z0 - 3) / 4), zb = Math.floor((Z0 + 18) / 4);
+        for (let gz = za; gz <= zb; gz++) for (let gx = ga; gx <= gb; gx++) {
+          if (hash(gx, gz, s + 51) > .5) continue;
+          const x = gx * 4 + (hash(gx, gz, s + 52) * 4 | 0), z = gz * 4 + (hash(gx, gz, s + 53) * 4 | 0);
+          if (x < 262 || x > 380) continue;
+          const h = col(x, z); if (MA < .8 || (K !== 0 && K !== 2) || h < GY + 1 || h > GY + 19) continue;
+          if (reserved(x, z)) continue;
+          forestTree(x, h, z, .3 + hash(gx, gz, s + 54) * .24, hash(gx, gz, s + 55));
+        }
       }
       if (X0 < FOREST.x1 + 2 && X0 + 15 > FOREST.x0 - 2 && Z0 < FOREST.z1 + 2 && Z0 + 15 > FOREST.z0 - 2) { // sotobosque: matorrales, setitas y flores
         for (let lz = 0; lz < 16; lz++) for (let lx = 0; lx < 16; lx++) {

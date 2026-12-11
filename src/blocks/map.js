@@ -12,6 +12,7 @@ for (const [id, c] of Object.entries(BLOCK_COLOR)) COL[id] = hex3(c);
 const setC = (id, c) => { COL[id] = hex3(c); };
 setC(B.ASFALTO, 0x6b7078); setC(B.LINEA, 0xe9e9e9); setC(B.ACERA, 0xb3b5b8); setC(B.WATER, 0x4aa3e6);
 setC(B.GRASS, 0x7ccf55); setC(B.LEAVES, 0x2f7d32); setC(B.LOG, 0x4e3a22); setC(B.SAND, 0xf0dc9a);
+setC(B.NIEVE, 0xffffff); setC(B.STONE, 0x8a8f96); setC(B.DIRT, 0x9a6b3c);
 
 export function createMap({ host, world, bounds, plot, getState, onPick, sfx }) {
   const x0 = bounds.x0 - 5, z0 = bounds.z0 - 5, x1 = bounds.x1 + 5, z1 = bounds.z1 + 5;

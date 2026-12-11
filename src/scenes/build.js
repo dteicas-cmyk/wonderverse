@@ -294,7 +294,7 @@ export function mount(root, params = {}) {
     let mapBtn = null;
     if (mapUI) {
       mapBtn = el('button', { ariaLabel: 'Mapa', innerHTML: '<span style="font-size:62px;line-height:1;pointer-events:none">🗺️</span>' });
-      mapBtn.style.cssText = 'position:absolute;left:16px;top:588px;width:100px;height:100px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#e6f6d8,#a9dc8a);box-shadow:0 7px 0 #6aa84f,0 12px 18px rgba(0,0,0,.25)';
+      mapBtn.style.cssText = 'position:absolute;left:128px;top:478px;width:100px;height:100px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#e6f6d8,#a9dc8a);box-shadow:0 7px 0 #6aa84f,0 12px 18px rgba(0,0,0,.25)';
       host.append(mapBtn); press(mapBtn, () => mapUI.toggle());
     }
     const hotbar = garden ? { select() {}, dispose() {} } : createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id], { key: 'hot', gap: 900, soft: true }); });
