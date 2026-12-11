@@ -24,6 +24,7 @@ import { createAvatarUI } from '../blocks/avatarui.js';
 import { createMoto } from '../blocks/moto.js';
 import { createJeep } from '../blocks/jeep.js';
 import { createHeli } from '../blocks/heli.js';
+import { createBoat } from '../blocks/boat.js';
 
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
 const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
@@ -37,7 +38,7 @@ const hex = c => '#' + c.toString(16).padStart(6, '0');
 const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k));
 const BTN = 'position:absolute;right:50px;width:108px;height:108px;border-radius:50%;border:5px solid rgba(255,255,255,.88);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s';
 // Vista desde fuera: la cámara va detrás y un poco por encima del personaje, algo hacia un hombro (así la mira no tapa al personaje).
-const CAM_DIST = 4, CAM_MOTO = 6.2, CAM_JEEP = 7.4, CAM_HELI = 10.2, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
+const CAM_DIST = 4, CAM_MOTO = 6.2, CAM_JEEP = 7.4, CAM_HELI = 10.2, CAM_BOAT = 7.2, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
 const GY_PLOT = 28; // altura (y) del punto al que apunta la flecha de la parcela
 const CUBE = 'M32 8 54 20 54 44 32 56 10 44 10 20Z';
 
@@ -124,7 +125,7 @@ export function mount(root, params = {}) {
     // Vehículos (solo en la ciudad): moto (Noche C-2) y jeep (Noche C-3). Aparcados en el garaje; si se dejaron en otro sitio, ahí siguen
     // (save.build.moto / save.build.jeep). Solo se conduce uno a la vez (cur); riding = hay uno montado.
     const seatP = { x: 0, y: 0, z: 0 }, seatQ = { x: 0, y: 0, z: 0 };
-    const vehicles = [], vSpot = { moto: def.garage, jeep: def.garageJeep, heli: def.helipad };
+    const vehicles = [], vSpot = { moto: def.garage, jeep: def.garageJeep, heli: def.helipad, boat: def.boat };
     let cur = null;
     const addVehicle = (id, v, icon, grad, shadow) => {
       const o = { id, v, icon, grad, shadow, btn: null, badge: null, shown: false, passenger: false };
@@ -137,12 +138,13 @@ export function mount(root, params = {}) {
       if (wasRiding && !cur) { cur = o; riding = true; Object.assign(player, { x: v.x, y: v.y, z: v.z, vy: 0, yaw: v.yaw, pitch: -.3, stepOff: 0 }); avatar.snap(v.yaw); camIdle = 9; }
       return o;
     };
-    let moto = null, jeep = null, heli = null, motoO = null, jeepO = null, heliO = null, pax = null;
+    let moto = null, jeep = null, heli = null, boat = null, motoO = null, jeepO = null, heliO = null, boatO = null, pax = null;
     const heliIn = { up: false, down: false, kUp: false, kDown: false }; // botones y teclas de subir / bajar (⬆️ ⬇️)
     if (city0) {
       motoO = addVehicle('moto', moto = createMoto(world, { easy }), '🏍️', 'linear-gradient(#ffe2b8,#ffb066)', '#d98030');
       jeepO = addVehicle('jeep', jeep = createJeep(world, { easy }), '🚙', 'linear-gradient(#e3f5b8,#9cc95a)', '#5f8a2a');
       heliO = addVehicle('heli', heli = createHeli(world, { easy, ceil: def.heliCeil, bounds: def.heliBounds }), '🚁', 'linear-gradient(#ffd9d6,#ff8f86)', '#c9524a'); // helicóptero (Noche C-4): aparcado en el helipuerto de la parcela
+      boatO = addVehicle('boat', boat = createBoat(world, { easy, bounds: def.heliBounds }), '⛵', 'linear-gradient(#d4ecff,#79b8f2)', '#3b7fc0'); // barca (Noche A-2): amarrada al muelle del lago, solo navega sobre agua
       // Acompañante del jeep: un amiguito dibujado con el mismo muñeco (otros colores), sentado a la derecha.
       pax = createAvatar({ shirt: 4, hat: 3, hairC: 0x2b2b2b, skinC: 0xd9a273 }); scene.add(pax.root); pax.root.visible = jeepO.passenger;
     }
@@ -221,8 +223,8 @@ export function mount(root, params = {}) {
     }
     function dismountV() {
       if (!cur || !riding) return;
-      const v = cur.v, big = cur === jeepO || cur === heliO;
-      if (cur === heliO && !v.canExit) { sfx('try'); return; } // solo se baja del helicóptero posado en tierra o tejado
+      const v = cur.v, big = cur === jeepO || cur === heliO || cur === boatO;
+      if (v.canExit === false) { sfx('try'); return; } // solo se baja del helicóptero posado, o de la barca junto a tierra o muelle
       riding = false; cur = null; v.speed = 0;
       const s = Math.sin(v.yaw), c = Math.cos(v.yaw), my = v.y, rx = c, rz = -s, fx = -s, fz = -c, k = big ? 1.5 : 1;
       let spot = null;
@@ -238,7 +240,7 @@ export function mount(root, params = {}) {
     }
     const mountMoto = () => mountV(motoO), dismountMoto = dismountV, mountJeep = () => mountV(jeepO);
     for (const o of vehicles) {
-      o.btn = el('button', { ariaLabel: o.id === 'moto' ? 'Moto' : o.id === 'heli' ? 'Helicóptero' : 'Jeep', innerHTML: `<span style="font-size:68px;line-height:1;pointer-events:none">${o.icon}</span><span class="mb" style="position:absolute;right:2px;bottom:0;font-size:34px;line-height:1;pointer-events:none">⬆️</span>` });
+      o.btn = el('button', { ariaLabel: o.id === 'moto' ? 'Moto' : o.id === 'heli' ? 'Helicóptero' : o.id === 'boat' ? 'Barca' : 'Jeep', innerHTML: `<span style="font-size:68px;line-height:1;pointer-events:none">${o.icon}</span><span class="mb" style="position:absolute;right:2px;bottom:0;font-size:34px;line-height:1;pointer-events:none">⬆️</span>` });
       o.btn.style.cssText = BTN + `;bottom:448px;width:112px;height:112px;display:none;background:${o.grad};box-shadow:0 8px 0 ${o.shadow},0 12px 20px rgba(0,0,0,.25)`;
       o.badge = o.btn.querySelector('.mb'); host.append(o.btn);
       press(o.btn, () => (cur === o ? dismountV() : mountV(o)));
@@ -276,7 +278,7 @@ export function mount(root, params = {}) {
         if (!t || riding || t[3] !== e.pointerId || Math.hypot(e.clientX - t[0], e.clientY - t[1]) > 14 || performance.now() - t[2] > 450) return;
         const r = host.getBoundingClientRect();
         for (const o of vehicles) {
-          const v = o.v, big = o === jeepO || o === heliO;
+          const v = o.v, big = o === jeepO || o === heliO || o === boatO;
           if (Math.hypot(player.x - v.x, player.z - v.z) > (big ? 4 : 3.5) || Math.abs(player.y - v.y) > 2.5) continue;
           v3.set(v.x, v.y + (big ? .9 : .6), v.z).project(camera);
           if (v3.z < 1 && Math.hypot(r.left + (v3.x + 1) / 2 * r.width - e.clientX, r.top + (1 - v3.y) / 2 * r.height - e.clientY) < (big ? 130 : 95)) { mountV(o); break; }
@@ -341,7 +343,7 @@ export function mount(root, params = {}) {
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { worldId, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
@@ -372,7 +374,7 @@ export function mount(root, params = {}) {
           player.yaw += d * (1 - Math.exp(-(calm ? 1.6 : 3.5) * dt)); player.pitch += ((cur === heliO ? -.5 : -.3) - player.pitch) * (1 - Math.exp(-1.5 * dt));
         }
       }
-      camLen += ((riding ? (cur === heliO ? CAM_HELI : cur === jeepO ? CAM_JEEP : CAM_MOTO) : CAM_DIST) - camLen) * Math.min(1, dt * 3);
+      camLen += ((riding ? (cur === heliO ? CAM_HELI : cur === boatO ? CAM_BOAT : cur === jeepO ? CAM_JEEP : CAM_MOTO) : CAM_DIST) - camLen) * Math.min(1, dt * 3);
       const jump = controls.read(mv);
       if (fading || curtain) { mv.x = mv.y = 0; }
       world.ensureAround(player.x, player.z, 1); // el suelo alrededor siempre existe (aunque aún no se vea)
@@ -433,7 +435,8 @@ export function mount(root, params = {}) {
         const q = def.plot;
         if (curtain || Math.hypot(q.x - player.x, q.z - player.z) < 12) plotEdge.hide(); else { v3.set(q.x, GY_PLOT, q.z).project(camera); plotEdge.update(v3.x, v3.y, v3.z > 1); }
       }
-      for (const o of vehicles) { const v = o.v, show = cur === o || (!cur && !curtain && Math.hypot(player.x - v.x, player.z - v.z) < (o === jeepO || o === heliO ? 4.3 : 3) && Math.abs(player.y - v.y) < 2.5); if (show !== o.shown) { o.shown = show; o.btn.style.display = show ? 'flex' : 'none'; } }
+      for (const o of vehicles) { const v = o.v, show = cur === o || (!cur && !curtain && Math.hypot(player.x - v.x, player.z - v.z) < (o === jeepO || o === heliO || o === boatO ? 4.3 : 3) && Math.abs(player.y - v.y) < 2.5); if (show !== o.shown) { o.shown = show; o.btn.style.display = show ? 'flex' : 'none'; } }
+      if (boatO) boatO.btn.style.opacity = cur === boatO && !boat.canExit ? .5 : 1; // la barca solo deja bajar junto a tierra
       if (heliO) { // el botón de bajar del helicóptero se apaga mientras vuela (solo se baja posado); zumbido suave del rotor, más bajo cuanto más lejos
         heliO.btn.style.opacity = cur === heliO && !heli.canExit ? .5 : 1;
         rotorHum(curtain ? 0 : heli.level * Math.max(0, 1 - Math.hypot(player.x - heli.x, player.z - heli.z) / 45));

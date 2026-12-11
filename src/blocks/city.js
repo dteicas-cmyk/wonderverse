@@ -13,7 +13,26 @@ export const GARAGE = { x0: 121, z0: 108, x1: 128, z1: 114, x: 124.5, z: 111.5, 
 export const PLOT = { x0: 107, z0: 107, x1: 130, z1: 130 }; // parcela de Ian (24x24, incluidos los extremos)
 // Helipuertos (Noche C-4): centro (x, z) del círculo, y = bloque donde se pinta (el helicóptero se posa en y+1), r = radio. Parcela de Ian y tres tejados planos.
 export const HELIPADS = { plot: { x: 117, z: 125, y: 24, r: 4 }, shop: { x: 70, z: 33, y: 28, r: 3 }, fire: { x: 124, z: 30, y: 31, r: 4 }, gas: { x: 74, z: 138, y: 28, r: 3 } };
+// Alrededores (Noche A-2): el mundo crece hacia el oeste (bosque con caminos y cabaña) y el norte (lago grande con muelle, islita y un río
+// que pasa cerca de la ciudad). La ciudad (0..200) no cambia nada. El mar de antes sigue al sur; al este sigue la colina.
+export const LAKE = { x: 182, z: -64, rx: 40, rz: 30 };
+export const BOAT = { x: 192.8, y: 24, z: -46, yaw: 0 };       // barca amarrada al muelle del lago
+export const BRIDGE = { x: 100, z: -33, x0: 96, x1: 104 };     // sitio del futuro puente (misión A-4): el camino norte llega al río por aquí (orilla sur z -27, orilla norte z -39)
+export const CABIN = { x0: -94, x1: -86, z0: 96, z1: 104 };    // cabaña del bosque (puerta al este)
+export const LOGPILE = { x: -76, z: 16 };                      // claro de los troncos (misión A-4)
 const GY = 24, PITCH = 48, LAST = 200;
+const EXT_W = 70, EXT_N = 90, EXT_E = 0, EXT_S = 0;            // cuánto se estira la tierra antes de que empiece el mar de siempre (38 más allá)
+const FOREST = { x0: -102, x1: -6, z0: -24, z1: 232 };
+// Caminos de tierra del bosque (poligonales) que salen de tres calles de la ciudad, y claros redondos [x, z, radio].
+const PATHS = [
+  [[0, 100], [-12, 99], [-24, 103], [-36, 107], [-48, 104], [-60, 98], [-70, 96], [-78, 100], [-84, 100]],
+  [[0, 52], [-14, 50], [-26, 44], [-38, 36], [-50, 30], [-62, 24], [-72, 19]],
+  [[0, 148], [-14, 150], [-28, 158], [-40, 168], [-50, 182], [-62, 190], [-68, 194]],
+];
+const CLEARS = [[-86, 100, 12], [-76, 16, 9], [-70, 195, 9]];
+// Río: del lago hacia el oeste, por el norte de la ciudad, hasta el mar
+const RIVER = [[150, -64], [138, -60], [126, -52], [114, -41], [106, -35], [100, -33], [94, -33], [86, -35], [70, -38], [56, -37], [42, -31], [28, -29], [14, -33], [0, -41], [-14, -47], [-30, -46], [-46, -41], [-62, -39], [-78, -43], [-94, -50], [-110, -54], [-132, -56]];
+const ROADS_N = [[100, -26], [196, -29]]; // carreteras que salen al norte: [x del centro, z donde acaban]
 const AIR = 0;
 // Camino de tierra de la colina (puntos de una poligonal) y cumbre
 const HILL = { x: 250, z: 56, r: 56, peak: 17 };
@@ -50,27 +69,74 @@ export function createCityGen(seed = 2) {
     }
   }
 
+  // ---- alrededores (Noche A-2): distancias a caminos, claros, carreteras, lago y río (solo fuera de la ciudad) ----
+  const segD = (px, pz, ax, az, bx, bz) => { const ex = bx - ax, ez = bz - az, u = clamp(((px - ax) * ex + (pz - az) * ez) / (ex * ex + ez * ez), 0, 1); return Math.hypot(px - ax - ex * u, pz - az - ez * u); };
+  function pathD(x, z) { // distancia al camino de tierra más cercano
+    if (x > 4 || x < -104 || z < 10 || z > 205) return 99;
+    let m = 99;
+    for (const P of PATHS) for (let i = 0; i < P.length - 1; i++) { const q = segD(x, z, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (q < m) m = q; }
+    return m;
+  }
+  function clearD(x, z) { // distancia al borde del claro más cercano (negativa dentro)
+    if (x > 0 || x < -100) return 99; let m = 99;
+    for (const [cx, cz, r] of CLEARS) { const q = Math.hypot(x - cx, z - cz) - r; if (q < m) m = q; }
+    return m;
+  }
+  function roadD(x, z) { // distancia a las carreteras del norte (9 de ancho)
+    if (z > 0 || z < -40) return 99; let m = 99;
+    for (const [xc, ze] of ROADS_N) { const q = Math.hypot(Math.max(Math.abs(x - xc) - 4.5, 0), z < ze ? ze - z : 0); if (q < m) m = q; }
+    return m;
+  }
+  const lakeV = (x, z) => { const a = (x - LAKE.x) / LAKE.rx, b = (z - LAKE.z) / LAKE.rz; return a > 1.5 || a < -1.5 || b > 1.5 || b < -1.5 ? -9 : 1 - Math.hypot(a, b) + (noise(x / 10, z / 10, s + 21) - .5) * .3; }; // >0 dentro del lago
+  const ISL = { x: 200, z: -73, r: 5.8 };
+  let RV = 99, RW = 3;
+  function riverD(x, z) { // distancia al eje del río y su medio ancho aquí
+    if (z > -18 || z < -80 || x > 160 || x < -140) { RV = 99; return; }
+    let m = 99; for (let i = 0; i < RIVER.length - 1; i++) { const q = segD(x, z, RIVER[i][0], RIVER[i][1], RIVER[i + 1][0], RIVER[i + 1][1]); if (q < m) m = q; }
+    RV = m; RW = 4 + (noise(x / 8, z / 8, s + 31) - .5) * 1.2;
+  }
+  const flat = (h, w) => (w >= .999 ? GY : w <= 0 ? h : h + (GY - h) * w); // acerca la altura al suelo de la ciudad (w 0..1)
+  const fw = (v, full, span) => sm(clamp(1 - (v - full) / span, 0, 1)); // peso 1 hasta `full` y baja a 0 en `span` más
+
   // ---- terreno: altura y tipo de superficie (0 hierba, 1 arena, 2 piedra, 3 tierra de camino) ----
   let K = 0, DIST = 0;
   function col(x, z) {
     const d = Math.max(-x, x - LAST, -z, z - LAST, 0); DIST = d;
-    let h = GY, k = 0, hillT = 0;
+    const dd = Math.max(-x - EXT_W, x - LAST - EXT_E, -z - EXT_N, z - LAST - EXT_S, 0); // distancia al borde de la tierra (el mar empieza 38 más allá)
+    let h = GY, k = 0, hillT = 0, shore = false, dirt = false;
     if (x > LAST) { const r = Math.hypot(x - HILL.x, z - HILL.z); if (r < HILL.r) hillT = 1 - r / HILL.r; }
     if (d > 0) {
       const f = d < 5 ? 0 : Math.min(1, (d - 5) / 8);
       h += (noise(x / 22, z / 22, s) * 4 - .3) * f;
-      if (d > 38) h -= Math.min(12, (d - 38) * .5) * (1 - clamp(hillT * 2.5, 0, 1)); // más allá del bosque, el terreno baja al mar
+      if (dd > 38) h -= Math.min(12, (dd - 38) * .5) * (1 - clamp(hillT * 2.5, 0, 1)); // más allá de la tierra, el terreno baja al mar
     }
     let hillAdd = 0;
     if (hillT > 0) { hillAdd = HILL.peak * sm(hillT) + noise(x / 9, z / 9, s + 5) * 1.6 * hillT; h += hillAdd; }
+    if (d > 0 && dd < 40 && (x < 4 || z < 4)) { // bosque del oeste, lago y río del norte
+      const pd = pathD(x, z), cd = clearD(x, z), rd = roadD(x, z), L = lakeV(x, z); riverD(x, z);
+      let w = Math.max(pd < 90 ? fw(pd, 3, 5) : 0, cd < 90 ? fw(cd, 0, 5) : 0, rd < 90 ? fw(rd, 1, 6) : 0, L > -.6 ? sm(clamp((L + .6) / .4, 0, 1)) : 0, RV < 90 ? fw(RV, RW + 3, 5) : 0);
+      if (w > 0) h = flat(h, w);
+      if (pd <= 2.5) dirt = true;
+      if (L > -.16) { // lago: agua con fondo de 1 a 5 bloques y orilla de arena (altura 24 y 23)
+        if (L > .03) { h = Math.min(h, 23 - (1 + Math.floor(4 * sm(clamp(L * 2.4, 0, 1))))); shore = true; }
+        else { h = Math.min(h, L < -.05 ? GY : GY - 1); shore = true; }
+      }
+      if (RV < RW + 2.6) { // río: 1 a 3 bloques de agua, orilla de arena
+        const bank = RV < RW ? 23 - (1 + Math.floor(2 * sm(clamp((1 - RV / RW) * 1.6, 0, 1)))) : RV < RW + 1.2 ? GY - 1 : GY;
+        h = Math.min(h, bank); shore = true;
+      }
+      const di = Math.hypot(x - ISL.x, z - ISL.z); // islita del lago
+      if (di < ISL.r) { const hi = di < 3.4 ? GY : di < 4.6 ? GY - 1 : 21; if (hi > h) h = hi; if (hi >= GY - 1) { shore = di >= 2.2; } }
+    }
     if (z > 166 && x > 40 && x < 160) { // playa del sur: baja suave hasta el mar
       const fx = 1 - Math.max(60 - x, x - 141, 0) / 9;
       if (fx > 0) { const drop = fx * (z - 166) / 3.5; if (drop > 0) { h = Math.min(h, GY - drop); k = 1; } }
     }
     h = Math.max(12, Math.floor(h));
-    if (h < GY) k = 1;
-    else if (d > 34 && h <= GY + 1) k = 1;
+    if (h < GY || shore) k = 1;
+    else if (dd > 34 && h <= GY + 1) k = 1;
     if (hillAdd > 14.5) k = 2;
+    if (dirt && h >= GY) k = 3;
     if (hillT > 0) { // caminos de tierra
       for (let i = 0; i < PATH.length - 1; i++) {
         const ax = PATH[i][0], az = PATH[i][1], bx = PATH[i + 1][0] - ax, bz = PATH[i + 1][1] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1);
@@ -106,6 +172,28 @@ export function createCityGen(seed = 2) {
     box(x - 2, top - 1, z - 1, x + 2, top, z + 1, B.LEAVES); box(x - 1, top - 1, z - 2, x + 1, top, z + 2, B.LEAVES);
     box(x - 1, top + 1, z - 1, x + 1, top + 1, z + 1, B.LEAVES); box(x, top + 2, z, x, top + 2, z, B.LEAVES);
     box(x, y + 1, z, x, top, z, kind ? B.ABEDUL : B.LOG);
+  }
+
+  // ---- bosque del oeste (Noche A-2): árboles de varias formas (todos caben en 3 bloques de radio) ----
+  function ball(cx, cy, cz, r, sq, id) { // bola de bloques (sq > 1 la estira hacia arriba)
+    if (cx + r < X0 || cx - r > X0 + 15 || cz + r < Z0 || cz - r > Z0 + 15) return;
+    const ri = Math.ceil(r), r2 = r * r + .6;
+    for (let dy = -ri; dy <= ri; dy++) for (let dz = -ri; dz <= ri; dz++) for (let dx = -ri; dx <= ri; dx++) if (dx * dx + dz * dz + dy * dy * sq <= r2) put(cx + dx, cy + dy, cz + dz, id);
+  }
+  function forestTree(x, y, z, r, q) { // y = suelo
+    if (x < X0 - 3 || x > X0 + 18 || z < Z0 - 3 || z > Z0 + 18) return;
+    if (r < .3) { const th = 6 + (q * 2 | 0); ball(x, y + th, z, 3, 1.5, B.LEAVES); box(x, y + 1, z, x, y + th - 1, z, B.LOG); put(x, y + th, z, B.LOG); } // roble alto
+    else if (r < .55) { const th = 8 + (q * 4 | 0), t0 = y + 3; // pino alto en pisos
+      for (let i = 0; t0 + i <= y + th; i++) { const rad = Math.max(1, 3 - Math.floor(i * 3 / (th - 2))) - (i & 1 && i > 1 ? 1 : 0); ball(x, t0 + i, z, Math.max(rad, 0) + .2, 100, B.AGUJAS); }
+      put(x, y + th + 1, z, B.AGUJAS); box(x, y + 1, z, x, y + th, z, B.LOG); }
+    else if (r < .8) { ball(x, y + 4, z, 2.4, 1, B.LEAVES); box(x, y + 1, z, x, y + 3, z, B.LOG); } // árbol redondo
+    else { const th = 6 + (q * 2 | 0); ball(x, y + th, z, 2, 1.8, B.LEAVES); box(x, y + 1, z, x, y + th, z, B.ABEDUL); } // abedul esbelto
+  }
+  function reserved(x, z) { // sitios sin árboles
+    if (x >= 86 && x <= 114 && z >= -50 && z <= -16) return true;            // puente del río
+    if (x >= 186 && x <= 206 && z >= -58 && z <= -20) return true;            // muelle del lago
+    if (pathD(x, z) < 6.5 || clearD(x, z) < 4 || roadD(x, z) < 6) return true;
+    return false;
   }
 
   // ---- edificios ----
@@ -338,6 +426,55 @@ export function createCityGen(seed = 2) {
     }
   });
   for (const r of RAMPS) addRamp(...r); // rampas de salto del jeep: en la colina y en el prado
+  function cabin() { // cabaña de madera del bosque: troncos, tejado de tejas, puerta al este, chimenea, cama y mesa; con un porche
+    const { x0, x1, z0, z1 } = CABIN, dz = (z0 + z1) >> 1, zm = dz;
+    box(x0, GY, z0, x1, GY, z1, B.PLANK);
+    box(x0, 25, z0, x1, 28, z0, B.PLANK); box(x0, 25, z1, x1, 28, z1, B.PLANK); box(x0, 25, z0, x0, 28, z1, B.PLANK); box(x1, 25, z0, x1, 28, z1, B.PLANK);
+    box(x0, 25, z0, x1, 25, z0, B.LOG); box(x0, 25, z1, x1, 25, z1, B.LOG); box(x0, 25, z0, x0, 25, z1, B.LOG); box(x1, 25, z0, x1, 25, z1, B.LOG);
+    for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) box(cx, 25, cz, cx, 28, cz, B.LOG);
+    box(x1, 25, dz - 1, x1, 27, dz, AIR);                                  // puerta de 2x3 al este
+    for (const wz of [z0 + 2, z1 - 2]) box(x1, 26, wz, x1, 27, wz, B.GLASS);
+    box(x0, 26, zm, x0, 27, zm, B.GLASS); box((x0 + x1) >> 1, 26, z0, ((x0 + x1) >> 1) + 1, 27, z0, B.GLASS); box((x0 + x1) >> 1, 26, z1, ((x0 + x1) >> 1) + 1, 27, z1, B.GLASS);
+    for (let k = 0; ; k++) { const xa = x0 - 1 + k, xb = x1 + 1 - k; if (xa > xb) break; box(xa, 29 + k, z0 - 1, xb, 29 + k, z1 + 1, k & 1 ? B.TEJADO : B.TEJADO); }
+    box(x0 + 2, 29, z1 - 2, x0 + 2, 35, z1 - 2, B.BRICK); put(x0 + 2, 36, z1 - 2, B.STONE); // chimenea
+    box(x0 + 1, 25, z1 - 2, x0 + 1, 26, z1 - 1, B.STONE); put(x0 + 1, 25, z1 - 1, B.LANA_NARANJA); // hogar
+    put(x0 + 4, 28, zm, B.LIGHT);
+    box(x0 + 1, 25, z0 + 1, x0 + 1, 25, z0 + 2, B.LANA_ROJA); box(x0 + 2, 25, z0 + 1, x0 + 2, 25, z0 + 2, B.LANA_BLANCA); // cama
+    box(x1 - 2, 25, z0 + 1, x1 - 1, 25, z0 + 1, B.PLANK); put(x1 - 2, 25, z0 + 2, B.LOG);                           // mesa y taburete
+    box(x1 + 1, GY, dz - 3, x1 + 3, GY, dz + 2, B.PLANK);                    // porche
+    for (const zz of [dz - 3, dz + 2]) { box(x1 + 3, 25, zz, x1 + 3, 26, zz, B.LOG); }
+    put(x1 + 3, 27, dz - 3, B.FAROL); put(x1 + 3, 27, dz + 2, B.FAROL);
+    // hoguera con troncos para sentarse, en el claro
+    const fx = CABIN.x1 + 9, fz = dz + 7;
+    box(fx - 1, GY, fz - 1, fx + 1, GY, fz + 1, B.STONE); put(fx, GY, fz, B.LANA_NARANJA); put(fx, 25, fz, B.FAROL);
+    for (const [bx, bz] of [[fx - 3, fz], [fx + 3, fz], [fx, fz - 3], [fx, fz + 3]]) put(bx, 25, bz, B.LOG);
+  }
+  function logpile() { // claro de los troncos: pila de troncos tumbados y tocones (para la misión del puente)
+    const { x, z } = LOGPILE;
+    for (let i = 0; i < 4; i++) box(x - 2, 25, z - 2 + i * 2, x + 2, 25, z - 2 + i * 2, B.LOG);
+    for (let i = 0; i < 3; i++) box(x - 2, 26, z - 1 + i * 2, x + 2, 26, z - 1 + i * 2, B.LOG);
+    for (let i = 0; i < 2; i++) box(x - 2, 27, z + i * 2, x + 2, 27, z + i * 2, B.LOG);
+    box(x - 3, 25, z - 3, x - 3, 28, z - 3, B.LOG); box(x + 3, 25, z - 3, x + 3, 28, z - 3, B.LOG); // postes
+    for (const [bx, bz] of [[x + 6, z + 3], [x - 6, z + 5], [x + 5, z - 5]]) { put(bx, 25, bz, B.LOG); put(bx, 25, bz + 1, B.LOG); }
+  }
+  function lakePier() { // muelle de madera del lago (3 de ancho, de la orilla hacia el norte) con farolas, y la barca amarrada a su lado
+    const px = 196, z0 = -52, z1 = -30;
+    box(px - 1, GY, z0, px + 1, GY, z1, B.PLANK); box(px - 2, GY, z0 - 1, px + 2, GY, z0, B.PLANK);
+    for (let z = z0; z <= z1; z += 4) for (const x of [px - 1, px + 1]) box(x, 12, z, x, 23, z, B.LOG);
+    for (const x of [px - 2, px + 2]) box(x, 12, z0 - 1, x, 23, z0 - 1, B.LOG);
+    for (let z = z0 + 2; z <= z1 - 2; z += 4) for (const x of [px - 1, px + 1]) { put(x, 25, z, B.LOG); if (((z - z0) >> 2) % 2 === 0) { put(x, 26, z, B.LOG); put(x, 27, z, B.FAROL); } }
+    for (const x of [px - 2, px + 2]) box(x, 25, z0 - 1, x, 26, z0 - 1, B.LOG);
+  }
+  function lakeIsland() { // un árbol en la islita
+    const y = GY, x = Math.round(ISL.x), z = Math.round(ISL.z);
+    ball(x, y + 6, z, 3, 1.5, B.LEAVES); box(x, y + 1, z, x, y + 6, z, B.LOG);
+    put(x + 2, y + 1, z + 1, B.FLOWER); put(x - 2, y + 1, z, B.FLOWER2);
+  }
+  function bridgeSite() { // el sitio del puente: a cada lado del río, dos postes con punta amarilla; sin puente
+    for (const z of [BRIDGE.z - 7, BRIDGE.z + 7]) for (const x of [BRIDGE.x0 + 1, BRIDGE.x1 - 1]) { let y = col(x, z); box(x, y + 1, z, x, y + 3, z, B.LOG); put(x, y + 4, z, B.LANA_AMARILLA); }
+    for (const x of [BRIDGE.x0 - 2, BRIDGE.x1 + 2]) for (const dz of [-6, 6]) { const z = BRIDGE.z + dz, y = col(x, z); if (K === 1) put(x, y + 1, z, B.PLANK); }
+  }
+  for (const [x0, z0, x1, z1, fn] of [[CABIN.x0 - 3, CABIN.z0 - 3, CABIN.x1 + 14, CABIN.z1 + 12, cabin], [LOGPILE.x - 8, LOGPILE.z - 7, LOGPILE.x + 8, LOGPILE.z + 7, logpile], [190, -56, 202, -28, lakePier], [196, -78, 204, -68, lakeIsland], [BRIDGE.x0 - 4, BRIDGE.z - 9, BRIDGE.x1 + 4, BRIDGE.z + 9, bridgeSite]]) add(x0, z0, x1, z1, fn, true);
   add(88, 166, 112, 199, pier); add(HILL.x - 3, HILL.z - 3, HILL.x + 3, HILL.z + 3, summit);
 
   const spawn = { x: 112.5, y: GY + 1, z: 119.5, yaw: Math.PI / 2 }; // en la parcela, mirando a la calle (oeste)
@@ -350,6 +487,9 @@ export function createCityGen(seed = 2) {
       if (h === GY && d === 0) { // dentro de la ciudad: calles y aceras (y arena de la playa)
         const st = street(x, z);
         if (st) id = st; else if (z >= 161 && x >= 60 && x <= 141) id = B.SAND;
+      } else if (z < 0 && h === GY && k !== 1 && roadD(x, z) <= .01) { // carreteras que salen al norte (al río y al lago)
+        const a = x - (x < 150 ? 96 : 192);
+        id = a === 0 || a === 8 ? B.ACERA : a === 4 && (z & 3) < 2 ? B.LINEA : B.ASFALTO;
       }
       HC[i] = h; KC[i] = k;
       const sub = k === 1 ? B.SAND : B.DIRT, top = Math.max(0, h - 3);
@@ -375,8 +515,18 @@ export function createCityGen(seed = 2) {
         if (x >= -4 && x <= LAST + 4 && z >= -4 && z <= LAST + 4) continue; // dentro de la ciudad (y su orilla) no hay bosque
         const h = col(x, z); if (K !== 0 || h < GY || h > 52 || DIST < 6) continue;
         if (x > LAST && Math.hypot(x - HILL.x, z - HILL.z) < 5) continue;
+        if (reserved(x, z)) continue; // caminos, claros, carreteras, puente y muelle: sin árboles
         const dd = DIST, dense = dd < 40 ? 1 : .5; if (hash(gx, gz, s + 10) > dense) continue;
+        if (x >= FOREST.x0 && x <= FOREST.x1 && z >= FOREST.z0 && z <= FOREST.z1) { forestTree(x, h, z, hash(gx, gz, s + 11), hash(gx, gz, s + 12)); continue; }
         tree(x, h, z, h > 30 ? 2 : r < .1 ? 1 : 0, hash(gx, gz, s + 11));
+      }
+      if (X0 < FOREST.x1 + 2 && X0 + 15 > FOREST.x0 - 2 && Z0 < FOREST.z1 + 2 && Z0 + 15 > FOREST.z0 - 2) { // sotobosque: matorrales, setitas y flores
+        for (let lz = 0; lz < 16; lz++) for (let lx = 0; lx < 16; lx++) {
+          const x = X0 + lx, z = Z0 + lz, i = lx | (lz << 4);
+          if (x < FOREST.x0 || x > FOREST.x1 || z < FOREST.z0 || z > FOREST.z1 || KC[i] !== 0 || HC[i] < GY) continue;
+          const r = rnd(x, z, 120); if (r > .06 || D[i | ((HC[i] + 1) << 8)] !== AIR) continue;
+          D[i | ((HC[i] + 1) << 8)] = r < .025 ? B.MATORRAL : r < .037 ? B.SETITA : r < .048 ? B.FLOWER : B.FLOWER2;
+        }
       }
     }
     for (const it of items) if (it.out && it.xb >= X0 && it.xa <= X0 + 15 && it.zb >= Z0 && it.za <= Z0 + 15) it.fn(); // rampas de salto: al final, para que los árboles no las tapen
