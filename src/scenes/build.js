@@ -26,6 +26,7 @@ import { createJeep } from '../blocks/jeep.js';
 import { createHeli } from '../blocks/heli.js';
 import { createBoat } from '../blocks/boat.js';
 import { createMap } from '../blocks/map.js';
+import { createLife } from '../blocks/life.js';
 
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
 const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
@@ -286,10 +287,12 @@ export function mount(root, params = {}) {
       });
     }
     const plotEdge = city ? edgeArrow(host, { icon: '🏠' }) : null, v3 = new THREE.Vector3();
+    // Ciudad viva (V-1): vecinos con ❗, micromisiones, monedas y vigilante anti-aburrimiento (solo en la ciudad).
+    const life = city0 ? createLife({ scene, world, camera, player, host, save, say, sfx, parts, easy, getRide: () => (riding ? cur?.id : null), firstPerson: () => !view3 }) : null;
     // Mapa (A-9c): botón 🗺️ grande abajo en la columna izquierda; tocar un vehículo en el mapa pone una flecha guía hacia él.
     let guide = null, guideO = null;
     const mapUI = city ? createMap({ host, world, bounds: def.heliBounds, plot: def.plot, sfx,
-      getState: () => ({ player: { x: player.x, z: player.z, yaw: player.yaw }, vehicles: vehicles.map(o => ({ id: o.id, icon: o.icon, x: o.v.x, z: o.v.z })) }),
+      getState: () => ({ player: { x: player.x, z: player.z, yaw: player.yaw }, vehicles: vehicles.map(o => ({ id: o.id, icon: o.icon, x: o.v.x, z: o.v.z })), marks: life?.marks() || [] }),
       onPick: id => { guideO = vehicles.find(o => o.id === id) || null; guide?.remove(); guide = guideO ? edgeArrow(host, { icon: guideO.icon }) : null; } }) : null;
     let mapBtn = null;
     if (mapUI) {
@@ -315,7 +318,7 @@ export function mount(root, params = {}) {
       if (garden || riding) return false;
       if (!has || !edits.canRemove(hit.x, hit.y, hit.z)) return false;
       edits.begin(); const id = edits.remove(hit.x, hit.y, hit.z); edits.commit(); refreshUndo();
-      parts.burst(hit.x, hit.y, hit.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing();
+      parts.burst(hit.x, hit.y, hit.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing(); life?.noteEdit();
       setSelected(id); // lo quitado es lo próximo que se pone (si está en la barra)
       jobs.onRemove(); finds?.onRemove(id); return true;
     }
@@ -323,7 +326,7 @@ export function mount(root, params = {}) {
       if (garden || riding) return false;
       const c = edits.placeCell(hit, has, player, selected);
       if (!c) return false;
-      edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); avatar.swing(); jobs.onPlace(c, selected); return true;
+      edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); avatar.swing(); jobs.onPlace(c, selected); life?.noteEdit(); return true;
     }
     const doGrab = () => { if (col.grab()) return true; grabBtn.classList.remove('wv-nope'); void grabBtn.offsetWidth; grabBtn.classList.add('wv-nope'); sfx('try'); return false; };
     press(delBtn, doRemove); press(putBtn, doPlace); press(grabBtn, doGrab);
@@ -354,7 +357,7 @@ export function mount(root, params = {}) {
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { worldId, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, mapBtn, get guide() { return guide; }, get guideId() { return guideO?.id; }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, mapBtn, get guide() { return guide; }, get guideId() { return guideO?.id; }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
@@ -461,7 +464,7 @@ export function mount(root, params = {}) {
         const near = jeepO.passenger && Math.hypot(player.x - jeep.x, player.z - jeep.z) < 60; pax.root.visible = near;
         if (near) pax.update(dt, { ...jeep.seat(seatQ, 1), speed: 0, mx: 0, mz: 0, camYaw: jeep.yaw, onGround: true, vy: 0, wet: false, groundY: jeep.y, sit: true, face: jeep.yaw });
       }
-      parts.update(dt); col.update(dt, time); jobs.update(dt, time); bots?.update(dt, time);
+      parts.update(dt); col.update(dt, time); jobs.update(dt, time); bots?.update(dt, time); life?.update(dt, time, curtain || fading);
       posT += dt; if (posT > 1.5) { posT = 0; if (!curtain) persist(false); }
       view.update(player.x, player.z, curtain ? 40 : 4); // tras la cortina, carga deprisa; luego, poco a poco
       if (curtain && view.readyNear(1)) { curtain = false; fade.style.opacity = 0; last = performance.now(); }
@@ -477,7 +480,7 @@ export function mount(root, params = {}) {
 
     return () => {
       dead = true; rotorHum(-1); cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); mapBtn?.remove(); guide?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); life?.dispose(); mapBtn?.remove(); guide?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };

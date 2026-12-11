@@ -81,6 +81,10 @@ export function createMap({ host, world, bounds, plot, getState, onPick, sfx }) 
       b.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); sfx?.('ok'); api.close(); onPick(v.id); });
       put(b, v.x, v.z);
     }
+    for (const m of st.marks || []) { // vecinos con ❗ y metas de la misión (solo se ven)
+      const n = mk('div', ICON + ';width:84px;height:84px;background:#fff;border:5px solid #ff3b30;box-shadow:0 5px 0 rgba(0,0,0,.25);font-size:52px;line-height:1;pointer-events:none', `<span>${m.icon}</span><span style="position:absolute;right:-18px;top:-28px;font-size:46px;line-height:1">${m.badge}</span>`);
+      put(n, m.x, m.z);
+    }
     // Ian: muñeco con aro y flecha hacia donde mira (siempre encima de todo).
     const a = Math.atan2(-Math.cos(st.player.yaw), -Math.sin(st.player.yaw)); // dirección en el mapa (x derecha, z abajo)
     const me = mk('div', ICON + ';width:92px;height:92px;background:#fff;border:6px solid #3a8f3a;box-shadow:0 0 0 6px rgba(255,255,255,.7),0 6px 14px rgba(0,0,0,.4);font-size:58px;line-height:1;pointer-events:none;z-index:2', '<span data-i="me">🧒</span>');

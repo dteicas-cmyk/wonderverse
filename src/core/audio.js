@@ -125,6 +125,8 @@ const RACE = {
   boing:  [['sine', 150, 420, .22, .95, 0], ['sine', 420, 200, .2, .7, .2], ['triangle', 300, 600, .12, .25, 0]], // monstruo: bote blandito
   giggle: [['triangle', 700, 940, .08, .55, 0], ['triangle', 760, 1020, .08, .55, .1], ['triangle', 820, 1100, .08, .55, .2], ['triangle', 880, 1180, .12, .5, .3]], // risita
   help:   [['triangle', 523, 523, .12, .6, 0], ['triangle', 659, 659, .12, .6, .12], ['triangle', 784, 784, .25, .6, .24]],
+  meow:   [['triangle', 520, 820, .16, .6, 0], ['triangle', 820, 430, .3, .6, .14]],       // maullido
+  coin:   [['square', 1318, 1318, .07, .25, 0], ['square', 1760, 1760, .2, .25, .07]],  // moneda
   fanfare:[['triangle', 523, 523, .16, .8, 0], ['triangle', 659, 659, .16, .8, .16], ['triangle', 784, 784, .16, .8, .32], ['triangle', 1047, 1047, .5, .9, .48], ['sine', 1319, 1319, .5, .5, .5], ['sine', 784, 784, .6, .4, .48]],
 };
 function synth(steps) {
