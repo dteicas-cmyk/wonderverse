@@ -110,6 +110,8 @@ Nada hace daño: los coches y vehículos rebotan, no hay choques que quiten nada
 Diego: ciudad pequeña tipo Roblox con alrededores variados (bosques, lago, montañas), misiones de construir cosas (p. ej. un puente) y minijuegos dentro (disparar bolas...), para que sea más dinámico.
 Se aprovecha todo: ciudad, parcela, moto, jeep, personaje, amigos, bloques, carreras al espacio. Nada de lo construido se borra. Estilo y personajes propios.
 
+**Estilo de misiones (Diego 2026-12-11):** misioncillas cortas tipo serie de dibujos de rescates o ciudad para niños: "lleva este paquete aquí", "ayuda a tal vecino", rescates; variadas y rápidas.
+
 **Cómo llegan las misiones (Diego 2026-12-11):** cada cierto tiempo, cuando Ian vuelve a su casa (parcela), alguien le está esperando en la puerta (un vecino/amigo) y le pide ayuda con un bocadillo de dibujos (sin voz): p. ej. "¡ayúdame a construir un puente para cruzar el río!". Al aceptar, flechas en el suelo y en el borde de pantalla le llevan al sitio; allí hay piezas fantasma para rellenar (y a veces hay que traer material, p. ej. troncos en el jeep). Al acabar, el vecino lo celebra y le da un regalo: un bloque nuevo, una herramienta, un color de vehículo o algo para la casa. Sin tiempo límite, sin rachas ni avisos; si no quiere, puede decir que no y el vecino vuelve otro día. Una misión a la vez.
 
 Alrededores (mundo ~3 veces más grande, ciudad en el centro, carreteras y carteles con dibujos): 🌲 bosque (caminos de tierra, cabaña), 🏞️ lago (muelle, barca, islita) con un río, ⛰️ montañas (nieve arriba, rampas, mirador, túnel).
@@ -121,7 +123,8 @@ Minijuegos: casetas en la ciudad, partidas de 1-2 min, nunca se pierde nada.
 | A-2 | Alrededores I: mundo más grande, bosque y lago con río, muelle y barca. Rendimiento en iPad | S |
 | A-3 | Alrededores II: montañas con nieve, rampas, mirador y túnel tapado; carreteras y carteles con dibujos que unen todo | S |
 | A-4 | Misiones I: vecino que espera en la puerta de casa y pide ayuda con bocadillo; flechas al sitio; fantasmas; regalo al acabar (bloque, herramienta, color). Misiones: puente del río (troncos del bosque en jeep) y repartir paquetes en moto | S |
-| A-5 | Minijuego 🎯 cañón de bolas: derribar torres de bloques y dianas | S |
+| A-5 | Minijuego 🎯 cañón de bolas: derribar torres de bloques y dianas. El mismo cañón de pelotas sirve para "¡Defiende la ciudad!" (A-5b) | S |
+| A-5b | ¡Defiende la ciudad! (Diego 2026-12-11): de vez en cuando llegan "virus" de diseño propio (bolitas pegajosas de colores, graciosas, nada de miedo) que ensucian calles y casas; Ian los revienta con su cañón de pelotas y salen confeti y estrellas; al acabar, los vecinos lo celebran y hay regalo. Nunca quitan nada ni hacen daño; si no se juega, se van solos | S |
 | A-6 | Misiones II: gatito en un árbol (helicóptero), abrir el túnel de la montaña picando, construir un faro en el lago | S |
 | A-7 | Minijuego 🎈 globos en el lago: lanzar bolas de agua desde la barca | S |
 | A-8 | Minijuegos 🎳 bolos gigantes en la plaza y ⭐ atrapa estrellas en helicóptero | S |
