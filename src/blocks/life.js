@@ -178,7 +178,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
   }
 
   // ---- misión aceptada ----
-  let calmT = 0, M = null, idleT = 0, quietT = 0, hideArrow = false, spawnT = null, spawnForce = false, initial = 2, hist = [], lastGreet = 0;
+  let blocked = false, calmT = 0, M = null, idleT = 0, quietT = 0, hideArrow = false, spawnT = null, spawnForce = false, initial = 2, hist = [], lastGreet = 0;
   const offersCount = () => neighbors.reduce((a, n) => a + (n.offer ? 1 : 0), 0);
 
   function pickDef(avoid) {
@@ -374,12 +374,13 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     }
     // saludo al acercarse (a pie o en vehículo)
     if (calmT > 0) calmT -= dt;
-    if (!M && calmT <= 0) {
+    if (!M && calmT <= 0 && !blocked) {
       let best = null;
       for (const n of neighbors) { if (!n.offer) continue; const d = nd(n); if (d > 12) n.greeted = false; if (!n.greeted && d < TALK && Math.abs(player.y - n.y) < 8 && n.active) { if (!best || d < nd(best)) best = n; } }
       if (best) greet(best);
       if (talkN && (!talkN.offer || nd(talkN) > 9)) talkN = null;
     } else if (M) talkN = null;
+    if (blocked) talkN = null;
     const showOk = !!talkN && !M; if (showOk !== (okBtn.style.display !== 'none')) okBtn.style.display = showOk ? 'flex' : 'none';
     updMission(dt);
     carry.update(time); updDucks(dt, time);
@@ -393,7 +394,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     // vigilante: nunca sin ❗, y si pasa tiempo sin misión, alguien se acerca
     if (spawnT == null && (offersCount() < (M ? 1 : 2)) && (offersCount() < 3)) spawnT = initial > 0 ? .4 : rnd(5, 15);
     if (spawnT != null) { spawnT -= tdt; if (spawnT <= 0) { spawnT = null; if (initial > 0) initial--; if (offersCount() < 3) addOffer(); spawnForce = false; } }
-    if (!M) { if (!inPlot() || editT > 40) { idleT += tdt; quietT += tdt; } if (idleT >= 120 && !inPlot() && !neighbors.some(n => n.come > 0) && !talkN) approach(); }
+    if (!M) { if (!inPlot() || editT > 40) { idleT += tdt; quietT += tdt; } if (idleT >= 120 && !inPlot() && !blocked && !neighbors.some(n => n.come > 0) && !talkN) approach(); }
     // flecha
     let ae = null;
     if (M) {
@@ -418,7 +419,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     get mission() { return M ? { id: M.def.id, kind: M.def.kind, phase: M.phase, nb: M.nb.id, targets: M.targets.map(t => ({ x: t.x, z: t.z, icon: t.icon, got: !!t.got })), carry: M.carry, got: M.got, ducks: M.ducks, t: M.t } : null; },
     get coins() { return L().coins; }, get stars() { return L().stars; }, get done() { return L().done; },
     get idleT() { return idleT; }, set idleT(v) { idleT = v; },
-    get quietT() { return quietT; }, set quietT(v) { quietT = v; }, get busy() { return !!M; }, set hideArrow(v) { hideArrow = !!v; },
+    get quietT() { return quietT; }, set quietT(v) { quietT = v; }, get busy() { return !!M; }, set hideArrow(v) { hideArrow = !!v; }, get blocked() { return blocked; }, set blocked(v) { blocked = !!v; },
     give(c, st = 0) { save.update(s => { const l = s.life && typeof s.life === 'object' ? s.life : (s.life = { v: 1 }); l.coins = num(l.coins) + c; l.stars = num(l.stars) + st; }); save.saveNow?.(); bump(); }, // monedas/estrellas sin contar misión (eventos)
     celebrate(c, star) { confetti(c, star); sfx('fanfare'); sfx('coin'); bump(); },
     get timeScale() { return tScale; }, set timeScale(v) { tScale = Math.max(0, +v || 1); },

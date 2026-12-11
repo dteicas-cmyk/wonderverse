@@ -22,7 +22,7 @@ export function createVehicle(world, cfg) {
       return false;
     },
     // Agua bajo las ruedas: no entra, se queda en la orilla.
-    wet(x, y, z) { const fx = Math.floor(x), fz = Math.floor(z), fy = Math.floor(y + .01); return world.get(fx, fy - 1, fz) === B.WATER || world.get(fx, fy - 2, fz) === B.WATER || world.get(fx, fy, fz) === B.WATER; },
+    wet(x, y, z) { const fx = Math.floor(x), fz = Math.floor(z), fy = Math.floor(y + .01); return world.get(fx, fy - 1, fz) === B.WATER || (world.get(fx, fy - 2, fz) === B.WATER && !world.solidAt(fx, fy - 1, fz)) || world.get(fx, fy, fz) === B.WATER; }, // sobre un puente o muelle (suelo sólido bajo los pies) no cuenta como agua (V-2)
     _axis(dx, dz) { // 0 = movió, 1 = chocó, 2 = agua
       const nx = m.x + dx, nz = m.z + dz;
       if (!m.hit(nx, m.y, nz)) { if (m.wet(nx, m.y, nz) && !m.wet(m.x, m.y, m.z)) return 2; m.x = nx; m.z = nz; return 0; }

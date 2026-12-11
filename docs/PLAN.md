@@ -140,7 +140,7 @@ Minijuegos: casetas en la ciudad, partidas de 1-2 min, nunca se pierde nada.
 | Noche | Tarea | Modelo |
 |---|---|---|
 | V-1 ✅ | Motor de ciudad viva: vecinos por la ciudad (bots) con ❗ que piden ayuda con bocadillo de dibujos; micromisiones (llevar, buscar, recoger N cosas) con flecha y anillo; recompensa (⭐/🪙 + confeti) y contador visible; vigilante anti-aburrimiento (al acabar, otra cerca; 2 min sin nada → alguien pide ayuda); misiones en el mapa. 8+ micromisiones | S |
-| V-2 | Misiones de construir con fantasmas: vecino que espera en la puerta de casa; puente del río (troncos del bosque en jeep), caseta del perro, parada de autobús, zona de picnic. Regalos: bloques nuevos, herramientas | S |
+| V-2 ✅ | Misiones de construir con fantasmas: vecino que espera en la puerta de casa; puente del río (troncos del bosque en jeep), caseta del perro, parada de autobús, zona de picnic. Regalos: bloques nuevos, herramientas | S |
 | V-3 ✅ | Eventos de ciudad I: festival de globos, invasión de patitos, lluvia de regalos, camión de helados; tráfico sencillo que para si estás delante; en el mapa | S |
 | V-4 | ¡Defiende la ciudad!: virus graciosos + cañón de pelotas (también minijuego de derribar torres) | S |
 | V-5 | Rescates: gatito en tejado (helicóptero), globo enganchado, abuelito despistado conduciendo, camión de piedras volcado + excavadora (vehículo nuevo) | S |

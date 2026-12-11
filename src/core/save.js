@@ -20,7 +20,7 @@ function fresh() {
     robot: { color: 0x3d8bff }, // robotito de las carreras (color principal)
     race: { stars: {}, friends: {} },  // mejor número de estrellas por pista { cheese: n } y amiguitos rescatados { cheese: true }
     villagers: { v: 1 },  // amigos de la aldea (blocks/bots.js): met, follower, done, bp (bloques puestos por el constructor), bots { id: { done, req } }
-    life: { v: 1, coins: 0, stars: 0, done: 0 }, // ciudad viva (blocks/life.js): monedas 🪙, estrellas ⭐ y misiones hechas; nunca bajan
+    life: { v: 1, coins: 0, stars: 0, done: 0, built: [] }, // ciudad viva (blocks/life.js): monedas 🪙, estrellas ⭐ y misiones hechas; nunca bajan
     unlocked: [],         // ids de bloques especiales desbloqueados (ver blocks/collect.js)
     settings: { dailyLimitMin: 30, volume: 0.8, voice: false, voiceVol: 1, colorblind: false, contrast: false, calm: false, easy: false, view: 'third' },
     playLog: {},          // { 'AAAA-MM-DD': minutos }
