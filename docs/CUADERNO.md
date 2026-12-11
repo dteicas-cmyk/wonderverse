@@ -4,7 +4,7 @@
 - Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
 
 ## Próxima tarea
-Plan "Pequeña ciudad" (final de docs/PLAN.md). Hacer la Noche C-4: helicóptero (helipuerto en la parcela y en algunos tejados; botones grandes subir/bajar, el joystick lo mueve; aterriza en cualquier tejado o suelo plano; nunca se estrella: si suelta todo, baja despacio).
+Plan "Ciudad ampliada" (final de docs/PLAN.md, aprobado 2026-12-11; sustituye C-5..C-9). Hacer A-1 = Noche C-4: helicóptero (helipuerto en la parcela y en algunos tejados; botones grandes subir/bajar, el joystick lo mueve; aterriza en cualquier tejado o suelo plano; nunca se estrella: si suelta todo, baja despacio).
 Pistas: vehículos generalizados en src/blocks/vehicle.js (createVehicle(world, cfg): conducción, escalones, agua, rebote, saltos y suspensión); moto.js y jeep.js solo aportan modelo y números. En src/scenes/build.js hay una lista `vehicles` y `cur` (el que se conduce); guardado save.build.moto / save.build.jeep. El helicóptero necesita física propia (vuelo), pero puede reutilizar modelo, botón, montar/bajar y guardado. Plazas en worlds.js (garage, garageJeep). Botón del vehículo: columna derecha, bottom 448, 112 px; 🧒 pasajero en bottom 326. Pruebas de C-3 en /tmp/c3 (puerto 9603; se pierden entre sesiones).
 Pendiente de C-3: el jeep puede subirse a la valla de la parcela (escalón de 1); las rampas de la colina no se probaron a fondo (la de la pradera sí); no se confirmó que el jeep se pare en el agua de la playa; joystick táctil no simulado (teclado). Sin ruido de motor.
 Pendiente de C-2: la moto se ve pequeña de lejos.

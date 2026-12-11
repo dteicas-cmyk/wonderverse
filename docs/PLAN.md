@@ -96,8 +96,35 @@ Nada hace daño: los coches y vehículos rebotan, no hay choques que quiten nada
 | C-2 ✅ | Moto y garaje: moto de diseño propio por código; botón grande para subir/bajar; conducir con el joystick (acelera sola al empujar), cámara detrás, rápida y ágil en asfalto, más lenta en césped; no atraviesa edificios (rebota suave). Garaje en la parcela donde aparece la moto | S |
 | C-3 ✅ | Jeep: más alto, salta en la colina y por el campo, rampas; puede llevar a un amigo o a la mascota. Aparece en el garaje | S |
 | C-4 | Helicóptero: helipuerto en la parcela y en algunos tejados; botones grandes subir/bajar, el joystick lo mueve; aterriza en cualquier tejado o suelo plano; nunca se estrella (si suelta todo, baja despacio) | S |
-| C-5 | Misiones I: tablero con dibujos (en el buzón de la parcela); misiones cortas (llevar un paquete 📦 en moto, recoger troncos con el jeep, construir algo con fantasmas); flecha y anillo brillante en el destino; premios: piezas para la casa y colores de vehículos. Sin límite de tiempo | S |
+| C-5 ⛔ | (sustituida por "Ciudad ampliada") Misiones I: tablero con dibujos (en el buzón de la parcela); misiones cortas (llevar un paquete 📦 en moto, recoger troncos con el jeep, construir algo con fantasmas); flecha y anillo brillante en el destino; premios: piezas para la casa y colores de vehículos. Sin límite de tiempo | S |
 | C-6 | Vecinos y tráfico: los amigos de la aldea viven en la ciudad (cada uno en su casa) y piden misiones con bocadillos; coches sencillos que circulan por las calles y paran si estás delante; peatones que pasean. Nada hace daño | S |
 | C-7 | La casa: muebles como bloques especiales (cama, mesa, silla, sofá, tele, nevera, lámpara, estantería), puertas que se abren, ventanas con cristal, tejados en pendiente; plantillas de "casa rápida" con fantasmas para rellenar | S |
 | C-8 | Misiones II: rescatar un gatito de un tejado con el helicóptero, llevar a un vecino a la playa en jeep, carrera por las calles de la ciudad con los rivales amistosos (medallas para todos) | S |
 | C-9 | Revisión final con el modelo potente: rendimiento en iPad, pruebas completas, arreglos | O |
+
+> **2026-12-11:** C-5 a C-9 quedan SUSTITUIDAS por el plan "Ciudad ampliada" (abajo). C-4 (helicóptero) se mantiene como A-1.
+
+---
+
+# Plan "Ciudad ampliada" (aprobado por Diego 2026-12-11)
+Diego: ciudad pequeña tipo Roblox con alrededores variados (bosques, lago, montañas), misiones de construir cosas (p. ej. un puente) y minijuegos dentro (disparar bolas...), para que sea más dinámico.
+Se aprovecha todo: ciudad, parcela, moto, jeep, personaje, amigos, bloques, carreras al espacio. Nada de lo construido se borra. Estilo y personajes propios.
+
+**Cómo llegan las misiones (Diego 2026-12-11):** cada cierto tiempo, cuando Ian vuelve a su casa (parcela), alguien le está esperando en la puerta (un vecino/amigo) y le pide ayuda con un bocadillo de dibujos (sin voz): p. ej. "¡ayúdame a construir un puente para cruzar el río!". Al aceptar, flechas en el suelo y en el borde de pantalla le llevan al sitio; allí hay piezas fantasma para rellenar (y a veces hay que traer material, p. ej. troncos en el jeep). Al acabar, el vecino lo celebra y le da un regalo: un bloque nuevo, una herramienta, un color de vehículo o algo para la casa. Sin tiempo límite, sin rachas ni avisos; si no quiere, puede decir que no y el vecino vuelve otro día. Una misión a la vez.
+
+Alrededores (mundo ~3 veces más grande, ciudad en el centro, carreteras y carteles con dibujos): 🌲 bosque (caminos de tierra, cabaña), 🏞️ lago (muelle, barca, islita) con un río, ⛰️ montañas (nieve arriba, rampas, mirador, túnel).
+Minijuegos: casetas en la ciudad, partidas de 1-2 min, nunca se pierde nada.
+
+| Noche | Tarea | Modelo |
+|---|---|---|
+| A-1 | Helicóptero (= C-4, ver arriba) | S |
+| A-2 | Alrededores I: mundo más grande, bosque y lago con río, muelle y barca. Rendimiento en iPad | S |
+| A-3 | Alrededores II: montañas con nieve, rampas, mirador y túnel tapado; carreteras y carteles con dibujos que unen todo | S |
+| A-4 | Misiones I: vecino que espera en la puerta de casa y pide ayuda con bocadillo; flechas al sitio; fantasmas; regalo al acabar (bloque, herramienta, color). Misiones: puente del río (troncos del bosque en jeep) y repartir paquetes en moto | S |
+| A-5 | Minijuego 🎯 cañón de bolas: derribar torres de bloques y dianas | S |
+| A-6 | Misiones II: gatito en un árbol (helicóptero), abrir el túnel de la montaña picando, construir un faro en el lago | S |
+| A-7 | Minijuego 🎈 globos en el lago: lanzar bolas de agua desde la barca | S |
+| A-8 | Minijuegos 🎳 bolos gigantes en la plaza y ⭐ atrapa estrellas en helicóptero | S |
+| A-9 | Vecinos y coches que circulan por la ciudad (paran si estás delante), peatones; nada hace daño | S |
+| A-10 | La casa: muebles, puertas que se abren, ventanas | S |
+| A-11 | Repaso final con el modelo potente: rendimiento en iPad, pruebas, arreglos | O |
