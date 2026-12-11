@@ -15,6 +15,8 @@ const GY = 24, PITCH = 48, LAST = 200;
 const AIR = 0;
 // Camino de tierra de la colina (puntos de una poligonal) y cumbre
 const HILL = { x: 250, z: 56, r: 56, peak: 17 };
+// Rampas [x, z, dir, escalones, ancho] (ver ramp() dentro del generador): dos en la colina (al este) y una en el prado, al este de la ciudad.
+const RAMPS = [[238, 56, 1, 3, 5], [228, 76, 2, 3, 5], [218, 130, 0, 3, 5]];
 const PATH = [[201, 52], [212, 52], [222, 44], [232, 38], [246, 40], [256, 48], [262, 58], [256, 66], [248, 62], [250, 56]];
 
 export function createCityGen(seed = 2) {
@@ -275,9 +277,32 @@ export function createCityGen(seed = 2) {
     for (const [x, z] of [[hx - 2, hz - 2], [hx + 2, hz - 2], [hx - 2, hz + 2], [hx + 2, hz + 2]]) box(x, y + 1, z, x, y + 1, z, B.LOG);
   }
 
+  // Rampa de tierra para saltar con el jeep (Noche C-3): escalones de 1 bloque (de 2 de largo) que suben en la dirección dir (0 +x, 1 -x, 2 +z, 3 -z),
+  // con tablones arriba y un banderín rojo en las esquinas altas. (ox, oz) = centro del arranque; w = ancho. Rellena hacia abajo hasta el terreno
+  // y despeja de árboles el pasillo de acceso y de aterrizaje (8 bloques antes y después).
+  const RAMP_PRE = 8, RAMP_POST = 9;
+  function ramp(ox, oz, dir, n, w) {
+    const gy = col(ox, oz), hw = w >> 1, ax = dir < 2 ? (dir ? -1 : 1) : 0, az = dir < 2 ? 0 : (dir === 2 ? 1 : -1);
+    for (let a = -RAMP_PRE; a < 2 * n + RAMP_POST; a++) for (let c = -hw - 2; c <= hw + 2; c++) {
+      const x = ox + ax * a + (az ? c : 0), z = oz + az * a + (ax ? c : 0);
+      if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue;
+      const h = col(x, z), i = a >> 1, on = a >= 0 && a < 2 * n && c >= -hw && c <= hw;
+      box(x, h + 1, z, x, h + 10, z, AIR); // sin árboles en el camino
+      if (!on) continue;
+      const top = gy + 1 + i;
+      if (h >= top) continue;
+      box(x, h + 1, z, x, top - 1, z, B.DIRT); put(x, top, z, B.PLANK);
+      if (i === n - 1 && (a & 1) && (c === -hw || c === hw)) put(x, top + 1, z, B.LANA_ROJA);
+    }
+  }
+  const addRamp = (ox, oz, dir, n, w) => {
+    const L0 = -RAMP_PRE, L1 = 2 * n + RAMP_POST, hw = (w >> 1) + 2, ex = dir === 0 ? [ox + L0, ox + L1] : dir === 1 ? [ox - L1, ox - L0] : [ox - hw, ox + hw], ez = dir === 2 ? [oz + L0, oz + L1] : dir === 3 ? [oz - L1, oz - L0] : [oz - hw, oz + hw];
+    add(ex[0], ez[0], ex[1], ez[1], () => ramp(ox, oz, dir, n, w), true); // out: también fuera de la ciudad
+  };
+
   // Lista de piezas con su caja (x0, z0, x1, z1): solo se pintan las que tocan el trozo.
   const bx = i => 9 + PITCH * i, items = [];
-  const add = (xa, za, xb, zb, fn) => items.push({ xa, za, xb, zb, fn });
+  const add = (xa, za, xb, zb, fn, out) => items.push({ xa, za, xb, zb, fn, out });
   const blk = (i, j, fn) => add(bx(i) - 1, bx(j) - 1, bx(i) + 39, bx(j) + 39, () => fn(bx(i), bx(j)));
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
     const t = j * 4 + i;
@@ -293,6 +318,7 @@ export function createCityGen(seed = 2) {
       house(x0, z0, 9, 8, f, wall === roof ? B.LANA_BLANCA : wall, roof); const dx = x0 + 3; box(dx, GY, f ? z0 + 8 : z0 - 3, dx + 1, GY, f ? 143 : z0 - 1, B.ACERA);
     }
   });
+  for (const r of RAMPS) addRamp(...r); // rampas de salto del jeep: en la colina y en el prado
   add(88, 166, 112, 199, pier); add(HILL.x - 3, HILL.z - 3, HILL.x + 3, HILL.z + 3, summit);
 
   const spawn = { x: 112.5, y: GY + 1, z: 119.5, yaw: Math.PI / 2 }; // en la parcela, mirando a la calle (oeste)
@@ -319,7 +345,7 @@ export function createCityGen(seed = 2) {
         const mx = x % PITCH, mz = z % PITCH;
         if (((mx === 47 && x < 192) || (mx === 9 && x > 9)) && (mz === 21 || mz === 41) && z >= 9 && z < 192 || ((mz === 47 && z < 192) || (mz === 9 && z > 9)) && (mx === 21 || mx === 41) && x >= 9 && x < 192) { box(x, 25, z, x, 27, z, B.LOG); put(x, 28, z, B.FAROL); }
       }
-      for (const it of items) if (it.xb >= X0 && it.xa <= X0 + 15 && it.zb >= Z0 && it.za <= Z0 + 15) it.fn();
+      for (const it of items) if (!it.out && it.xb >= X0 && it.xa <= X0 + 15 && it.zb >= Z0 && it.za <= Z0 + 15) it.fn();
     }
     // bosque fuera de la ciudad: una pieza por celda de 6x6 con sitio algo cambiado
     {
@@ -334,6 +360,7 @@ export function createCityGen(seed = 2) {
         tree(x, h, z, h > 30 ? 2 : r < .1 ? 1 : 0, hash(gx, gz, s + 11));
       }
     }
+    for (const it of items) if (it.out && it.xb >= X0 && it.xa <= X0 + 15 && it.zb >= Z0 && it.za <= Z0 + 15) it.fn(); // rampas de salto: al final, para que los árboles no las tapen
   }
   return { sea: GY, spawn, fill, plot: PLOT };
 }

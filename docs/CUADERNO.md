@@ -4,13 +4,23 @@
 - Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
 
 ## Próxima tarea
-Plan "Pequeña ciudad" (final de docs/PLAN.md). Hacer la Noche C-3: jeep (más alto, salta en la colina y por el campo, rampas; puede llevar a un amigo o a la mascota; aparece en el garaje junto a la moto).
-Pistas: la moto está en src/blocks/moto.js (createMoto: place, hit, física por terreno) y se engancha en src/scenes/build.js (riding, mountMoto/dismountMoto, applyRide, persist guarda save.build.moto). Reutilizar ese patrón para el jeep (mejor generalizar a "vehículo" que duplicar). Garaje: city.js garage(), def.garage en worlds.js (x121..128, z108..114, entrada al sur, suelo y=24). El atlas de texturas está LLENO: para bloques nuevos subir NR en textures.js. Pruebas de C-2 en /tmp/c2 (t.js, puerto 9602; se pierden entre sesiones).
-Pendiente de C-2: el botón 🏍️ (columna derecha, bottom 448) tapa en parte otro botón redondo de la derecha cuando se va montado: revisar la colocación; la moto se ve pequeña de lejos; sin ruido de motor (usa sonidos ya existentes); el joystick táctil no se simuló (se probó con teclado y el mismo vector de movimiento).
-Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa es un rectángulo; dos calles acaban en arena junto a la playa; la ciudad siempre empieza en la parcela; mascota, encargos, amigos y hallazgos solo en el mundo libre (pasan a la ciudad en C-6). Sin probar en iPad real.
+Plan "Pequeña ciudad" (final de docs/PLAN.md). Hacer la Noche C-4: helicóptero (helipuerto en la parcela y en algunos tejados; botones grandes subir/bajar, el joystick lo mueve; aterriza en cualquier tejado o suelo plano; nunca se estrella: si suelta todo, baja despacio).
+Pistas: vehículos generalizados en src/blocks/vehicle.js (createVehicle(world, cfg): conducción, escalones, agua, rebote, saltos y suspensión); moto.js y jeep.js solo aportan modelo y números. En src/scenes/build.js hay una lista `vehicles` y `cur` (el que se conduce); guardado save.build.moto / save.build.jeep. El helicóptero necesita física propia (vuelo), pero puede reutilizar modelo, botón, montar/bajar y guardado. Plazas en worlds.js (garage, garageJeep). Botón del vehículo: columna derecha, bottom 448, 112 px; 🧒 pasajero en bottom 326. Pruebas de C-3 en /tmp/c3 (puerto 9603; se pierden entre sesiones).
+Pendiente de C-3: el jeep puede subirse a la valla de la parcela (escalón de 1); las rampas de la colina no se probaron a fondo (la de la pradera sí); no se confirmó que el jeep se pare en el agua de la playa; joystick táctil no simulado (teclado). Sin ruido de motor.
+Pendiente de C-2: la moto se ve pequeña de lejos.
+Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa es un rectángulo; dos calles acaban en arena junto a la playa; mascota, encargos, amigos y hallazgos solo en el mundo libre (pasan a la ciudad en C-6). Sin probar en iPad real.
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
 
 ## Historial
+### 2026-12-11 · Ciudad Noche C-3 · Jeep
+- Código común de vehículos (src/blocks/vehicle.js); la moto pasa a usarlo sin cambiar (15 asfalto / 7 césped, fácil 9 / 5).
+- Jeep propio (src/blocks/jeep.js): verde oliva, barra antivuelco, rueda de repuesto, 4 ruedas grandes (las delanteras giran), 1,9 bloques de alto. 12 m/s en asfalto y 11 por el campo (fácil 8 / 7). Sube escalones, salta al acabar una rampa o en una cresta a velocidad (≈1 bloque de alto, ≈0,85 s en el aire) y aterriza con rebote de suspensión y sonido suave. Rebota suave en paredes.
+- Pasajero: un amigo sentado al lado (avatar con otros colores); botón 🧒 de 96 px con ➕/➖, solo yendo en el jeep. No hay mascota 3D en la ciudad todavía.
+- Tres rampas de madera (city.js RAMPS): dos en la colina y una en la pradera, con el camino despejado de árboles.
+- Garaje: moto y jeep aparcados uno al lado del otro; los dos salen por la puerta. 🏠 devuelve ambos. Botón 🏍️/🚙 en el mismo sitio (se muestra el del vehículo cercano); arreglado el solape de botones de la derecha.
+- Guardado save.build.jeep {x,y,z,yaw,riding,passenger}; tras recargar sigue igual.
+- sw.js a wv-c.3 (+ vehicle.js, jeep.js). Pruebas 1180x820 táctil: 0 errores de consola, 0 peticiones fallidas, 59 llamadas de dibujo, 60 fps en el navegador de pruebas. Capturas c3-garaje y c3-jeep en los archivos del proyecto.
+
 ### 2026-12-10 · Ciudad Noche C-2 · Moto y garaje
 - Garaje en la parcela (city.js garage(), como bloques del generador; los cambios del jugador ganan): ladrillo, ventana al fondo, tejado rojo, luz, entrada abierta al sur de 6 de ancho.
 - Moto de diseño propio (src/blocks/moto.js): cajas con color por vértice, naranja con franja crema, ruedas que giran, se inclina al girar; 4 llamadas de dibujo. El personaje va sentado (avatar.js pose sit).

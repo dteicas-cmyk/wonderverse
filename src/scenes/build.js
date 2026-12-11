@@ -22,6 +22,7 @@ import { surface } from '../blocks/jobs.js';
 import { createAvatar } from '../blocks/avatar.js';
 import { createAvatarUI } from '../blocks/avatarui.js';
 import { createMoto } from '../blocks/moto.js';
+import { createJeep } from '../blocks/jeep.js';
 
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
 const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
@@ -35,7 +36,7 @@ const hex = c => '#' + c.toString(16).padStart(6, '0');
 const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k));
 const BTN = 'position:absolute;right:50px;width:108px;height:108px;border-radius:50%;border:5px solid rgba(255,255,255,.88);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s';
 // Vista desde fuera: la cámara va detrás y un poco por encima del personaje, algo hacia un hombro (así la mira no tapa al personaje).
-const CAM_DIST = 4, CAM_MOTO = 6.2, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
+const CAM_DIST = 4, CAM_MOTO = 6.2, CAM_JEEP = 7.4, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
 const GY_PLOT = 28; // altura (y) del punto al que apunta la flecha de la parcela
 const CUBE = 'M32 8 54 20 54 44 32 56 10 44 10 20Z';
 
@@ -119,15 +120,28 @@ export function mount(root, params = {}) {
     const mv = { x: 0, y: 0 }, lk = { x: 0, y: 0 };
     let riding = false, camLen = CAM_DIST, camIdle = 9;
 
-    // Moto (Noche C-2): solo en la ciudad. Aparcada en el garaje; si se dejó en otro sitio, ahí sigue (save.build.moto).
-    const moto = city0 ? createMoto(world, { easy }) : null, seatP = { x: 0, y: 0, z: 0 };
-    if (moto) {
-      scene.add(moto.root);
-      const g = def.garage, sv = save.get().build?.moto;
+    // Vehículos (solo en la ciudad): moto (Noche C-2) y jeep (Noche C-3). Aparcados en el garaje; si se dejaron en otro sitio, ahí siguen
+    // (save.build.moto / save.build.jeep). Solo se conduce uno a la vez (cur); riding = hay uno montado.
+    const seatP = { x: 0, y: 0, z: 0 }, seatQ = { x: 0, y: 0, z: 0 };
+    const vehicles = [], vSpot = { moto: def.garage, jeep: def.garageJeep };
+    let cur = null;
+    const addVehicle = (id, v, icon, grad, shadow) => {
+      const o = { id, v, icon, grad, shadow, btn: null, badge: null, shown: false, passenger: false };
+      scene.add(v.root); vehicles.push(o);
+      const g = vSpot[id], sv = save.get().build?.[id];
       let p = g, wasRiding = false;
-      if (sv && [sv.x, sv.y, sv.z, sv.yaw].every(Number.isFinite) && sv.x > 0 && sv.x < 200 && sv.z > 0 && sv.z < 200 && sv.y > 1 && sv.y < H - 3) { world.ensureAround(sv.x, sv.z, 1); moto.place(sv.x, sv.y, sv.z, sv.yaw); if (!moto.hit(sv.x, sv.y, sv.z)) { p = sv; wasRiding = !!sv.riding; } }
-      if (p === g) { world.ensureAround(g.x, g.z, 1); moto.place(g.x, g.y, g.z, g.yaw); }
-      if (wasRiding) { riding = true; Object.assign(player, { x: moto.x, y: moto.y, z: moto.z, vy: 0, yaw: moto.yaw, pitch: -.3, stepOff: 0 }); avatar.snap(moto.yaw); camIdle = 9; }
+      if (sv && [sv.x, sv.y, sv.z, sv.yaw].every(Number.isFinite) && Math.abs(sv.x) < LIMIT - 64 && Math.abs(sv.z) < LIMIT - 64 && sv.y > 1 && sv.y < H - 3) { world.ensureAround(sv.x, sv.z, 1); v.place(sv.x, sv.y, sv.z, sv.yaw); if (!v.hit(sv.x, sv.y, sv.z)) { p = sv; wasRiding = !!sv.riding; } }
+      if (p === g) { world.ensureAround(g.x, g.z, 1); v.place(g.x, g.y, g.z, g.yaw); }
+      if (id === 'jeep') o.passenger = !!sv?.passenger;
+      if (wasRiding && !cur) { cur = o; riding = true; Object.assign(player, { x: v.x, y: v.y, z: v.z, vy: 0, yaw: v.yaw, pitch: -.3, stepOff: 0 }); avatar.snap(v.yaw); camIdle = 9; }
+      return o;
+    };
+    let moto = null, jeep = null, motoO = null, jeepO = null, pax = null;
+    if (city0) {
+      motoO = addVehicle('moto', moto = createMoto(world, { easy }), '🏍️', 'linear-gradient(#ffe2b8,#ffb066)', '#d98030');
+      jeepO = addVehicle('jeep', jeep = createJeep(world, { easy }), '🚙', 'linear-gradient(#e3f5b8,#9cc95a)', '#5f8a2a');
+      // Acompañante del jeep: un amiguito dibujado con el mismo muñeco (otros colores), sentado a la derecha.
+      pax = createAvatar({ shirt: 4, hat: 3, hairC: 0x2b2b2b, skinC: 0xd9a273 }); scene.add(pax.root); pax.root.visible = jeepO.passenger;
     }
 
     // Punto de mira
@@ -171,7 +185,7 @@ export function mount(root, params = {}) {
     const city = worldId === 'city', worldBtns = [];
     const toPlot = () => { // vuelve a la parcela (en el mundo libre, abre la ciudad)
       if (!city) { sfx('tap'); go('build', { world: 'city' }); return; }
-      if (moto) { riding = false; const g = def.garage; world.ensureAround(g.x, g.z, 1); moto.place(g.x, g.y, g.z, g.yaw); applyRide(); } // la moto vuelve al garaje
+      if (vehicles.length) { riding = false; cur = null; for (const o of vehicles) { const g = vSpot[o.id]; world.ensureAround(g.x, g.z, 1); o.v.place(g.x, g.y, g.z, g.yaw); } applyRide(); } // la moto y el jeep vuelven al garaje
       const s = world.spawn; world.ensureAround(s.x, s.z, 1); Object.assign(player, { x: s.x, y: s.y + .01, z: s.z, vy: 0, yaw: s.yaw ?? 0, pitch: -.12, stepOff: 0 }); avatar.snap(player.yaw); camF = 0; sfx('tap');
     };
     if (!garden) {
@@ -181,48 +195,68 @@ export function mount(root, params = {}) {
       press(wb('🏠', 'Ir a mi parcela', 364), toPlot);
       press(wb(city ? '🌲' : '🏙️', city ? 'Mundo libre' : 'Volver a la ciudad', 478), () => leave(city ? 'home' : 'city'));
     }
-    // Botón de la moto (🏍️): sale si estás a menos de 3 bloques o ya vas montado. También vale tocar la moto.
-    let motoBtn = null, motoShown = false, motoBadge = null;
+    // Botones de vehículo (🏍️ / 🚙): sale el del más cercano (a menos de 3 bloques) o el que llevas. También vale tocar el vehículo.
+    let paxBtn = null, paxBadge = null;
     const NORIDE = '.wv-bar,.wv-undo';
-    function applyRide() { // muestra/oculta lo que no se usa en moto (poner/quitar bloques, barra, mira, salto)
+    function applyRide() { // muestra/oculta lo que no se usa conduciendo (poner/quitar bloques, barra, mira, salto)
       for (const e of [putBtn, delBtn, cross, controls.jb]) e.style.display = riding ? 'none' : (e === cross || e === controls.jb ? '' : 'flex');
       if (!garden) for (const e of host.querySelectorAll(NORIDE)) e.style.visibility = riding ? 'hidden' : '';
-      if (motoBadge) motoBadge.textContent = riding ? '⬇️' : '⬆️';
-      if (riding && moto) camIdle = 9;
+      for (const o of vehicles) if (o.badge) o.badge.textContent = cur === o ? '⬇️' : '⬆️';
+      if (riding) camIdle = 9;
+      paintPax();
     }
-    function mountMoto() {
-      if (!moto || riding || curtain) return;
-      riding = true; moto.speed = 0; Object.assign(player, { x: moto.x, y: moto.y, z: moto.z, vy: 0, stepOff: 0 }); avatar.snap(moto.yaw); camF = Math.min(camF, .4); sfx('ok'); applyRide(); persist(true);
+    function paintPax() {
+      if (!paxBtn) return;
+      const on = jeepO.passenger; paxBtn.style.display = cur === jeepO ? 'flex' : 'none'; paxBtn.style.opacity = on ? 1 : .8; paxBtn.firstChild.style.filter = on ? '' : 'grayscale(1)'; paxBadge.textContent = on ? '➖' : '➕';
+      pax.root.visible = on;
     }
-    function dismountMoto() {
-      if (!moto || !riding) return;
-      riding = false; moto.speed = 0;
-      const s = Math.sin(moto.yaw), c = Math.cos(moto.yaw), my = moto.y, rx = c, rz = -s, fx = -s, fz = -c;
+    function mountV(o) {
+      if (!o || riding || curtain) return;
+      const v = o.v; cur = o; riding = true; v.speed = 0; Object.assign(player, { x: v.x, y: v.y, z: v.z, vy: 0, stepOff: 0 }); avatar.snap(v.yaw); camF = Math.min(camF, .4); sfx('ok'); applyRide(); persist(true);
+    }
+    function dismountV() {
+      if (!cur || !riding) return;
+      const v = cur.v, big = cur === jeepO;
+      riding = false; cur = null; v.speed = 0;
+      const s = Math.sin(v.yaw), c = Math.cos(v.yaw), my = v.y, rx = c, rz = -s, fx = -s, fz = -c, k = big ? 1.5 : 1;
       let spot = null;
       for (const [a, b] of [[-1.35, 0], [1.35, 0], [0, -1.7], [0, 1.7], [-1.35, -1.3], [1.35, -1.3], [-2.2, 0], [2.2, 0]]) {
-        const px = moto.x + rx * a + fx * b, pz = moto.z + rz * a + fz * b;
+        const px = v.x + rx * a * k + fx * b * k, pz = v.z + rz * a * k + fz * b * k;
         world.ensure(Math.floor(px) >> 4, Math.floor(pz) >> 4);
         for (const dy of [0, 1]) { const py = my + dy; if (!player.hit(px, py, pz) && world.solidAt(Math.floor(px), Math.floor(py - .2), Math.floor(pz))) { spot = [px, py, pz]; break; } }
         if (spot) break;
       }
-      if (!spot) spot = [moto.x, my + 1.6, moto.z]; // todo ocupado: baja encima y cae
-      Object.assign(player, { x: spot[0], y: spot[1] + .01, z: spot[2], vy: 0, stepOff: 0, pitch: Math.max(-.5, Math.min(.2, player.pitch)) }); avatar.snap(moto.yaw);
+      if (!spot) spot = [v.x, my + 2.1, v.z]; // todo ocupado: baja encima y cae
+      Object.assign(player, { x: spot[0], y: spot[1] + .01, z: spot[2], vy: 0, stepOff: 0, pitch: Math.max(-.5, Math.min(.2, player.pitch)) }); avatar.snap(v.yaw);
       camF = Math.min(camF, .4); sfx('tap'); applyRide(); persist(true);
     }
-    if (moto) {
-      motoBtn = el('button', { ariaLabel: 'Moto', innerHTML: '<span style="font-size:68px;line-height:1;pointer-events:none">🏍️</span><span class="mb" style="position:absolute;right:2px;bottom:0;font-size:34px;line-height:1;pointer-events:none">⬆️</span>' });
-      motoBtn.style.cssText = BTN + ';bottom:448px;width:112px;height:112px;display:none;background:linear-gradient(#ffe2b8,#ffb066);box-shadow:0 8px 0 #d98030,0 12px 20px rgba(0,0,0,.25)';
-      motoBadge = motoBtn.querySelector('.mb'); host.append(motoBtn);
-      press(motoBtn, () => (riding ? dismountMoto() : mountMoto()));
-      // Tocar la moto (cerca) también sube: un toque corto sin arrastrar, sobre la moto en pantalla.
+    const mountMoto = () => mountV(motoO), dismountMoto = dismountV, mountJeep = () => mountV(jeepO);
+    for (const o of vehicles) {
+      o.btn = el('button', { ariaLabel: o.id === 'moto' ? 'Moto' : 'Jeep', innerHTML: `<span style="font-size:68px;line-height:1;pointer-events:none">${o.icon}</span><span class="mb" style="position:absolute;right:2px;bottom:0;font-size:34px;line-height:1;pointer-events:none">⬆️</span>` });
+      o.btn.style.cssText = BTN + `;bottom:448px;width:112px;height:112px;display:none;background:${o.grad};box-shadow:0 8px 0 ${o.shadow},0 12px 20px rgba(0,0,0,.25)`;
+      o.badge = o.btn.querySelector('.mb'); host.append(o.btn);
+      press(o.btn, () => (cur === o ? dismountV() : mountV(o)));
+    }
+    if (jeepO) { // pasajero: 🧒 con ➕ / ➖ (solo montado en el jeep), debajo del botón del jeep para que no se pisen
+      paxBtn = el('button', { ariaLabel: 'Acompañante', innerHTML: '<span style="font-size:60px;line-height:1;pointer-events:none;display:block">🧒</span><span class="pb" style="position:absolute;right:0;bottom:-2px;font-size:30px;line-height:1;pointer-events:none">➕</span>' });
+      paxBtn.style.cssText = BTN + ';bottom:326px;right:58px;width:96px;height:96px;display:none;background:linear-gradient(#e3f0ff,#9cc4f5);box-shadow:0 8px 0 #5a86c2,0 12px 20px rgba(0,0,0,.25)';
+      paxBadge = paxBtn.querySelector('.pb'); host.append(paxBtn);
+      press(paxBtn, () => { jeepO.passenger = !jeepO.passenger; sfx(jeepO.passenger ? 'ok' : 'tap'); paintPax(); persist(true); });
+    }
+    if (vehicles.length) {
+      // Tocar el vehículo (cerca) también sube: un toque corto sin arrastrar, sobre el vehículo en pantalla.
       let tap0 = null;
       controls.on(host, 'pointerdown', e => { tap0 = e.target.closest('button') ? null : [e.clientX, e.clientY, performance.now(), e.pointerId]; });
       controls.on(host, 'pointerup', e => {
         const t = tap0; tap0 = null;
         if (!t || riding || t[3] !== e.pointerId || Math.hypot(e.clientX - t[0], e.clientY - t[1]) > 14 || performance.now() - t[2] > 450) return;
-        if (Math.hypot(player.x - moto.x, player.z - moto.z) > 3.5 || Math.abs(player.y - moto.y) > 2.5) return;
-        const r = host.getBoundingClientRect(); v3.set(moto.x, moto.y + .6, moto.z).project(camera);
-        if (v3.z < 1 && Math.hypot(r.left + (v3.x + 1) / 2 * r.width - e.clientX, r.top + (1 - v3.y) / 2 * r.height - e.clientY) < 95) mountMoto();
+        const r = host.getBoundingClientRect();
+        for (const o of vehicles) {
+          const v = o.v, big = o === jeepO;
+          if (Math.hypot(player.x - v.x, player.z - v.z) > (big ? 4 : 3.5) || Math.abs(player.y - v.y) > 2.5) continue;
+          v3.set(v.x, v.y + (big ? .9 : .6), v.z).project(camera);
+          if (v3.z < 1 && Math.hypot(r.left + (v3.x + 1) / 2 * r.width - e.clientX, r.top + (1 - v3.y) / 2 * r.height - e.clientY) < (big ? 130 : 95)) { mountV(o); break; }
+        }
       });
     }
     const plotEdge = city ? edgeArrow(host, { icon: '🏠' }) : null, v3 = new THREE.Vector3();
@@ -238,7 +272,7 @@ export function mount(root, params = {}) {
     // Amigos de la aldea (Noche 1.1-5): solo en el mundo de casa al construir
     const bots = garden || worldId !== 'home' ? null : createBots({ scene, world, camera, player, host, atlas, save, say, sfx, parts, hotbar, easy });
     const finds = garden || worldId !== 'home' ? null : createFinds({ host, atlas, save, sfx, hotbar }); // primer mineral picado: se desbloquea
-    onSelected = () => { paintSel(); hotbar.select(selected); jobs.onSelect(); }; onSelected(); refreshUndo(); if (riding) applyRide();
+    onSelected = () => { paintSel(); hotbar.select(selected); jobs.onSelect(); }; onSelected(); refreshUndo(); if (riding) applyRide(); else paintPax();
 
     function doRemove() {
       if (garden || riding) return false;
@@ -273,17 +307,17 @@ export function mount(root, params = {}) {
     let lastPos = '', posT = 0;
     function persist(force) {
       const p = { x: +player.x.toFixed(2), y: +player.y.toFixed(2), z: +player.z.toFixed(2), yaw: +player.yaw.toFixed(2), pitch: +player.pitch.toFixed(2) };
-      const mo = moto ? { x: +moto.x.toFixed(2), y: +moto.y.toFixed(2), z: +moto.z.toFixed(2), yaw: +moto.yaw.toFixed(2), riding } : null;
-      const key = JSON.stringify([p, mo]);
+      const vs = vehicles.map(o => ({ x: +o.v.x.toFixed(2), y: +o.v.y.toFixed(2), z: +o.v.z.toFixed(2), yaw: +o.v.yaw.toFixed(2), riding: cur === o, ...(o === jeepO ? { passenger: o.passenger } : {}) }));
+      const key = JSON.stringify([p, vs]);
       if (!force && key === lastPos) return;
-      lastPos = key; save.update(s => { s.worlds[worldId] = { ...s.worlds[worldId], pos: p }; if (mo) s.build.moto = mo; });
+      lastPos = key; save.update(s => { s.worlds[worldId] = { ...s.worlds[worldId], pos: p }; vehicles.forEach((o, i) => { s.build[o.id] = vs[i]; }); });
     }
     const onHide = () => { persist(true); save.saveNow(); };
     const onVis = () => { if (document.hidden) { persist(true); save.saveNow(); store.flush(); } };
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { worldId, toPlot, moto, mountMoto, dismountMoto, get riding() { return riding; }, motoBtn, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, toPlot, moto, jeep, pax, mountMoto, dismountMoto, mountJeep, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
@@ -310,24 +344,23 @@ export function mount(root, params = {}) {
       if (riding) { // la cámara se coloca sola detrás de la moto; si el niño arrastra, manda él y vuelve sola al soltar
         if (lk.x || lk.y || controls.look.id !== null || controls.mouse) camIdle = 0; else camIdle += dt;
         if (camIdle > .9) {
-          const calm = document.documentElement.classList.contains('calm'), d = Math.atan2(Math.sin(moto.yaw - player.yaw), Math.cos(moto.yaw - player.yaw));
+          const calm = document.documentElement.classList.contains('calm'), d = Math.atan2(Math.sin(cur.v.yaw - player.yaw), Math.cos(cur.v.yaw - player.yaw));
           player.yaw += d * (1 - Math.exp(-(calm ? 1.6 : 3.5) * dt)); player.pitch += (-.3 - player.pitch) * (1 - Math.exp(-1.5 * dt));
         }
       }
-      camLen += ((riding ? CAM_MOTO : CAM_DIST) - camLen) * Math.min(1, dt * 3);
+      camLen += ((riding ? (cur === jeepO ? CAM_JEEP : CAM_MOTO) : CAM_DIST) - camLen) * Math.min(1, dt * 3);
       const jump = controls.read(mv);
       if (fading || curtain) { mv.x = mv.y = 0; }
       world.ensureAround(player.x, player.z, 1); // el suelo alrededor siempre existe (aunque aún no se vea)
       const ox = player.x, oz = player.z;
-      if (moto && riding && !curtain && !fading) { // conduce: la moto manda y el jugador va pegado a ella
-        moto.update(dt, mv, controls.turn);
-        if (moto.ev) sfx(moto.ev === 1 ? 'try' : 'tap');
-        Object.assign(player, { x: moto.x, y: moto.y, z: moto.z, vy: 0, onGround: true, stepOff: moto.stepOff, waterT: 0 });
-        if (moto.y < -6) { riding = false; const g = def.garage; world.ensureAround(g.x, g.z, 1); moto.place(g.x, g.y, g.z, g.yaw); const s = world.spawn; Object.assign(player, { x: s.x, y: s.y + .01, z: s.z, vy: 0, stepOff: 0 }); applyRide(); }
-      } else {
-        if (!curtain) player.update(dt, mv, jump && !fading, controls.turn * 1.8, controls.running);
-        if (moto && !curtain && Math.hypot(player.x - moto.x, player.z - moto.z) < 40) { moto.update(dt, { x: 0, y: 0 }, 0); } // aparcada: solo se asienta
-      }
+      if (cur && riding && !curtain && !fading) { // conduce: el vehículo manda y el jugador va pegado a él
+        const v = cur.v;
+        v.update(dt, mv, controls.turn);
+        if (v.ev) sfx(v.ev === 1 ? 'try' : v.ev === 3 ? 'place' : 'tap');
+        Object.assign(player, { x: v.x, y: v.y, z: v.z, vy: 0, onGround: true, stepOff: v.stepOff, waterT: 0 });
+        if (v.y < -6) { riding = false; cur = null; for (const o of vehicles) { const g = vSpot[o.id]; world.ensureAround(g.x, g.z, 1); o.v.place(g.x, g.y, g.z, g.yaw); } const s = world.spawn; Object.assign(player, { x: s.x, y: s.y + .01, z: s.z, vy: 0, stepOff: 0 }); applyRide(); }
+      } else if (!curtain && !riding) player.update(dt, mv, jump && !fading, controls.turn * 1.8, controls.running);
+      if (!(cur && riding && !curtain && !fading) && !curtain) for (const o of vehicles) if (o !== cur && Math.hypot(player.x - o.v.x, player.z - o.v.z) < 40) o.v.update(dt, { x: 0, y: 0 }, 0); // aparcados: solo se asientan
       if (player.lost && !fading && !riding) { // se cae al agua: vuelve suavemente al último sitio seco cercano
         fading = true; fade.style.opacity = 1;
         timer = setTimeout(() => { player.respawn(true); fade.style.opacity = 0; timer = setTimeout(() => { fading = false; }, 300); }, 450);
@@ -358,7 +391,7 @@ export function mount(root, params = {}) {
       if (tp) {
         let gy = player.y - 8; for (let k = 0; k < 9; k++) if (world.solidAt(Math.floor(px), Math.floor(player.y - .01) - k, Math.floor(pz))) { gy = Math.floor(player.y - .01) - k + 1; break; }
         const wx = mv.x * cy - mv.y * sy, wz = -mv.x * sy - mv.y * cy;
-        avatar.update(dt, riding ? { ...moto.seat(seatP), speed: 0, mx: 0, mz: 0, camYaw: player.yaw, onGround: true, vy: 0, wet: false, groundY: moto.y, sit: true, face: moto.yaw } : { x: px, y: player.y + player.stepOff, z: pz, speed: dt > 0 && !curtain ? Math.hypot(px - ox, pz - oz) / dt : 0, mx: wx, mz: wz, camYaw: player.yaw, onGround: player.onGround, vy: player.vy, wet: player.waterT > 0, groundY: gy });
+        avatar.update(dt, riding ? { ...cur.v.seat(seatP, cur === jeepO ? -1 : 0), speed: 0, mx: 0, mz: 0, camYaw: player.yaw, onGround: true, vy: 0, wet: false, groundY: cur.v.y, sit: true, face: cur.v.yaw } : { x: px, y: player.y + player.stepOff, z: pz, speed: dt > 0 && !curtain ? Math.hypot(px - ox, pz - oz) / dt : 0, mx: wx, mz: wz, camYaw: player.yaw, onGround: player.onGround, vy: player.vy, wet: player.waterT > 0, groundY: gy });
         avatar.setOpacity(Math.max(0, Math.min(1, (camDist - .8) / .9)));
       } else avatar.setOpacity(0);
       // Apuntado (sin crear objetos): rayo desde la cámara hacia donde mira; desde fuera solo vale lo que está al alcance del personaje.
@@ -375,7 +408,11 @@ export function mount(root, params = {}) {
         const q = def.plot;
         if (curtain || Math.hypot(q.x - player.x, q.z - player.z) < 12) plotEdge.hide(); else { v3.set(q.x, GY_PLOT, q.z).project(camera); plotEdge.update(v3.x, v3.y, v3.z > 1); }
       }
-      if (motoBtn) { const show = riding || (!curtain && Math.hypot(player.x - moto.x, player.z - moto.z) < 3 && Math.abs(player.y - moto.y) < 2.5); if (show !== motoShown) { motoShown = show; motoBtn.style.display = show ? 'flex' : 'none'; } }
+      for (const o of vehicles) { const v = o.v, show = cur === o || (!cur && !curtain && Math.hypot(player.x - v.x, player.z - v.z) < (o === jeepO ? 4.3 : 3) && Math.abs(player.y - v.y) < 2.5); if (show !== o.shown) { o.shown = show; o.btn.style.display = show ? 'flex' : 'none'; } }
+      if (pax) { // el acompañante va sentado a la derecha del jeep (también aparcado, mientras esté cerca)
+        const near = jeepO.passenger && Math.hypot(player.x - jeep.x, player.z - jeep.z) < 60; pax.root.visible = near;
+        if (near) pax.update(dt, { ...jeep.seat(seatQ, 1), speed: 0, mx: 0, mz: 0, camYaw: jeep.yaw, onGround: true, vy: 0, wet: false, groundY: jeep.y, sit: true, face: jeep.yaw });
+      }
       parts.update(dt); col.update(dt, time); jobs.update(dt, time); bots?.update(dt, time);
       posT += dt; if (posT > 1.5) { posT = 0; if (!curtain) persist(false); }
       view.update(player.x, player.z, curtain ? 40 : 4); // tras la cortina, carga deprisa; luego, poco a poco
@@ -392,7 +429,7 @@ export function mount(root, params = {}) {
 
     return () => {
       dead = true; cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      motoBtn?.remove(); if (moto) { scene.remove(moto.root); moto.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };
