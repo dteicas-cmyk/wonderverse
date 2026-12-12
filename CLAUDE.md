@@ -14,7 +14,7 @@ Diseño: docs/PLAN.md (resumen del PDF de la Fase 0). Progreso: docs/CUADERNO.md
 7. Mensaje final a Diego: 2-3 frases en español, sin tecnicismos.
 
 ## Reglas de diseño (no negociables)
-- Iconos, dibujos, sonidos y guías visuales (flechas, brillos); nada de texto para el niño. Sin voz por defecto (a Diego no le gusta la voz robótica; se puede encender en padres). Botones ≥ 80 px. Sin límites de tiempo dentro de los juegos.
+- Iconos, dibujos, sonidos y guías visuales (flechas, brillos); nada de texto para el niño. Sin voz por defecto (a Diego no le gusta la voz robótica; se puede encender en padres). Botones ≥ 80 px en menús; en el juego de bloques, botones más pequeños tipo Roblox (HUD_ZOOM en scenes/build.js, petición de Diego 2026-12-12). Sin límites de tiempo dentro de los juegos.
 - Fallar nunca quita nada; tras 3 fallos baja la dificultad y aparece ayuda (core/adapt.js).
 - Sin rachas, cajas de botín, notificaciones ni nada que empuje a volver. Sin red, cuentas ni analíticas.
 - No incluir nombres ni datos de la familia en el código.

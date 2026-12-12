@@ -24,6 +24,8 @@ Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa 
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
 
 ## Historial
+### 2026-12-12 · Botones más pequeños en el juego de bloques (wv-c.19)
+- Diego: los botones eran demasiado grandes (Ian juega a Roblox). Todos los botones del juego (y la barra de bloques) encogen al 72 % hacia su esquina con `zoom` (HUD_ZOOM en src/scenes/build.js; 1 = tamaño original). Probado 1180x820 y 820x1180, también en helicóptero, sin errores.
 ### 2026-12-12 · Arreglo: botones lejos del joystick (wv-c.18)
 - Ian pulsaba sin querer 🌲 y 🗺️ (estaban encima del joystick). Ahora todos los botones de la izquierda van arriba en dos columnas (88 px): 🏝️ 🗺️ / 👤 🏠 / 👁️ 🌲. Debajo de 300 px a la izquierda no hay nada. Probado 1180x820 y 820x1180 sin errores.
 ### 2026-12-12 · V-5 (parte 2): globo enganchado y abuelito despistado

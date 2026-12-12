@@ -43,6 +43,7 @@ export function setSelected(id) { if (id === B.FLOWER2) id = B.FLOWER; if (BAR.i
 
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k));
+const HUD_ZOOM = .72; // tamaño de los botones del juego (1 = el tamaño original, grande)
 const BTN = 'position:absolute;right:50px;width:108px;height:108px;border-radius:50%;border:5px solid rgba(255,255,255,.88);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s';
 // Vista desde fuera: la cámara va detrás y un poco por encima del personaje, algo hacia un hombro (así la mira no tapa al personaje).
 const CAM_DIST = 4, CAM_MOTO = 6.2, CAM_JEEP = 7.4, CAM_HELI = 10.2, CAM_BOAT = 7.2, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
@@ -60,7 +61,12 @@ export function mount(root, params = {}) {
   const host = el('div', { style: 'position:absolute;inset:0;touch-action:none' });
   // Cortina: tapa la pantalla mientras se cargan los trozos cercanos y al volver del agua.
   const fade = el('div', { style: `position:absolute;inset:0;background:${hex(HORIZON)};opacity:1;transition:opacity .4s;pointer-events:none;z-index:8` });
-  root.append(host, fade, backBtn(() => go('island')));
+  // Botones más pequeños (Diego, 2026-12-12: Ian está acostumbrado a juegos tipo Roblox). zoom encoge cada botón hacia su esquina,
+  // con su tamaño y su distancia al borde, así que la colocación relativa se mantiene.
+  host.className = 'wv-hud';
+  const hudCss = el('style', { textContent: '.wv-hud>button,.wv-hud>.wv-bar,.wv-hud>.wv-undo{zoom:' + HUD_ZOOM + '}.wv-root-b>.corner{zoom:' + HUD_ZOOM + '}' });
+  root.classList.add('wv-root-b');
+  root.append(hudCss, host, fade, backBtn(() => go('island')));
   const badge = saveBadge(root); // disquete pequeñito al guardar (sin texto)
   const offSaved = store.onSaved(() => badge.flash());
 
