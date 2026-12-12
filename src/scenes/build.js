@@ -26,7 +26,9 @@ import { createJeep } from '../blocks/jeep.js';
 import { createHeli } from '../blocks/heli.js';
 import { createBoat } from '../blocks/boat.js';
 import { createMap } from '../blocks/map.js';
-import { createLife } from '../blocks/life.js';
+import { createLife, PLACES } from '../blocks/life.js';
+import { createRouteView } from '../blocks/route.js';
+import { BOAT, CABIN, LOGPILE, MIRADOR, BRIDGE } from '../blocks/city.js';
 import { createEvents } from '../blocks/events.js';
 import { createStars } from '../blocks/stars.js';
 import { createBuilds } from '../blocks/builds.js';
@@ -300,11 +302,22 @@ export function mount(root, params = {}) {
     // Misiones de construir (V-2): vecino en la puerta de la parcela, fantasmas, troncos del bosque y regalo (bloque nuevo para la barra).
     let hotbarRef = null;
     const builds = life ? createBuilds({ scene, world, camera, player, host, atlas, save, say, sfx, parts, easy, life, edits, hotbar: { glow: id => hotbarRef?.glow(id), add: id => hotbarRef?.add(id) }, select: id => { setSelected(id); }, inBar: id => BAR.includes(id), getRide: () => (riding ? cur?.id : null) }) : null;
-    // Mapa (A-9c): botón 🗺️ grande abajo en la columna izquierda; tocar un vehículo en el mapa pone una flecha guía hacia él.
-    let guide = null, guideO = null;
-    const mapUI = city ? createMap({ host, world, bounds: def.heliBounds, plot: def.plot, sfx,
-      getState: () => ({ player: { x: player.x, z: player.z, yaw: player.yaw }, vehicles: vehicles.map(o => ({ id: o.id, icon: o.icon, x: o.v.x, z: o.v.z })), stars: stars ? { n: stars.count, total: stars.total } : null, marks: [...(life?.marks() || []), ...(events?.marks() || []), ...(builds?.marks() || [])] }),
-      onPick: id => { guideO = vehicles.find(o => o.id === id) || null; guide?.remove(); guide = guideO ? edgeArrow(host, { icon: guideO.icon }) : null; } }) : null;
+    // Mapa (A-9c): botón 🗺️ grande abajo en la columna izquierda. Tocar un sitio, un vehículo o el terreno en el mapa marca un destino:
+    // la ruta sale en el mapa y en la calle (flechas amarillas en el suelo + flecha en el borde con el icono). Una sola guía a la vez.
+    const places = city ? [{ id: 'home', icon: '🏠', x: def.plot.x, z: def.plot.z }, ...Object.entries(PLACES).map(([id, p]) => ({ id, icon: p.icon, x: p.x, z: p.z })),
+      { id: 'pier', icon: '🏞️', x: BOAT.x, z: BOAT.z, tx: 196, tz: -32 }, { id: 'cabin', icon: '🛖', x: (CABIN.x0 + CABIN.x1 + 1) / 2, z: (CABIN.z0 + CABIN.z1 + 1) / 2, tx: CABIN.x1 + 3, tz: (CABIN.z0 + CABIN.z1 + 1) / 2 },
+      { id: 'logs', icon: '🪵', x: LOGPILE.x, z: LOGPILE.z }, { id: 'mirador', icon: '⛰️', x: MIRADOR.x, z: MIRADOR.z }, { id: 'bridge', icon: '🌉', x: BRIDGE.x, z: BRIDGE.z, tx: BRIDGE.x, tz: BRIDGE.z + 7 }] : [];
+    let mapUI = null;
+    const route = city ? createRouteView({ scene, world, camera, host, player, getGrid: () => mapUI.grid(), getRide: () => (riding ? cur?.id : null),
+      onArrive: (d, p) => { sfx('ok'); sfx('coin'); const y = (p.y ?? player.y) + 1.5; for (const c of [0xffd23f, 0xff7fb5, 0x4cc65a, 0x3d8bff]) parts.burst(p.x + (Math.random() - .5) * 2, y, p.z + (Math.random() - .5) * 2, c); } }) : null;
+    mapUI = city ? createMap({ host, world, bounds: def.heliBounds, plot: def.plot, sfx,
+      getState: () => ({ player: { x: player.x, z: player.z, yaw: player.yaw }, places, vehicles: vehicles.map(o => ({ id: o.id, icon: o.icon, x: o.v.x, z: o.v.z })), stars: stars ? { n: stars.count, total: stars.total } : null, marks: [...(life?.marks() || []), ...(events?.marks() || []), ...(builds?.marks() || [])] }),
+      getRoute: () => (route?.dest ? { dest: route.dest, points: route.line() } : null),
+      onClear: () => route.clear(),
+      onPick: d => {
+        const o = d.vehicle ? vehicles.find(v => v.id === d.id) : null;
+        route.set(o ? { id: d.id, icon: d.icon, x: o.v.x, z: o.v.z, pos: () => o.v, r: 8, reached: () => cur === o } : { id: d.id, icon: d.icon, x: d.x, z: d.z, r: 6 });
+      } }) : null;
     let mapBtn = null;
     if (mapUI) {
       mapBtn = el('button', { ariaLabel: 'Mapa', innerHTML: '<span style="font-size:62px;line-height:1;pointer-events:none">🗺️</span>' });
@@ -369,7 +382,7 @@ export function mount(root, params = {}) {
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { worldId, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, mapBtn, get guide() { return guide; }, get guideId() { return guideO?.id; }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, map: mapUI, mapBtn, route: route && { get dest() { return route.dest; }, get points() { return route.points; }, get samples() { return route.samples; }, info: route.info, set: (x, z, icon = '📍') => route.set({ id: 'pin', icon, x, z }), clear: () => route.clear() }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
@@ -461,11 +474,7 @@ export function mount(root, params = {}) {
         const q = def.plot;
         if (curtain || Math.hypot(q.x - player.x, q.z - player.z) < 12) plotEdge.hide(); else { v3.set(q.x, GY_PLOT, q.z).project(camera); plotEdge.update(v3.x, v3.y, v3.z > 1); }
       }
-      if (guide) { // flecha guía hacia el vehículo elegido en el mapa: se apaga al llegar o al subirse
-        const v = guideO.v;
-        if (curtain || cur === guideO || Math.hypot(v.x - player.x, v.z - player.z) < 8) { if (cur === guideO || !curtain) { guide.remove(); guide = guideO = null; } else guide.hide(); }
-        else { v3.set(v.x, v.y + 2, v.z).project(camera); guide.update(v3.x, v3.y, v3.z > 1); }
-      }
+      route?.update(dt, time, curtain);
       for (const o of vehicles) { const v = o.v, show = cur === o || (!cur && !curtain && Math.hypot(player.x - v.x, player.z - v.z) < (o === jeepO || o === heliO || o === boatO ? 4.3 : 3) && Math.abs(player.y - v.y) < 2.5); if (show !== o.shown) { o.shown = show; o.btn.style.display = show ? 'flex' : 'none'; } }
       if (boatO) boatO.btn.style.opacity = cur === boatO && !boat.canExit ? .5 : 1; // la barca solo deja bajar junto a tierra
       if (heliO) { // el botón de bajar del helicóptero se apaga mientras vuela (solo se baja posado); zumbido suave del rotor, más bajo cuanto más lejos
@@ -492,7 +501,7 @@ export function mount(root, params = {}) {
 
     return () => {
       dead = true; rotorHum(-1); cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); builds?.dispose(); events?.dispose(); stars?.dispose(); life?.dispose(); mapBtn?.remove(); guide?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); route?.dispose(); builds?.dispose(); events?.dispose(); stars?.dispose(); life?.dispose(); mapBtn?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };
