@@ -126,6 +126,7 @@ const RACE = {
   giggle: [['triangle', 700, 940, .08, .55, 0], ['triangle', 760, 1020, .08, .55, .1], ['triangle', 820, 1100, .08, .55, .2], ['triangle', 880, 1180, .12, .5, .3]], // risita
   help:   [['triangle', 523, 523, .12, .6, 0], ['triangle', 659, 659, .12, .6, .12], ['triangle', 784, 784, .25, .6, .24]],
   meow:   [['triangle', 520, 820, .16, .6, 0], ['triangle', 820, 430, .3, .6, .14]],       // maullido
+  honk:   [['triangle', 330, 330, .14, .45, 0], ['triangle', 262, 262, .2, .45, .16]],     // bocina suave
   coin:   [['square', 1318, 1318, .07, .25, 0], ['square', 1760, 1760, .2, .25, .07]],  // moneda
   quack:  [['sawtooth', 460, 300, .09, .35, 0], ['sawtooth', 430, 280, .11, .35, .13]],   // cuá cuá
   event:  [['triangle', 523, 523, .1, .6, 0], ['triangle', 659, 659, .1, .6, .1], ['triangle', 784, 784, .1, .6, .2], ['triangle', 1047, 1047, .1, .6, .3], ['triangle', 784, 784, .1, .5, .4], ['triangle', 1047, 1047, .3, .7, .5]], // aviso alegre de evento

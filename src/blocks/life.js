@@ -3,7 +3,7 @@
 // Para añadir una misión: una fila más en MISSIONS (kind 'deliver' | 'find' | 'collect'). Para un sitio nuevo: una fila en PLACES.
 // Reglas: una sola misión aceptada a la vez; abandonar (❌) no castiga; nada se pierde; siempre hay algún ❗ en la ciudad.
 import * as THREE from '../vendor/three/three.module.js';
-import { B, SOLID } from './world.js';
+import { B, SOLID, CS, H, CH } from './world.js';
 import { createAvatar } from './avatar.js';
 import { PLOT, HELIPADS } from './city.js';
 import { edgeArrow } from '../core/ui.js';
@@ -34,6 +34,7 @@ export const MISSIONS = [
   { id: 'helado', kind: 'deliver', item: '🍦', to: 'park', ask: ['🍦', '➡️', '🌳'], coins: [6, 10], star: .2 },
   { id: 'gatito', kind: 'find', thing: '🐱', ask: ['🐱', '❓'], sound: 'meow', coins: [9, 14], star: .35 },
   { id: 'gatito-tejado', kind: 'find', roof: true, thing: '🐱', ask: ['🐱', '⬆️', '🏠', '🚁'], sound: 'meow', coins: [12, 18], star: 1 },
+  { id: 'globo-arbol', kind: 'find', roof: true, high: true, thing: '🎈', ask: ['🎈', '⬆️', '🌳'], sound: 'pop', coins: [10, 16], star: 1 },
   { id: 'pelota', kind: 'find', thing: '⚽', ask: ['⚽', '❓'], coins: [7, 11], star: .25 },
   { id: 'llave', kind: 'find', thing: '🔑', ask: ['🔑', '❓'], coins: [7, 11], star: .25 },
   { id: 'peluche', kind: 'find', thing: '🧸', ask: ['🧸', '❓'], coins: [8, 12], star: .3 },
@@ -173,6 +174,31 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
   // ---- calles: puntos al azar para esconder cosas ----
   const streetPt = () => { const i = irnd(0, 4), t = rnd(14, 186); return Math.random() < .5 ? [4 + 48 * i + rnd(-2, 2), t] : [t, 4 + 48 * i + rnd(-2, 2)]; };
   const farFrom = (x, z, a, b) => Math.hypot(x - a, z - b);
+  // busca un árbol de verdad (hojas sobre un tronco) a 20-70 bloques de Ian; devuelve { x, z, y } con y = justo encima de las hojas
+  function treeTop() {
+    const tmp = new Uint8Array(CH), c0x = Math.floor(player.x / CS), c0z = Math.floor(player.z / CS), cs = [];
+    for (let dx = -5; dx <= 5; dx++) for (let dz = -5; dz <= 5; dz++) cs.push([c0x + dx, c0z + dz]);
+    cs.sort(() => Math.random() - .5);
+    for (const [cx, cz] of cs) {
+      const cand = [];
+      for (let i = 0; i < 256; i++) {
+        const x = cx * CS + (i & 15), z = cz * CS + (i >> 4), d = Math.hypot(x + .5 - player.x, z + .5 - player.z);
+        if (d < 20 || d > 70 || (x > PLOT.x0 - 2 && x < PLOT.x1 + 3 && z > PLOT.z0 - 2 && z < PLOT.z1 + 3)) continue;
+        cand.push(i);
+      }
+      if (!cand.length) continue;
+      const loaded = world.loaded(cx * CS, cz * CS); if (!loaded) world.gen.fill(tmp, cx, cz);
+      const at = (i, y) => loaded ? world.get(cx * CS + (i & 15), y, cz * CS + (i >> 4)) : tmp[i | (y << 8)];
+      const found = [];
+      for (const i of cand) {
+        let top = -1, log = false;
+        for (let y = H - 1; y >= 20; y--) { const id = at(i, y); if (id === B.LEAVES && top < 0) top = y; else if (id === B.LOG) log = true; else if (top >= 0 && !log && (id === B.GRASS || id === B.DIRT)) break; }
+        if (top >= 24 && log && at(i, top + 1) === B.AIR && at(i, top + 2) === B.AIR) found.push({ x: cx * CS + (i & 15), z: cz * CS + (i >> 4), y: top + 1 });
+      }
+      if (found.length) return pick(found);
+    }
+    return null;
+  }
   function spotNear(min, max, avoid = []) { // punto de calle a min..max de Ian, lejos de los demás
     for (let k = 0; k < 60; k++) { const p = streetPt(), d = farFrom(p[0], p[1], player.x, player.z); if (d >= min && d <= max && avoid.every(q => farFrom(p[0], p[1], q.x, q.z) > 12) && !(p[0] > PLOT.x0 - 2 && p[0] < PLOT.x1 + 3 && p[1] > PLOT.z0 - 2 && p[1] < PLOT.z1 + 3)) return p; }
     return streetPt();
@@ -202,6 +228,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
       if (to === 'npc') { const c = neighbors.filter(o => o !== nb).sort((a, b) => Math.abs(nd(a) - 40) - Math.abs(nd(b) - 40)); const r = pick(c.slice(0, 3)); return { recipient: r, targets: [{ x: r.x, z: r.z, icon: '🏠', ref: r }], ask: [def.item, '➡️', def.ask[2]] }; }
       const p = PLACES[to]; return { targets: [{ x: p.x, z: p.z, icon: p.icon, place: to }], ask: [def.item, '➡️', p.icon] };
     }
+    if (def.high) { const t = treeTop(); if (t) return { targets: [{ x: t.x + .5, z: t.z + .5, y: t.y, icon: def.thing, item: true, high: true }], ask: def.ask }; }
     if (def.roof) { const h = pick(['shop', 'fire', 'gas']); const H = HELIPADS[h]; return { targets: [{ x: H.x + .5, z: H.z + .5, y: H.y + 1, icon: def.thing, item: true }], ask: def.ask }; }
     if (def.kind === 'find') { const p = spotNear(30, 75, [nb]); return { targets: [{ x: p[0], z: p[1], icon: def.thing, item: true }], ask: def.ask }; }
     const T = [];
@@ -250,7 +277,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     if (!M) return;
     M.t += dt;
     const def = M.def;
-    const near = (t, r) => Math.hypot(t.x - player.x, t.z - player.z) < r && Math.abs(player.y - (t.y ?? GY1)) < 14;
+    const near = (t, r) => Math.hypot(t.x - player.x, t.z - player.z) < r && Math.abs(player.y - (t.y ?? GY1)) < 14 && (!t.high || player.y >= t.y - 2.5);
     for (const t of M.targets) if (t.ref) { t.x = t.ref.x; t.z = t.ref.z; }
     if (def.kind === 'deliver') { if (near(M.targets[0], ARRIVE + .4)) finish(); return; }
     if (M.phase === 'back') { const t = M.targets[0]; if (near(t, ARRIVE)) finish(); return; }

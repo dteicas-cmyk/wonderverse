@@ -1,6 +1,6 @@
 // Ciudad viva V-3: eventos de ciudad ("algo está pasando"). Solo en el mundo 'city'; se apoya en la API de life.js (monedas, confeti, vecinos).
 // Cada 3-5 minutos de juego (dt x life.timeScale) empieza UN evento (nunca dos a la vez) que dura 2-4 minutos o hasta completarlo.
-// Eventos (tabla EVENTS): 🎈 festival de globos · 🐥 invasión de patitos · 🎁 lluvia de regalos · 🍦 camión de helados · 🦠 ¡Defiende la ciudad! (virus graciosos + cañón de pelotas, V-4).
+// Eventos (tabla EVENTS): 🎈 festival de globos · 🐥 invasión de patitos · 🎁 lluvia de regalos · 🍦 camión de helados · 👴 abuelito sin gafas · 🦠 ¡Defiende la ciudad! (virus graciosos + cañón de pelotas, V-4).
 // Todo con dibujos: aviso grande que bota, icono + puntitos de progreso arriba, flecha de borde, iconos en el mapa. Nada de texto, nada hace daño.
 // Para añadir un evento: una entrada en EVENTS (id, icon, color) y una función en BUILD que devuelve
 //   { update(dt, time), target() -> {x,y,z,icon}|null, marks() -> [...], prog() -> {n, total, extra}, done, cleanup() }.
@@ -15,6 +15,7 @@ export const EVENTS = [
   { id: 'patitos', icon: '🐥', color: '#ffc61a' },
   { id: 'regalos', icon: '🎁', color: '#9a5cf0' },
   { id: 'helados', icon: '🍦', color: '#ff8fb8' },
+  { id: 'abuelito', icon: '👓', color: '#6a9bd8' },
   { id: 'virus', icon: '🦠', color: '#7ad04a' },
 ];
 const FOUNTAIN = { x: 124.5, z: 76.5, r: 9, orbit: 2.3, y: 25.15, icon: '⛲' }; // fuente de la plaza (agua en y 24)
@@ -368,6 +369,69 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
       prog: () => ({ n: ev.n, total: 3, extra: ev.carry > 0 ? '🍦'.repeat(ev.carry) : '' }),
       cleanup() { scene.remove(mesh); geo.dispose(); for (const s of [...kids, carrySpr, ...reqs.map(r => r.spr)]) dropSprite(s); },
       debug: { truck: T, reqs, give() { ev.carry = 3 - ev.n; }, deliver: i => deliver(reqs[i ?? reqs.findIndex(r => !r.got)]) },
+    });
+    return ev;
+  };
+
+  // ---- 👴 el abuelito que perdió las gafas: fase 1 buscar 👓 en la calle, fase 2 llevárselas al coche ----
+  BUILD.abuelito = () => {
+    const P = (g, x, y, z, c, o) => part(g, x, y, z, c, o);
+    const geo = merge([
+      P(BOX, 0, 1.05, 0, 0x8fd3a8, { sx: 2.2, sy: 1, sz: 3.6 }), P(BOX, 0, 1.9, -.2, 0xb8e6c8, { sx: 1.9, sy: .85, sz: 1.9 }),
+      P(BOX, 0, 1.95, .78, 0xcdeeff, { sx: 1.7, sy: .6, sz: .08 }), P(BOX, 0, 2.38, -.2, 0xfff0c8, { sx: 2.1, sy: .1, sz: 2.1 }),
+      P(SPH, -.7, 1.05, 1.8, 0xfff3a0, { sx: .22, sy: .22, sz: .22 }), P(SPH, .7, 1.05, 1.8, 0xfff3a0, { sx: .22, sy: .22, sz: .22 }),
+      ...[[-1.1, 1.2], [1.1, 1.2], [-1.1, -1.2], [1.1, -1.2]].map(([x, z]) => P(CYL, x, .45, z, 0x4a4a5c, { sx: .45, sy: .3, sz: .45, rz: Math.PI / 2 })),
+    ]);
+    const mesh = new THREE.Mesh(geo, MAT); mesh.frustumCulled = false; scene.add(mesh);
+    const I0 = Math.max(0, Math.min(3, Math.round((player.x - 4) / 48 - .5))), J0 = Math.max(0, Math.min(3, Math.round((player.z - 4) / 48 - .5)));
+    const X0 = 4 + 48 * I0, Z0 = 4 + 48 * J0, ring = [[X0, Z0], [X0 + 48, Z0], [X0 + 48, Z0 + 48], [X0, Z0 + 48]], way = ring.slice();
+    // el coche empieza en una esquina lejos de Ian; las gafas, a 20-50 bloques del coche sobre otra calle
+    const C = { x: 0, z: 0, seg: 1, yaw: 0, pause: 0, zig: 0, speed: 1.6 };
+    const c0 = ring.slice().sort((a, b) => Math.hypot(b[0] - player.x, b[1] - player.z) - Math.hypot(a[0] - player.x, a[1] - player.z))[0]; C.x = c0[0]; C.z = c0[1]; C.seg = (ring.findIndex(p => p[0] === c0[0] && p[1] === c0[1]) + 1) % 4;
+    let G = null;
+    for (let k = 0; k < 80 && !G; k++) { const p = streetPt(); const d = Math.hypot(p[0] - C.x, p[1] - C.z); if (d >= 20 && d <= 50 && !(p[0] > 105 && p[0] < 132 && p[1] > 105 && p[1] < 132)) G = { x: p[0], z: p[1] }; }
+    if (!G) G = { x: C.x + 25, z: C.z + 5 };
+    mesh.position.set(C.x, GY1, C.z);
+    const head = sprite('👓❓', 2.4, { depthTest: false }), gl = sprite('👓', 2, { depthTest: false });
+    const glassSpr = sprite('👓', 1.4, { depthTest: false }); glassSpr.visible = false;
+    const ev = { n: 0, total: 2, done: false, carry: 0, phase: 1, dur: 1500, hT: 0, jT: 0, car: C, glasses: G, gone: false };
+    const cd = () => Math.hypot(C.x - player.x, C.z - player.z);
+    function finish() {
+      ev.phase = 3; ev.n = 2; ev.carry = 0; ev.done = true; glassSpr.visible = false; C.pause = 1.2; C.speed = 3.2;
+      sprSet(head, '👴😎'); sfx('ok'); sfx('star'); sfx('honk'); puff(C.x, GY1 + 3, C.z, COLS, '😎'); life.give(irnd(12, 18), 1); life.celebrate(14, 1);
+    }
+    function sprSet(s, e) { const k = e + 'T'; let m = spriteMats.get(k); if (!m) { m = new THREE.SpriteMaterial({ map: emojiTex(e), transparent: true, fog: false, depthTest: false, depthWrite: false }); spriteMats.set(k, m); } s.material = m; s.scale.set(2.4 * 2, 2.4, 1); }
+    Object.assign(ev, {
+      update(dt, time) {
+        const d = cd(), low = Math.abs(player.y - GY1) < 8;
+        // el coche va muy despacio haciendo eses; se para cuando Ian trae las gafas y está cerca
+        const stopNear = ev.phase === 2 && d < 8;
+        if (C.pause > 0) C.pause -= dt;
+        if (!stopNear && C.pause <= 0) {
+          const w = way[C.seg], dx = w[0] - C.x, dz = w[1] - C.z, dd = Math.hypot(dx, dz);
+          if (dd < .6) C.seg = (C.seg + 1) % 4; else {
+            C.zig += dt; const m = Math.min(dd, C.speed * dt), ux = dx / dd, uz = dz / dd, sw = Math.sin(C.zig * .9) * 1.1;
+            C.x += ux * m - uz * sw * dt; C.z += uz * m + ux * sw * dt;
+            const ty = Math.atan2(dx + (-uz) * sw * 2, dz + ux * sw * 2); let da = ty - C.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); C.yaw += da * Math.min(1, dt * 3);
+          }
+        }
+        mesh.position.set(C.x, GY1 + Math.sin(time * 6) * .02, C.z); mesh.rotation.y = C.yaw;
+        head.position.set(C.x, GY1 + 4.4 + Math.sin(time * 2.5) * .25, C.z);
+        ev.jT -= dt; if (ev.jT <= 0 && !ev.done) { ev.jT = 5; if (d < 40) sfx('honk'); }
+        if (low && d < 3.2 && d > .01) { const push = (3.2 - d) * Math.min(1, dt * 10) * .6; nudge((player.x - C.x) / d * push, (player.z - C.z) / d * push); }
+        if (ev.phase === 1) {
+          gl.position.set(G.x, GY1 + 1.2 + Math.abs(Math.sin(time * 3)) * .5, G.z);
+          if (low && Math.hypot(G.x - player.x, G.z - player.z) < 3) { ev.phase = 2; ev.n = 1; ev.carry = 1; gl.visible = false; glassSpr.visible = true; sfx('pop'); sfx('star'); puff(G.x, GY1 + 2, G.z, ['#9ad0ff', '#fff3a0'], '👓'); }
+        } else if (ev.phase === 2) {
+          glassSpr.position.set(player.x, player.y + ({ moto: 3.2, jeep: 3.7, heli: 4.2, boat: 4.6 }[getRide?.()] || 2.8) + Math.sin(time * 4) * .12, player.z);
+          if (d < 4.2) finish();
+        }
+      },
+      target() { return ev.phase === 1 ? { x: G.x, y: GY1 + 3, z: G.z, icon: '👓' } : { x: C.x, y: GY1 + 4, z: C.z, icon: '👴' }; },
+      marks() { return ev.phase === 1 ? [{ x: G.x, z: G.z, icon: '👓', badge: '📍', ring: '#6a9bd8' }, { x: C.x, z: C.z, icon: '👴', badge: '🚗', ring: '#6a9bd8' }] : [{ x: C.x, z: C.z, icon: '👴', badge: '🚗', ring: '#6a9bd8' }]; },
+      prog: () => ({ n: ev.n, total: 2, extra: ev.carry > 0 ? '👓' : '' }),
+      cleanup() { scene.remove(mesh); geo.dispose(); for (const s of [head, gl, glassSpr]) dropSprite(s); },
+      debug: { car: C, glasses: G, get phase() { return ev.phase; }, giveGlasses() { if (ev.phase === 1) { player.x = G.x; player.z = G.z; } }, teleportCar() { player.x = C.x + 2; player.z = C.z + 2; } },
     });
     return ev;
   };
