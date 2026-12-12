@@ -2,7 +2,7 @@
 import { SHIRTS, HATS } from './avatar.js';
 
 const hex = c => '#' + c.toString(16).padStart(6, '0');
-const BTN = 'position:absolute;left:20px;width:92px;height:92px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#f4fbff,#bfe3f7);box-shadow:0 7px 0 #86b9d6,0 12px 18px rgba(0,0,0,.25)';
+const BTN = 'position:absolute;left:20px;width:88px;height:88px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#f4fbff,#bfe3f7);box-shadow:0 7px 0 #86b9d6,0 12px 18px rgba(0,0,0,.25)';
 const CIRCLE = 'width:88px;height:88px;border-radius:50%;border:5px solid #fff;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:50px;line-height:1;box-shadow:0 5px 0 rgba(0,0,0,.22);touch-action:manipulation;position:relative';
 
 // Muñequito del botón: cabeza y camiseta del color elegido.
@@ -14,7 +14,7 @@ const OUT = shirt => `<svg viewBox="0 0 64 64" width="62" height="62" style="poi
 export function createAvatarUI({ host, save, avatar, getView, setView, sfx, say }) {
   const look = () => save.get().avatar;
   const viewBtn = document.createElement('button'), meBtn = document.createElement('button');
-  viewBtn.style.cssText = BTN + ';top:250px'; meBtn.style.cssText = BTN + ';top:136px';
+  viewBtn.style.cssText = BTN + ';top:208px'; meBtn.style.cssText = BTN + ';top:112px';
   viewBtn.setAttribute('aria-label', 'Cambiar vista'); meBtn.setAttribute('aria-label', 'Mi personaje');
   const paint = () => { const l = look(); meBtn.innerHTML = mini(SHIRTS[l.shirt] ?? SHIRTS[0]); viewBtn.innerHTML = getView() === 'third' ? EYE : OUT(SHIRTS[l.shirt] ?? SHIRTS[0]); };
   const press = (b, fn) => {

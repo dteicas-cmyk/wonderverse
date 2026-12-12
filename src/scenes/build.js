@@ -192,7 +192,7 @@ export function mount(root, params = {}) {
       const up = () => { b.style.transform = ''; };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
     };
-    // Botones de mundo (solo iconos, a la izquierda bajo los del personaje): 🏠 a la parcela, 🌲 al mundo libre o 🏙️ de vuelta a la ciudad.
+    // Botones de mundo (solo iconos, segunda columna arriba a la izquierda, lejos del joystick): 🏠 a la parcela, 🌲 al mundo libre o 🏙️ de vuelta a la ciudad.
     const city = worldId === 'city', worldBtns = [];
     const toPlot = () => { // vuelve a la parcela (en el mundo libre, abre la ciudad)
       if (!city) { sfx('tap'); go('build', { world: 'city' }); return; }
@@ -200,11 +200,11 @@ export function mount(root, params = {}) {
       const s = world.spawn; world.ensureAround(s.x, s.z, 1); Object.assign(player, { x: s.x, y: s.y + .01, z: s.z, vy: 0, yaw: s.yaw ?? 0, pitch: -.12, stepOff: 0 }); avatar.snap(player.yaw); camF = 0; sfx('tap');
     };
     if (!garden) {
-      const wb = (icon, label, top, fn) => { const b = el('button', { ariaLabel: label, innerHTML: `<span style="font-size:56px;line-height:1;pointer-events:none">${icon}</span>` }); b.style.cssText = `position:absolute;left:20px;top:${top}px;width:92px;height:92px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#fff8dc,#ffe29a);box-shadow:0 7px 0 #d9b560,0 12px 18px rgba(0,0,0,.25)`; host.append(b); worldBtns.push(b); return b; };
+      const wb = (icon, label, top) => { const b = el('button', { ariaLabel: label, innerHTML: `<span style="font-size:52px;line-height:1;pointer-events:none">${icon}</span>` }); b.style.cssText = `position:absolute;left:116px;top:${top}px;width:88px;height:88px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#fff8dc,#ffe29a);box-shadow:0 7px 0 #d9b560,0 12px 18px rgba(0,0,0,.25)`; host.append(b); worldBtns.push(b); return b; };
       let leaving = false;
       const leave = w => { if (leaving) return; leaving = true; sfx('tap'); go('build', { world: w }); };
-      press(wb('🏠', 'Ir a mi parcela', 364), toPlot);
-      press(wb(city ? '🌲' : '🏙️', city ? 'Mundo libre' : 'Volver a la ciudad', 478), () => leave(city ? 'home' : 'city'));
+      press(wb('🏠', 'Ir a mi parcela', 112), toPlot);
+      press(wb(city ? '🌲' : '🏙️', city ? 'Mundo libre' : 'Volver a la ciudad', 208), () => leave(city ? 'home' : 'city'));
     }
     // Botones de vehículo (🏍️ / 🚙): sale el del más cercano (a menos de 3 bloques) o el que llevas. También vale tocar el vehículo.
     let paxBtn = null, paxBadge = null;
@@ -302,7 +302,7 @@ export function mount(root, params = {}) {
     // Misiones de construir (V-2): vecino en la puerta de la parcela, fantasmas, troncos del bosque y regalo (bloque nuevo para la barra).
     let hotbarRef = null;
     const builds = life ? createBuilds({ scene, world, camera, player, host, atlas, save, say, sfx, parts, easy, life, edits, hotbar: { glow: id => hotbarRef?.glow(id), add: id => hotbarRef?.add(id) }, select: id => { setSelected(id); }, inBar: id => BAR.includes(id), getRide: () => (riding ? cur?.id : null) }) : null;
-    // Mapa (A-9c): botón 🗺️ grande abajo en la columna izquierda. Tocar un sitio, un vehículo o el terreno en el mapa marca un destino:
+    // Mapa (A-9c): botón 🗺️ arriba a la izquierda (junto al de la isla), lejos del joystick. Tocar un sitio, un vehículo o el terreno en el mapa marca un destino:
     // la ruta sale en el mapa y en la calle (flechas amarillas en el suelo + flecha en el borde con el icono). Una sola guía a la vez.
     const places = city ? [{ id: 'home', icon: '🏠', x: def.plot.x, z: def.plot.z }, ...Object.entries(PLACES).map(([id, p]) => ({ id, icon: p.icon, x: p.x, z: p.z })),
       { id: 'pier', icon: '🏞️', x: BOAT.x, z: BOAT.z, tx: 196, tz: -32 }, { id: 'cabin', icon: '🛖', x: (CABIN.x0 + CABIN.x1 + 1) / 2, z: (CABIN.z0 + CABIN.z1 + 1) / 2, tx: CABIN.x1 + 3, tz: (CABIN.z0 + CABIN.z1 + 1) / 2 },
@@ -320,8 +320,8 @@ export function mount(root, params = {}) {
       } }) : null;
     let mapBtn = null;
     if (mapUI) {
-      mapBtn = el('button', { ariaLabel: 'Mapa', innerHTML: '<span style="font-size:62px;line-height:1;pointer-events:none">🗺️</span>' });
-      mapBtn.style.cssText = 'position:absolute;left:128px;top:478px;width:100px;height:100px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#e6f6d8,#a9dc8a);box-shadow:0 7px 0 #6aa84f,0 12px 18px rgba(0,0,0,.25)';
+      mapBtn = el('button', { ariaLabel: 'Mapa', innerHTML: '<span style="font-size:54px;line-height:1;pointer-events:none">🗺️</span>' });
+      mapBtn.style.cssText = 'position:absolute;left:116px;top:16px;width:88px;height:88px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#e6f6d8,#a9dc8a);box-shadow:0 7px 0 #6aa84f,0 12px 18px rgba(0,0,0,.25)';
       host.append(mapBtn); press(mapBtn, () => mapUI.toggle());
     }
     const hotbar = garden ? { select() {}, dispose() {} } : createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id], { key: 'hot', gap: 900, soft: true }); });
