@@ -24,6 +24,8 @@ Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa 
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
 
 ## Historial
+### 2026-12-12 · Arreglo: botones lejos del joystick (wv-c.18)
+- Ian pulsaba sin querer 🌲 y 🗺️ (estaban encima del joystick). Ahora todos los botones de la izquierda van arriba en dos columnas (88 px): 🏝️ 🗺️ / 👤 🏠 / 👁️ 🌲. Debajo de 300 px a la izquierda no hay nada. Probado 1180x820 y 820x1180 sin errores.
 ### 2026-12-12 · V-5 (parte 2): globo enganchado y abuelito despistado
 - Micromisión nueva 'globo-arbol' (src/blocks/life.js): bocadillo 🎈⬆️🌳; el globo está en la copa de un árbol de verdad a 20-70 bloques (treeTop() busca hojas sobre tronco); solo se coge estando ARRIBA (helicóptero o subiendo con bloques: flag t.high); se devuelve al vecino: 10-16 monedas + ⭐.
 - Evento nuevo 'abuelito' (src/blocks/events.js, en la rotación): cochecito lento que hace eses por las calles con bocadillo 👓❓ y pitido suave (sonido nuevo 'honk' en core/audio.js); las gafas 👓 están en una calle a 20-50 bloques (baliza y flecha); con las gafas, el coche se para al acercarse y al llegar: 👴😎, confeti, 12-18 monedas + ⭐. Sin límite de tiempo (dur 1500 s) ni fallo. Debug: __wvDebug.events.ev.debug (car, glasses, phase, giveGlasses(), teleportCar()). sw.js wv-c.16.
