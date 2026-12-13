@@ -13,6 +13,9 @@ const CSS = `
 .wv-slot.on{transform:translateY(-12px) scale(1.1);border-color:#ffe066;background:rgba(70,98,150,.85);box-shadow:0 0 0 4px rgba(255,255,255,.9),0 10px 16px rgba(0,0,0,.35)}
 .wv-undo{position:absolute;top:16px;width:92px;height:92px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;background:linear-gradient(#fffdf6,#ffeabf);box-shadow:0 7px 0 #e3c996,0 12px 18px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;transition:transform .08s,opacity .2s}
 .wv-undo svg{width:60px;height:60px;pointer-events:none}
+.wv-slot.tool{background:rgba(214,98,48,.78)}
+.wv-slot.tool svg{width:56px;height:56px;pointer-events:none}
+.wv-slot.tool.on{background:rgba(238,112,56,.95)}
 .wv-slot.hint{border-color:#ffd23f;animation:wvhint .8s ease-in-out infinite}
 @keyframes wvhint{50%{box-shadow:0 0 0 6px #ffe066,0 0 30px 12px #ffd23f;transform:translateY(-10px) scale(1.12)}}
 .wv-nope{animation:wvnope .35s}
@@ -40,7 +43,10 @@ export function icon(atlas, id) {
 
 const isolate = n => { for (const ev of ['touchstart', 'mousedown']) n.addEventListener(ev, e => e.stopPropagation(), { passive: true }); }; // el mundo no recibe estos toques
 
-export function createHotbar(host, atlasTex, ids, onPick) {
+// Pico (eliminar): primera casilla de la barra, a la izquierda de los bloques.
+const PICK = '<svg viewBox="0 0 64 64"><path d="M14 54 40 28" stroke="#8a5a2b" stroke-width="7" stroke-linecap="round"/><path d="M12 26C20 10 44 8 56 20 46 16 38 18 32 24 28 28 24 24 12 26Z" fill="#aab4c0" stroke="#5d6772" stroke-width="3" stroke-linejoin="round"/><path d="M20 21C28 15 40 14 48 19" stroke="#e8eef4" stroke-width="3" stroke-linecap="round" fill="none"/></svg>';
+
+export function createHotbar(host, atlasTex, ids, onPick, onTool) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const bar = document.createElement('div'); bar.className = 'wv-bar'; isolate(bar);
   const cols = () => { bar.style.cssText = ids.length > 16 ? '--c:9;--cp:5' : ids.length > 12 ? '--c:8;--cp:5' : ''; }; cols(); // más bloques: filas más anchas
@@ -53,10 +59,14 @@ export function createHotbar(host, atlasTex, ids, onPick) {
     s.append(icon(atlas, id)); s.addEventListener('pointerdown', e => { e.preventDefault(); onPick(id); });
     pgR.parentNode === bar ? pgR.before(s) : bar.append(s); slots.set(id, s);
   };
-  bar.append(pgL, pgR); for (const id of ids) addSlot(id); many();
+  let toolSlot = null;
+  if (onTool) { toolSlot = document.createElement('button'); toolSlot.className = 'wv-slot tool'; toolSlot.setAttribute('aria-label', 'Pico'); toolSlot.innerHTML = PICK; toolSlot.addEventListener('pointerdown', e => { e.preventDefault(); onTool(); }); }
+  bar.append(pgL, ...(toolSlot ? [toolSlot] : []), pgR); for (const id of ids) addSlot(id); many();
   host.append(bar);
   return {
-    select(id) { for (const [k, s] of slots) s.classList.toggle('on', k === id); },
+    select(id) { toolSlot?.classList.remove('on'); for (const [k, s] of slots) s.classList.toggle('on', k === id); }, // un solo hueco encendido
+    selectTool() { for (const s of slots.values()) s.classList.remove('on'); toolSlot?.classList.add('on'); },
+    glowTool(on) { toolSlot?.classList.toggle('hint', !!on); },
     add(id) { if (!slots.has(id)) { if (!ids.includes(id)) ids.push(id); addSlot(id); cols(); many(); } }, // bloque nuevo desbloqueado
     glow(id) { for (const [k, s] of slots) s.classList.toggle('hint', k === id); }, // brillo de ayuda
     dispose() { bar.remove(); st.remove(); },

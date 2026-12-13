@@ -9,6 +9,8 @@ const CIRCLE = 'width:88px;height:88px;border-radius:50%;border:5px solid #fff;p
 const mini = shirt => `<svg viewBox="0 0 64 64" width="62" height="62" style="pointer-events:none;display:block"><rect x="14" y="34" width="36" height="26" rx="8" fill="${hex(shirt)}" stroke="rgba(0,0,0,.3)" stroke-width="2"/><rect x="18" y="8" width="28" height="28" rx="8" fill="#f2c6a0" stroke="rgba(0,0,0,.3)" stroke-width="2"/><rect x="18" y="8" width="28" height="9" rx="4" fill="#5a3a24"/><circle cx="26" cy="25" r="2.8" fill="#2a1f1a"/><circle cx="38" cy="25" r="2.8" fill="#2a1f1a"/><path d="M27 31q5 4 10 0" stroke="#2a1f1a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`;
 // Icono de vista: "desde fuera" = muñequito con una cámara; "primera persona" = ojo.
 const EYE = '<svg viewBox="0 0 64 64" width="62" height="62" style="pointer-events:none;display:block"><path d="M4 32C14 16 50 16 60 32 50 48 14 48 4 32Z" fill="#fff" stroke="#35508f" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="32" r="10" fill="#3d8bff" stroke="#35508f" stroke-width="3"/><circle cx="32" cy="32" r="4.5" fill="#1b2145"/></svg>';
+// Vista lejana: muñequito diminuto entre colinas y arbolitos, con las esquinas de "alejar".
+const FAR = '<svg viewBox="0 0 64 64" width="62" height="62" style="pointer-events:none;display:block"><path d="M6 50Q18 34 30 50ZM26 50Q42 30 58 50Z" fill="#7bc96a" stroke="#3f7f3a" stroke-width="2.5" stroke-linejoin="round"/><rect x="47" y="38" width="3" height="8" fill="#8a5a2b"/><circle cx="48.5" cy="35" r="5" fill="#4cae4c" stroke="#3f7f3a" stroke-width="2"/><rect x="29" y="31" width="6" height="8" rx="2" fill="#e8504a" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><rect x="29.5" y="24" width="5" height="7" rx="2" fill="#f2c6a0" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><rect x="30" y="39" width="2" height="4" fill="#35508f"/><rect x="32.5" y="39" width="2" height="4" fill="#35508f"/><path d="M4 12h12M4 12v12M60 12H48M60 12v12M4 52h12M4 52V40M60 52H48M60 52V40" stroke="#35508f" stroke-width="4" fill="none" stroke-linecap="round"/></svg>';
 const OUT = shirt => `<svg viewBox="0 0 64 64" width="62" height="62" style="pointer-events:none;display:block"><rect x="19" y="26" width="26" height="22" rx="7" fill="${hex(shirt)}" stroke="rgba(0,0,0,.3)" stroke-width="2"/><rect x="22" y="8" width="20" height="20" rx="6" fill="#f2c6a0" stroke="rgba(0,0,0,.3)" stroke-width="2"/><rect x="24" y="48" width="6" height="10" rx="2" fill="#35508f"/><rect x="34" y="48" width="6" height="10" rx="2" fill="#35508f"/><path d="M4 12h12M4 12v12M60 12H48M60 12v12M4 52h12M4 52V40M60 52H48M60 52V40" stroke="#35508f" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
 
 export function createAvatarUI({ host, save, avatar, getView, setView, sfx, say }) {
@@ -16,7 +18,7 @@ export function createAvatarUI({ host, save, avatar, getView, setView, sfx, say 
   const viewBtn = document.createElement('button'), meBtn = document.createElement('button');
   viewBtn.style.cssText = BTN + ';top:208px'; meBtn.style.cssText = BTN + ';top:112px';
   viewBtn.setAttribute('aria-label', 'Cambiar vista'); meBtn.setAttribute('aria-label', 'Mi personaje');
-  const paint = () => { const l = look(); meBtn.innerHTML = mini(SHIRTS[l.shirt] ?? SHIRTS[0]); viewBtn.innerHTML = getView() === 'third' ? EYE : OUT(SHIRTS[l.shirt] ?? SHIRTS[0]); };
+  const paint = () => { const l = look(); meBtn.innerHTML = mini(SHIRTS[l.shirt] ?? SHIRTS[0]); const v = getView(); viewBtn.innerHTML = v === 'third' ? FAR : v === 'far' ? EYE : OUT(SHIRTS[l.shirt] ?? SHIRTS[0]); };
   const press = (b, fn) => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); b.style.transform = 'translateY(6px)'; fn(); });
     const up = () => { b.style.transform = ''; };
@@ -44,7 +46,7 @@ export function createAvatarUI({ host, save, avatar, getView, setView, sfx, say 
   const setOpen = o => { open = o; panel.style.display = o ? 'block' : 'none'; if (o) { if (getView() !== 'third') { setView('third'); paint(); } mark(); } };
   ok.addEventListener('pointerup', () => { sfx('tap'); setOpen(false); });
   press(meBtn, () => { sfx('tap'); setOpen(!open); });
-  press(viewBtn, () => { const v = getView() === 'third' ? 'first' : 'third'; setView(v); sfx('tap'); say(v === 'third' ? 'Desde fuera' : 'En primera persona', { icons: [v === 'third' ? '🧍' : '👁️'], key: 'view', duration: 1200 }); paint(); });
+  press(viewBtn, () => { const v = ({ third: 'far', far: 'first', first: 'third' })[getView()] || 'third'; setView(v); sfx('tap'); say(v === 'third' ? 'Desde fuera' : v === 'far' ? 'Desde lejos' : 'En primera persona', { icons: [v === 'third' ? '🧍' : v === 'far' ? '🔭' : '👁️'], key: 'view', duration: 1200 }); paint(); });
   host.append(meBtn, viewBtn, panel); paint(); mark();
   return { refresh: paint, get open() { return open; }, close() { setOpen(false); }, dispose() { meBtn.remove(); viewBtn.remove(); panel.remove(); } };
 }

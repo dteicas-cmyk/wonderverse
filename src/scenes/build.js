@@ -46,7 +46,7 @@ const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255)
 const HUD_ZOOM = .72; // tamaño de los botones del juego (1 = el tamaño original, grande)
 const BTN = 'position:absolute;right:50px;width:108px;height:108px;border-radius:50%;border:5px solid rgba(255,255,255,.88);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s';
 // Vista desde fuera: la cámara va detrás y un poco por encima del personaje, algo hacia un hombro (así la mira no tapa al personaje).
-const CAM_DIST = 4, CAM_MOTO = 6.2, CAM_JEEP = 7.4, CAM_HELI = 10.2, CAM_BOAT = 7.2, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
+const CAM_DIST = 4, CAM_FAR = 10, FAR_VEH = 1.6, FINGER_REACH = 8, CAM_MOTO = 6.2, CAM_JEEP = 7.4, CAM_HELI = 10.2, CAM_BOAT = 7.2, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
 const GY_PLOT = 28; // altura (y) del punto al que apunta la flecha de la parcela
 const CUBE = 'M32 8 54 20 54 44 32 56 10 44 10 20Z';
 
@@ -130,8 +130,9 @@ export function mount(root, params = {}) {
     }
     const controls = new Controls(host, easy);
     const avatar = createAvatar(save.get().avatar); scene.add(avatar.root); avatar.snap(player.yaw);
-    let view3 = save.get().settings.view !== 'first', camF = 1, camDist = CAM_DIST;
-    const setView = v => { view3 = v !== 'first'; save.update(s => { s.settings.view = view3 ? 'third' : 'first'; }); if (view3) { avatar.snap(player.yaw); camF = 0; } };
+    // Vistas: 'third' (detrás del personaje), 'far' (mucho más lejos y alta) y 'first'. view3 vale para las dos de fuera.
+    let viewMode = ['third', 'far', 'first'].includes(save.get().settings.view) ? save.get().settings.view : 'third', view3 = viewMode !== 'first', camF = 1, camDist = CAM_DIST;
+    const setView = v => { const was = view3; viewMode = ['third', 'far', 'first'].includes(v) ? v : 'third'; view3 = viewMode !== 'first'; save.update(s => { s.settings.view = viewMode; }); if (view3 && !was) { avatar.snap(player.yaw); camF = 0; } };
     const mv = { x: 0, y: 0 }, lk = { x: 0, y: 0 };
     let riding = false, camLen = CAM_DIST, camIdle = 9;
 
@@ -178,20 +179,11 @@ export function mount(root, params = {}) {
     const parts = new Particles(scene);
     const col = garden ? createCollect({ scene, world, camera, player, host, atlas, save, say, sfx }) : { update() {}, grab() { return false; }, dispose() {} };
 
-    // Botones grandes (solo iconos): poner (cubo del color elegido con +) y quitar (pico).
-    const svg = (inner) => `<svg viewBox="0 0 64 64" width="72" height="72" style="pointer-events:none;display:block">${inner}</svg>`;
-    const putBtn = el('button', { ariaLabel: 'Poner', innerHTML: svg(`<path id="cT" d="M32 8 54 20 32 32 10 20Z"/><path id="cL" d="M10 20 32 32 32 56 10 44Z"/><path id="cR" d="M54 20 32 32 32 56 54 44Z"/><path d="${CUBE}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2" stroke-linejoin="round"/><circle cx="50" cy="48" r="13" fill="#fff" stroke="#3a8f3a" stroke-width="3"/><path d="M50 41v14M43 48h14" stroke="#3a8f3a" stroke-width="5" stroke-linecap="round"/>`) });
-    putBtn.style.cssText = BTN + ';bottom:196px;background:rgba(150,220,140,.92);box-shadow:0 8px 0 rgba(60,140,60,.9),0 12px 20px rgba(0,0,0,.25)';
-    const delBtn = el('button', { ariaLabel: 'Quitar', innerHTML: svg(`<path d="M14 54 40 28" stroke="#8a5a2b" stroke-width="7" stroke-linecap="round"/><path d="M12 26C20 10 44 8 56 20 46 16 38 18 32 24 28 28 24 24 12 26Z" fill="#aab4c0" stroke="#5d6772" stroke-width="3" stroke-linejoin="round"/><path d="M20 21C28 15 40 14 48 19" stroke="#e8eef4" stroke-width="3" stroke-linecap="round" fill="none"/>`) });
-    delBtn.style.cssText = BTN + ';bottom:322px;background:rgba(255,170,120,.92);box-shadow:0 8px 0 rgba(200,100,50,.9),0 12px 20px rgba(0,0,0,.25)';
+    // Botón de coger (solo jardín). Poner y quitar ya no son botones: se elige en la barra de abajo (bloque o pico) y se toca el mundo.
     const grabBtn = el('button', { ariaLabel: 'Coger', innerHTML: '<span style="font-size:76px;line-height:1;pointer-events:none">🧺</span>' });
     grabBtn.style.cssText = BTN + ';bottom:196px;width:128px;height:128px;background:rgba(255,226,120,.95);box-shadow:0 8px 0 rgba(214,160,40,.95),0 12px 20px rgba(0,0,0,.25)';
-    if (garden) host.append(grabBtn); else host.append(delBtn, putBtn);
-    const avUI = createAvatarUI({ host, save, avatar, getView: () => (view3 ? 'third' : 'first'), setView, sfx, say });
-    const paintSel = () => {
-      const c = BLOCK_COLOR[selected] ?? 0xc8934f;
-      putBtn.querySelector('#cT').setAttribute('fill', shade(c, 1)); putBtn.querySelector('#cL').setAttribute('fill', shade(c, .78)); putBtn.querySelector('#cR').setAttribute('fill', shade(c, .6));
-    };
+    if (garden) host.append(grabBtn); // poner y quitar: se tocan en el mundo con el dedo (barra de abajo = herramienta)
+    const avUI = createAvatarUI({ host, save, avatar, getView: () => viewMode, setView, sfx, say });
     // Un toque = una acción; en el mundo no hace nada (solo los botones actúan).
     const press = (b, fn) => {
       b.addEventListener('pointerdown', e => { e.preventDefault(); b.style.transform = 'translateY(6px)'; fn(); });
@@ -216,7 +208,7 @@ export function mount(root, params = {}) {
     let paxBtn = null, paxBadge = null;
     const NORIDE = '.wv-bar,.wv-undo';
     function applyRide() { // muestra/oculta lo que no se usa conduciendo (poner/quitar bloques, barra, mira, salto)
-      for (const e of [putBtn, delBtn, cross, controls.jb]) e.style.display = riding ? 'none' : (e === cross || e === controls.jb ? '' : 'flex');
+      for (const e of [cross, controls.jb]) e.style.display = riding || (e === cross && view3) ? 'none' : ''; // la mira solo en primera persona
       if (!garden) for (const e of host.querySelectorAll(NORIDE)) e.style.visibility = riding ? 'hidden' : '';
       for (const o of vehicles) if (o.badge) o.badge.textContent = cur === o ? '⬇️' : '⬆️';
       for (const b of liftBtns) b.style.display = cur === heliO && riding ? 'flex' : 'none';
@@ -330,7 +322,9 @@ export function mount(root, params = {}) {
       mapBtn.style.cssText = 'position:absolute;left:116px;top:16px;width:88px;height:88px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#e6f6d8,#a9dc8a);box-shadow:0 7px 0 #6aa84f,0 12px 18px rgba(0,0,0,.25)';
       host.append(mapBtn); press(mapBtn, () => mapUI.toggle());
     }
-    const hotbar = garden ? { select() {}, dispose() {} } : createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id], { key: 'hot', gap: 900, soft: true }); });
+    let tool = 'put', keepTool = false; // herramienta de la barra: 'put' (poner el bloque elegido) o 'pick' (pico: quitar)
+    const setTool = t => { tool = t === 'pick' ? 'pick' : 'put'; if (tool === 'pick') { sfx('tap'); hotbar.selectTool(); } else hotbar.select(selected); };
+    const hotbar = garden ? { select() {}, selectTool() {}, glowTool() {}, dispose() {} } : createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id], { key: 'hot', gap: 900, soft: true }); }, () => setTool('pick'));
     hotbarRef = hotbar;
     const undoUI = garden ? { refresh() {}, nope() {}, dispose() {} } : createUndo(host, () => history(false), () => history(true));
     const refreshUndo = () => undoUI.refresh(edits.undos.length > 0, edits.redos.length > 0);
@@ -343,24 +337,51 @@ export function mount(root, params = {}) {
     // Amigos de la aldea (Noche 1.1-5): solo en el mundo de casa al construir
     const bots = garden || worldId !== 'home' ? null : createBots({ scene, world, camera, player, host, atlas, save, say, sfx, parts, hotbar, easy });
     const finds = garden || worldId !== 'home' ? null : createFinds({ host, atlas, save, sfx, hotbar }); // primer mineral picado: se desbloquea
-    onSelected = () => { paintSel(); hotbar.select(selected); jobs.onSelect(); }; onSelected(); refreshUndo(); if (riding) applyRide(); else paintPax();
+    onSelected = () => { if (!keepTool) tool = 'put'; if (tool === 'pick') hotbar.selectTool(); else hotbar.select(selected); jobs.onSelect(); }; onSelected(); refreshUndo(); if (riding) applyRide(); else paintPax();
 
-    function doRemove() {
+    // h / ok: el bloque apuntado (por defecto, el de la mira; con el dedo, el del toque).
+    function doRemove(h = hit, ok = has) {
       if (garden || riding) return false;
-      if (!has || !edits.canRemove(hit.x, hit.y, hit.z)) return false;
-      edits.begin(); const id = edits.remove(hit.x, hit.y, hit.z); edits.commit(); refreshUndo();
-      parts.burst(hit.x, hit.y, hit.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing(); life?.noteEdit();
-      setSelected(id); // lo quitado es lo próximo que se pone (si está en la barra)
+      if (!ok || !edits.canRemove(h.x, h.y, h.z)) return false;
+      edits.begin(); const id = edits.remove(h.x, h.y, h.z); edits.commit(); refreshUndo();
+      parts.burst(h.x, h.y, h.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing(); life?.noteEdit();
+      keepTool = true; setSelected(id); keepTool = false; // lo quitado es lo próximo que se pone (si está en la barra), pero no cambia de herramienta
       jobs.onRemove(); finds?.onRemove(id); builds?.onPlace(); return true;
     }
-    function doPlace() {
+    function doPlace(h = hit, ok = has, finger = false) {
       if (garden || riding) return false;
-      const c = edits.placeCell(hit, has, player, selected);
+      const c = edits.placeCell(h, ok, player, selected);
       if (!c) return false;
+      if (finger && Math.abs(c[0] - h.x) + Math.abs(c[1] - h.y) + Math.abs(c[2] - h.z) > 2) return false; // con el dedo solo junto al bloque tocado
       edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); avatar.swing(); jobs.onPlace(c, selected); life?.noteEdit(); builds?.onPlace(); return true;
     }
     const doGrab = () => { if (col.grab()) return true; grabBtn.classList.remove('wv-nope'); void grabBtn.offsetWidth; grabBtn.classList.add('wv-nope'); sfx('try'); return false; };
-    press(delBtn, doRemove); press(putBtn, doPlace); press(grabBtn, doGrab);
+    press(grabBtn, doGrab);
+    // Construir con el dedo: un toque corto en el mundo actúa sobre el bloque tocado (poner o picar, según la herramienta de la barra).
+    const fhit = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }, fv = new THREE.Vector3(); let flashT = 0, flashX = 0, flashY = 0, flashZ = 0;
+    function tapAt(cx, cy) {
+      if (garden || riding || curtain || fading) return false;
+      const r = host.getBoundingClientRect(), lx = cx - r.left, ly = cy - r.top;
+      if (lx < 0 || ly < 0 || lx > r.width || ly > r.height || (lx < r.width * .35 && ly > r.height * .45)) return false; // el joystick vive abajo a la izquierda
+      const reach = viewMode === 'far' ? 12 : FINGER_REACH, tp = view3;
+      camera.updateMatrixWorld(); fv.set(lx / r.width * 2 - 1, 1 - ly / r.height * 2, .5).unproject(camera).sub(camera.position).normalize();
+      const eyeY = player.eyeY + .03;
+      let ok = raycast(world, camera.position.x, camera.position.y, camera.position.z, fv.x, fv.y, fv.z, (tp ? camDist : 0) + reach + .5, fhit);
+      if (ok && Math.hypot(fhit.x + .5 - player.x, fhit.y + .5 - eyeY, fhit.z + .5 - player.z) > reach) ok = false;
+      if (ok) { flashX = fhit.x; flashY = fhit.y; flashZ = fhit.z; flashT = .3; }
+      const done = ok && (tool === 'pick' ? doRemove(fhit, true) : doPlace(fhit, true, true));
+      if (!done) sfx('try'); // fallar no quita nada
+      return done;
+    }
+    {
+      let t0 = null;
+      controls.on(host, 'pointerdown', e => { t0 = e.pointerType === 'mouse' || e.target !== renderer.domElement ? null : [e.clientX, e.clientY, performance.now(), e.pointerId]; });
+      controls.on(host, 'pointerup', e => {
+        const t = t0; t0 = null;
+        if (!t || riding || t[3] !== e.pointerId || Math.hypot(e.clientX - t[0], e.clientY - t[1]) > 14 || performance.now() - t[2] > 450) return; // (si el toque subió a un vehículo, riding ya es true)
+        tapAt(e.clientX, e.clientY);
+      });
+    }
     // Ordenador: clic izquierdo = quitar (sin arrastrar), derecho = poner, teclas Q / E.
     let md = null;
     controls.on(host, 'contextmenu', e => e.preventDefault());
@@ -388,7 +409,7 @@ export function mount(root, params = {}) {
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { worldId, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, map: mapUI, mapBtn, route: route && { get dest() { return route.dest; }, get points() { return route.points; }, get samples() { return route.samples; }, info: route.info, set: (x, z, icon = '📍') => route.set({ id: 'pin', icon, x, z }), clear: () => route.clear() }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, map: mapUI, mapBtn, route: route && { get dest() { return route.dest; }, get points() { return route.points; }, get samples() { return route.samples; }, info: route.info, set: (x, z, icon = '📍') => route.set({ id: 'pin', icon, x, z }), clear: () => route.clear() }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get viewMode() { return viewMode; }, get tool() { return tool; }, setTool, tapAt, get flashing() { return flashT > 0; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
@@ -419,7 +440,7 @@ export function mount(root, params = {}) {
           player.yaw += d * (1 - Math.exp(-(calm ? 1.6 : 3.5) * dt)); player.pitch += ((cur === heliO ? -.5 : -.3) - player.pitch) * (1 - Math.exp(-1.5 * dt));
         }
       }
-      camLen += ((riding ? (cur === heliO ? CAM_HELI : cur === boatO ? CAM_BOAT : cur === jeepO ? CAM_JEEP : CAM_MOTO) : CAM_DIST) - camLen) * Math.min(1, dt * 3);
+      camLen += (((riding ? (cur === heliO ? CAM_HELI : cur === boatO ? CAM_BOAT : cur === jeepO ? CAM_JEEP : CAM_MOTO) : CAM_DIST) * (viewMode === 'far' ? (riding ? FAR_VEH : CAM_FAR / CAM_DIST) : 1)) - camLen) * Math.min(1, dt * 3);
       const jump = controls.read(mv);
       if (fading || curtain) { mv.x = mv.y = 0; }
       world.ensureAround(player.x, player.z, 1); // el suelo alrededor siempre existe (aunque aún no se vea)
@@ -469,9 +490,12 @@ export function mount(root, params = {}) {
       // Apuntado (sin crear objetos): rayo desde la cámara hacia donde mira; desde fuera solo vale lo que está al alcance del personaje.
       has = !fading && !curtain && !riding && raycast(world, camera.position.x, camera.position.y, camera.position.z, dx, sp, dz, tp ? camDist + REACH + .5 : REACH, hit);
       if (has && tp && Math.hypot(hit.x + .5 - px, hit.y + .5 - py, hit.z + .5 - pz) > REACH + 1.4) has = false;
-      outline.visible = has && !garden;
-      face.visible = has && !garden && !!(hit.nx || hit.ny || hit.nz);
-      if (has) {
+      const crossOn = !view3 && !riding; if (cross.style.display !== (crossOn ? '' : 'none')) cross.style.display = crossOn ? '' : 'none'; // mira solo en primera persona
+      const tgt = has && !garden && !view3; // contorno del bloque apuntado: solo con la mira
+      if (flashT > 0) { flashT -= dt; outline.visible = !garden; face.visible = false; outline.position.set(flashX + .5, flashY + .5, flashZ + .5); }
+      else outline.visible = tgt;
+      face.visible = flashT > 0 ? false : tgt && !!(hit.nx || hit.ny || hit.nz);
+      if (tgt && flashT <= 0) {
         outline.position.set(hit.x + .5, hit.y + .5, hit.z + .5);
         face.position.set(hit.x + .5 + hit.nx * .502, hit.y + .5 + hit.ny * .502, hit.z + .5 + hit.nz * .502);
         face.lookAt(face.position.x + hit.nx, face.position.y + hit.ny, face.position.z + hit.nz);
