@@ -367,7 +367,7 @@ export function mount(root, params = {}) {
       const reach = viewMode === 'far' ? 12 : FINGER_REACH, tp = view3;
       camera.updateMatrixWorld(); fv.set(lx / r.width * 2 - 1, 1 - ly / r.height * 2, .5).unproject(camera).sub(camera.position).normalize();
       const eyeY = player.eyeY + .03;
-      let ok = raycast(world, camera.position.x, camera.position.y, camera.position.z, fv.x, fv.y, fv.z, (tp ? camDist : 0) + reach + .5, fhit);
+      let ok = raycast(world, camera.position.x, camera.position.y, camera.position.z, fv.x, fv.y, fv.z, (tp ? camDist : 0) + reach + .5, fhit, tool === 'pick');
       if (ok && Math.hypot(fhit.x + .5 - player.x, fhit.y + .5 - eyeY, fhit.z + .5 - player.z) > reach) ok = false;
       if (ok) { flashX = fhit.x; flashY = fhit.y; flashZ = fhit.z; flashT = .3; }
       const done = ok && (tool === 'pick' ? doRemove(fhit, true) : doPlace(fhit, true, true));
@@ -419,6 +419,7 @@ export function mount(root, params = {}) {
 
     let raf = 0, last = performance.now(), acc = 0, frames = 0, time = 0, fading = false, timer = 0, dead = false, curtain = true, worst = 0;
     const slow = { t: 0, n: 0 }; // iPads antiguos: si va muy lento, se carga menos mundo alrededor (nunca menos de 3 trozos)
+    let underW = false;
     function frame(now) {
       if (dead) return;
       raf = requestAnimationFrame(frame);
@@ -475,6 +476,10 @@ export function mount(root, params = {}) {
       } else camera.position.set(player.x, player.eyeY, player.z);
       camera.rotation.set(player.pitch, player.yaw, 0);
       dome.position.copy(camera.position);
+      { // buceando: todo se ve azul y cerca (la niebla se tiñe mientras la cámara está dentro del agua)
+        const uw = !riding && world.get(Math.floor(camera.position.x), Math.floor(camera.position.y), Math.floor(camera.position.z)) === B.WATER;
+        if (uw !== underW) { underW = uw; if (uw) { scene.fog.color.setHex(0x2a7fc4); scene.fog.near = 1; scene.fog.far = 22; } else { scene.fog.color.setHex(HORIZON); scene.fog.near = 20; scene.fog.far = view.r * CS - 4; } }
+      }
       for (let i = 0; i < puffs.length; i++) {
         const p = puffs[i], wrap = v => ((v % 240) + 240) % 240 - 120;
         const x = camera.position.x + wrap(p.cx + time * (1.2 + p.i * .15) - camera.position.x) + p.dx, z = camera.position.z + wrap(p.cz - camera.position.z) + p.dz;

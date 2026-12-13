@@ -40,12 +40,23 @@ export class Player {
     this.yaw += yawIn * dt;
     const n = Math.ceil(dt / .02), h = dt / n, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const wx = (move.x * c - move.y * s) * SPEED, wz = (-move.x * s - move.y * c) * SPEED;
+    // En el agua se nada (2026-12-13): nunca se pierde nada. Saltar = subir; mirar hacia abajo y avanzar = bucear;
+    // sin tocar nada se flota despacio hacia arriba. En la superficie, saltar da un impulso para salir a la orilla.
+    const W = this.world, wAt = (yy) => W.get(Math.floor(this.x), Math.floor(yy), Math.floor(this.z)) === B.WATER;
+    const swim0 = wAt(this.y + .3) || wAt(this.y + 1.2), ws = swim0 ? .7 : 1;
+    const dive = swim0 && move.y > .2 ? Math.sin(this.pitch || 0) * move.y : 0; // <0 = hacia abajo
     for (let i = 0; i < n; i++) {
-      this._slide(wx * h, 0); this._slide(0, wz * h);
-      const inW = this.world.get(Math.floor(this.x), Math.floor(this.y + .3), Math.floor(this.z)) === B.WATER;
+      this._slide(wx * ws * h, 0); this._slide(0, wz * ws * h);
+      const inW = wAt(this.y + .3), headW = wAt(this.y + 1.2); // flota con los ojos algo por encima del agua
       this.coyote = this.onGround ? .12 : this.coyote - h;
       if (jump && this.coyote > 0 && !inW) { this.vy = JUMP; this.coyote = 0; this.onGround = false; }
-      this.vy = Math.max(this.vy - (inW ? 8 : GRAV) * h, inW ? -2.5 : -30);
+      if (inW) {
+        let target = headW ? 1.1 : -.2; // flota hasta asomar la cabeza
+        if (jump) target = headW ? 4 : JUMP * .8; // subir; en la superficie, saltito para salir
+        else if (dive < -.15) target = dive * SPEED * .8; // bucear hacia donde mira
+        else if (dive > .15) target = Math.max(target, dive * SPEED * .6);
+        this.vy += (target - this.vy) * Math.min(1, h * (jump && !headW ? 30 : 6));
+      } else this.vy = Math.max(this.vy - GRAV * h, -30);
       const ny = this.y + this.vy * h;
       if (!this.hit(this.x, ny, this.z)) { this.y = ny; this.onGround = false; }
       else { if (this.vy < 0) { this.y = Math.floor(ny) + 1; this.onGround = true; } this.vy = 0; }
@@ -55,5 +66,6 @@ export class Player {
     this.stepOff *= Math.exp(-12 * dt);
   }
   get eyeY() { return this.y + EYE + this.stepOff; }
-  get lost() { return this.waterT > .7 || this.y < -6; } // cayó al agua o al vacío
+  get lost() { return this.y < -6; } // cayó al vacío (en el agua se nada)
+  get underwater() { return this.world.get(Math.floor(this.x), Math.floor(this.y + EYE), Math.floor(this.z)) === B.WATER; }
 }

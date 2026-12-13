@@ -24,6 +24,10 @@ Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa 
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
 
 ## Historial
+### 2026-12-13 · Picar agua y nadar/bucear (wv-c.21)
+- Diego: el pico no quitaba el agua, y al caer al agua el personaje "se moría" (volvía a tierra). Ahora: con ⛏️ elegido, tocar el agua la quita (raycast(..., water) apunta al agua salvo la que rodea al ojo; Edits.remove deja aire al picar agua). En el agua se nada (src/blocks/player.js): flota con la cabeza fuera, saltar = subir (en la superficie, impulso para salir a la orilla), mirar abajo + avanzar = bucear, al 70 % de velocidad. player.lost solo por caer al vacío. Con la cámara dentro del agua la niebla se vuelve azul y cercana.
+- Prueba (Playwright 1180x820 táctil, lago): 3 s en el agua sin volver a tierra; bucea 2 bloques; salto sube y vuelve a flotar; toque con ⛏️ quita un bloque de agua; 0 errores. Captura bucear.png.
+- Pendiente: el agua no fluye (picar el mar deja un hueco); sin aire ni peces ni fondo decorado (el plan V1.1 de bucear con corales quedó atrás); sin probar en iPad real.
 ### 2026-12-13 · Construir con el dedo y vista lejana (wv-c.20)
 - Diego (foto de un juego de Roblox como referencia): elegir la acción en la barra de abajo y hacerlo todo con el dedo. Nueva casilla ⛏️ (naranja) a la izquierda de la barra de bloques: con ⛏️ elegido, tocar un bloque del mundo lo pica; con un bloque elegido, tocar el mundo lo pone. Toque corto (<14 px, <450 ms); arrastrar sigue girando la cámara; la zona del joystick (abajo-izq) no actúa. Alcance 8 bloques (12 en vista lejana). Destello del contorno en el bloque tocado. Quitados los botones grandes de poner/quitar de la derecha; la mira solo en primera persona. Teclado/ratón igual.
 - Vista lejana: el botón de vista pasa por 🧍 detrás → 🔭 lejos (12 bloques y mirando desde arriba; en vehículos x1,6) → 👁️ primera persona. Guardado en settings.view ('far').

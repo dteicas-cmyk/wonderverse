@@ -7,14 +7,17 @@ export const REACH = 5;
 export const BLOCK_COLOR = { 1: 0x6cbf4a, 2: 0x8a5a36, 3: 0x8d9196, 4: 0x7a5230, 5: 0x4c9a3a, 6: 0xe8d493, 7: 0x57a9df, 8: 0xc8934f, 9: 0xb5533c, 10: 0xbfe6f2, 11: 0xe8548a, 12: 0xffe27a, 13: 0xf3c63c, 14: 0xff8fb8, 15: 0xd8312f, 16: 0xf0e6ff, 17: 0xa066ff, 18: 0xd24b3a, 19: 0x4fc3b5, 20: 0xffd75a, 53: 0x4a4f5a, 54: 0xf4f4ee, 55: 0xd2d5da };
 
 // Primer bloque apuntable (ni aire ni agua) en el rayo. out = { x, y, z, nx, ny, nz } (n = normal de la cara tocada; 0,0,0 si el ojo está dentro).
-export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out) {
+export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out, water = false) {
+  // water: también se apunta al agua (para picarla), salvo el agua en la que ya está el ojo (buceando).
+  let wet0 = water && world.get(Math.floor(ox), Math.floor(oy), Math.floor(oz)) === B.WATER;
   let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz), nx = 0, ny = 0, nz = 0;
   const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
   const tdx = dx ? Math.abs(1 / dx) : Infinity, tdy = dy ? Math.abs(1 / dy) : Infinity, tdz = dz ? Math.abs(1 / dz) : Infinity;
   let tx = dx ? (dx > 0 ? x + 1 - ox : ox - x) * tdx : Infinity, ty = dy ? (dy > 0 ? y + 1 - oy : oy - y) * tdy : Infinity, tz = dz ? (dz > 0 ? z + 1 - oz : oz - z) * tdz : Infinity;
   for (let i = 0; i < 40; i++) {
     const id = world.get(x, y, z);
-    if (id !== B.AIR && id !== B.WATER) { out.x = x; out.y = y; out.z = z; out.nx = nx; out.ny = ny; out.nz = nz; return true; }
+    if (id !== B.WATER) wet0 = false;
+    if (id !== B.AIR && (id !== B.WATER || (water && !wet0))) { out.x = x; out.y = y; out.z = z; out.nx = nx; out.ny = ny; out.nz = nz; return true; }
     let t;
     if (tx <= ty && tx <= tz) { t = tx; x += sx; tx += tdx; nx = -sx; ny = nz = 0; }
     else if (ty <= tz) { t = ty; y += sy; ty += tdy; ny = -sy; nx = nz = 0; }
@@ -75,7 +78,7 @@ export class Edits {
   remove(x, y, z) {
     const w = this.world, id = w.get(x, y, z);
     const wet = y < w.sea && (w.get(x + 1, y, z) === B.WATER || w.get(x - 1, y, z) === B.WATER || w.get(x, y, z + 1) === B.WATER || w.get(x, y, z - 1) === B.WATER || w.get(x, y + 1, z) === B.WATER);
-    this.setCell(x, y, z, wet ? B.WATER : B.AIR);
+    this.setCell(x, y, z, wet && id !== B.WATER ? B.WATER : B.AIR); // el agua picada deja hueco
     if (BLOCKS[w.get(x, y + 1, z)]?.kind === 'cross') this.setCell(x, y + 1, z, B.AIR); // la flor de encima no se queda flotando
     return id;
   }
