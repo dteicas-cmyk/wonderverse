@@ -24,6 +24,11 @@ Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa 
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
 
 ## Historial
+### 2026-12-13 · Construir con el dedo y vista lejana (wv-c.20)
+- Diego (foto de un juego de Roblox como referencia): elegir la acción en la barra de abajo y hacerlo todo con el dedo. Nueva casilla ⛏️ (naranja) a la izquierda de la barra de bloques: con ⛏️ elegido, tocar un bloque del mundo lo pica; con un bloque elegido, tocar el mundo lo pone. Toque corto (<14 px, <450 ms); arrastrar sigue girando la cámara; la zona del joystick (abajo-izq) no actúa. Alcance 8 bloques (12 en vista lejana). Destello del contorno en el bloque tocado. Quitados los botones grandes de poner/quitar de la derecha; la mira solo en primera persona. Teclado/ratón igual.
+- Vista lejana: el botón de vista pasa por 🧍 detrás → 🔭 lejos (12 bloques y mirando desde arriba; en vehículos x1,6) → 👁️ primera persona. Guardado en settings.view ('far').
+- Prueba (Playwright 1180x820 y 820x1180 táctil): picar y poner con toques reales, joystick sin efecto, ciclo de vistas, 0 errores. Capturas dedo-picar.png, dedo-poner.png, vista-lejos.png.
+- Pendiente: sin probar en iPad real; sin probar montar vehículo tocándolo tras el cambio; en el ordenador, en vista desde fuera Q/E actúan sobre el centro (mira oculta).
 ### 2026-12-12 · Botones más pequeños en el juego de bloques (wv-c.19)
 - Diego: los botones eran demasiado grandes (Ian juega a Roblox). Todos los botones del juego (y la barra de bloques) encogen al 72 % hacia su esquina con `zoom` (HUD_ZOOM en src/scenes/build.js; 1 = tamaño original). Probado 1180x820 y 820x1180, también en helicóptero, sin errores.
 ### 2026-12-12 · Arreglo: botones lejos del joystick (wv-c.18)

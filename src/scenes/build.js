@@ -46,7 +46,7 @@ const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255)
 const HUD_ZOOM = .72; // tamaño de los botones del juego (1 = el tamaño original, grande)
 const BTN = 'position:absolute;right:50px;width:108px;height:108px;border-radius:50%;border:5px solid rgba(255,255,255,.88);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s';
 // Vista desde fuera: la cámara va detrás y un poco por encima del personaje, algo hacia un hombro (así la mira no tapa al personaje).
-const CAM_DIST = 4, CAM_FAR = 10, FAR_VEH = 1.6, FINGER_REACH = 8, CAM_MOTO = 6.2, CAM_JEEP = 7.4, CAM_HELI = 10.2, CAM_BOAT = 7.2, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
+const CAM_DIST = 4, CAM_FAR = 12, FAR_VEH = 1.6, FINGER_REACH = 8, CAM_MOTO = 6.2, CAM_JEEP = 7.4, CAM_HELI = 10.2, CAM_BOAT = 7.2, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
 const GY_PLOT = 28; // altura (y) del punto al que apunta la flecha de la parcela
 const CUBE = 'M32 8 54 20 54 44 32 56 10 44 10 20Z';
 
@@ -132,7 +132,8 @@ export function mount(root, params = {}) {
     const avatar = createAvatar(save.get().avatar); scene.add(avatar.root); avatar.snap(player.yaw);
     // Vistas: 'third' (detrás del personaje), 'far' (mucho más lejos y alta) y 'first'. view3 vale para las dos de fuera.
     let viewMode = ['third', 'far', 'first'].includes(save.get().settings.view) ? save.get().settings.view : 'third', view3 = viewMode !== 'first', camF = 1, camDist = CAM_DIST;
-    const setView = v => { const was = view3; viewMode = ['third', 'far', 'first'].includes(v) ? v : 'third'; view3 = viewMode !== 'first'; save.update(s => { s.settings.view = viewMode; }); if (view3 && !was) { avatar.snap(player.yaw); camF = 0; } };
+    const setView = v => { const was = view3; viewMode = ['third', 'far', 'first'].includes(v) ? v : 'third'; view3 = viewMode !== 'first'; save.update(s => { s.settings.view = viewMode; }); if (viewMode === 'far') player.pitch = Math.min(player.pitch, -.6); // desde lejos se mira algo desde arriba, como una vista de pájaro
+      if (view3 && !was) { avatar.snap(player.yaw); camF = 0; } };
     const mv = { x: 0, y: 0 }, lk = { x: 0, y: 0 };
     let riding = false, camLen = CAM_DIST, camIdle = 9;
 
