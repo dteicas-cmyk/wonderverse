@@ -37,7 +37,7 @@ function starGeo() {
   g.translate(0, 0, -.175); return g;
 }
 
-export function createStars({ scene, world, camera, player, host, life, save, sfx, parts, getRide }) {
+export function createStars({ scene, world, camera, player, host, life, save, sfx, parts, getRide, onTake }) { // onTake(n): se llama al coger cada estrella (n = cuántas lleva); build.js lo usa para la guía y el álbum
   const hcache = new Map();
   function chunkTop(cx, cz) {
     const k = ckey(cx, cz); let h = hcache.get(k); if (h) return h;
@@ -69,6 +69,7 @@ export function createStars({ scene, world, camera, player, host, life, save, sf
     save.update(st => { const l = st.life && typeof st.life === 'object' ? st.life : (st.life = { v: 1 }); const a = Array.isArray(l.starIds) ? l.starIds : (l.starIds = []); if (!a.includes(s.id)) a.push(s.id); });
     sfx('star'); sfx('coin'); parts?.burst(Math.floor(s.x), Math.floor(s.y), Math.floor(s.z), 0xffd23f); puff(s);
     life.give(0, 1);
+    try { onTake?.(got.size); } catch {}
     if (got.size >= STAR_TOTAL) { life.give(50, 0); life.celebrate(50, 1); sfx('fanfare'); }
   }
   const sc = t => 1.15 + Math.sin(t * 2) * .08;

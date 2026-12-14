@@ -32,6 +32,9 @@ import { createRouteView } from '../blocks/route.js';
 import { BOAT, CABIN, LOGPILE, MIRADOR, BRIDGE } from '../blocks/city.js';
 import { createEvents } from '../blocks/events.js';
 import { createStars } from '../blocks/stars.js';
+import { createSecrets } from '../blocks/secrets.js';
+import { createAlbum } from '../blocks/album.js';
+import { createGuide } from '../blocks/guide.js';
 import { createBuilds } from '../blocks/builds.js';
 
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
@@ -308,7 +311,17 @@ export function mount(root, params = {}) {
     } : null;
     const events = life ? createEvents({ scene, world, camera, player, host, life, sfx, parts, nudge, easy, digger: diggerApi, getRide: () => (riding ? cur?.id : null) }) : null;
     // Estrellas escondidas (V-6): 20 por la ciudad; solo cuentan, no salen en el mapa.
-    const stars = life ? createStars({ scene, world, camera, player, host, life, save, sfx, parts, getRide: () => (riding ? cur?.id : null) }) : null;
+    let guide = null, secrets = null, album = null; // la guía (Menta), los secretos (patitos, pegatinas, huevos, tesoros) y el álbum: se crean más abajo, pero las estrellas ya los llaman
+    const stars = life ? createStars({ scene, world, camera, player, host, life, save, sfx, parts, getRide: () => (riding ? cur?.id : null),
+      onTake: n => { if (!guide?.first('star', 'primera-estrella', ['⭐', '🔍', '20️⃣']) && n < 20 && Math.random() < .2) guide?.tell('estrella', ['⭐', '😄']); album?.check(); } }) : null;
+    // Guía amiga (V-6): tarjeta con la cara de Menta y dibujos; consejos al empezar y "primeras veces". Secretos (V-6 parte 2) y álbum 📒.
+    guide = life ? createGuide({ host, save, say, sfx, busy: () => curtain }) : null;
+    secrets = life ? createSecrets({ scene, world, camera, player, host, life, save, sfx, parts, getRide: () => (riding ? cur?.id : null), guide, albumBtn: () => album?.btn }) : null;
+    album = life ? createAlbum({ host, save, secrets, stars, sfx, guide, life }) : null;
+    if (secrets) secrets.onChange = () => album?.check();
+    if (guide) guide.setProgress(() => { const c = secrets.counts, sn = save.get().life?.seen || {}; return { stars: stars.count >= stars.total, ducks: c.ducks >= secrets.total.ducks, stickers: c.stickers >= secrets.total.stickers, eggs: c.eggs >= secrets.total.eggs, treasures: c.treasures >= secrets.total.treasures, album: !!sn.album }; });
+    let coins0 = life ? life.coins : 0; // primeras monedas de la vida de la partida: la guía lo celebra una vez (si ya había monedas, no)
+    if (guide && coins0 > 0) guide.mark('coins');
     // Misiones de construir (V-2): vecino en la puerta de la parcela, fantasmas, troncos del bosque y regalo (bloque nuevo para la barra).
     let hotbarRef = null;
     const builds = life ? createBuilds({ scene, world, camera, player, host, atlas, save, say, sfx, parts, easy, life, edits, hotbar: { glow: id => hotbarRef?.glow(id), add: id => hotbarRef?.add(id) }, select: id => { setSelected(id); }, inBar: id => BAR.includes(id), getRide: () => (riding ? cur?.id : null) }) : null;
@@ -358,7 +371,7 @@ export function mount(root, params = {}) {
       edits.begin(); const id = edits.remove(h.x, h.y, h.z); edits.commit(); refreshUndo();
       parts.burst(h.x, h.y, h.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing(); life?.noteEdit();
       keepTool = true; setSelected(id); keepTool = false; // lo quitado es lo próximo que se pone (si está en la barra), pero no cambia de herramienta
-      jobs.onRemove(); finds?.onRemove(id); builds?.onPlace(); return true;
+      jobs.onRemove(); finds?.onRemove(id); builds?.onPlace(); secrets?.onRemove(h.x, h.y, h.z); return true;
     }
     function doPlace(h = hit, ok = has, finger = false) {
       if (garden || riding) return false;
@@ -421,9 +434,9 @@ export function mount(root, params = {}) {
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { worldId, digger: diggerApi, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, map: mapUI, mapBtn, route: route && { get dest() { return route.dest; }, get points() { return route.points; }, get samples() { return route.samples; }, info: route.info, set: (x, z, icon = '📍') => route.set({ id: 'pin', icon, x, z }), clear: () => route.clear() }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get viewMode() { return viewMode; }, get tool() { return tool; }, setTool, tapAt, get flashing() { return flashT > 0; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, digger: diggerApi, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, map: mapUI, mapBtn, route: route && { get dest() { return route.dest; }, get points() { return route.points; }, get samples() { return route.samples; }, info: route.info, set: (x, z, icon = '📍') => route.set({ id: 'pin', icon, x, z }), clear: () => route.clear() }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get viewMode() { return viewMode; }, get tool() { return tool; }, setTool, tapAt, get flashing() { return flashT > 0; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, secrets, guide, album, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
-      removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); },
+      removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); secrets?.onRemove(x, y, z); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
       teleport(x, z, yaw) { world.ensureAround(x, z, 1); const y = surface(world, Math.floor(x), Math.floor(z)); player.x = Math.floor(x) + .5; player.z = Math.floor(z) + .5; player.y = (y < 0 ? world.sea : y + 1) + .01; player.vy = 0; if (yaw != null) player.yaw = yaw; persist(true); } };
     const stats = window.__wvStats = { fps: 0, drawCalls: 0, triangles: 0, chunks: 0, meshes: 0, geometries: 0, worstFrameMs: 0, longFrames: 0, streamMs: 0 };
@@ -532,7 +545,7 @@ export function mount(root, params = {}) {
         const near = jeepO.passenger && Math.hypot(player.x - jeep.x, player.z - jeep.z) < 60; pax.root.visible = near;
         if (near) pax.update(dt, { ...jeep.seat(seatQ, 1), speed: 0, mx: 0, mz: 0, camYaw: jeep.yaw, onGround: true, vy: 0, wet: false, groundY: jeep.y, sit: true, face: jeep.yaw });
       }
-      parts.update(dt); col.update(dt, time); jobs.update(dt, time); bots?.update(dt, time); life?.update(dt, time, curtain || fading); builds?.update(dt, time, curtain || fading); events?.update(dt, time, curtain || fading); stars?.update(dt);
+      parts.update(dt); col.update(dt, time); jobs.update(dt, time); bots?.update(dt, time); life?.update(dt, time, curtain || fading); builds?.update(dt, time, curtain || fading); events?.update(dt, time, curtain || fading); stars?.update(dt); if (!curtain) { secrets?.update(dt); if (guide && life.coins > coins0) { coins0 = life.coins; guide.first('coins', 'primeras-monedas', ['🪙', '🤝']); } }
       posT += dt; if (posT > 1.5) { posT = 0; if (!curtain) persist(false); }
       view.update(player.x, player.z, curtain ? 40 : 4); // tras la cortina, carga deprisa; luego, poco a poco
       if (curtain && view.readyNear(1)) { curtain = false; fade.style.opacity = 0; last = performance.now(); }
@@ -544,11 +557,11 @@ export function mount(root, params = {}) {
       }
     }
     raf = requestAnimationFrame(frame);
-    say(garden ? '¡A recoger!' : '¡A explorar!', { icons: garden ? ['🧺', '✨'] : ['🧭', '✨'], duration: 1800, line: ['menta', garden ? 'recoger' : 'explorar'] });
+    if (guide) guide.intro(); else say(garden ? '¡A recoger!' : '¡A explorar!', { icons: garden ? ['🧺', '✨'] : ['🧭', '✨'], duration: 1800, line: ['menta', garden ? 'recoger' : 'explorar'] }); // ciudad: la guía da un consejo (jardín y mundo libre, como antes)
 
     return () => {
       dead = true; rotorHum(-1); cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); route?.dispose(); builds?.dispose(); events?.dispose(); stars?.dispose(); life?.dispose(); mapBtn?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); route?.dispose(); builds?.dispose(); events?.dispose(); stars?.dispose(); secrets?.dispose(); album?.dispose(); guide?.dispose(); life?.dispose(); mapBtn?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };
