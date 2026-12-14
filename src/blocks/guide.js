@@ -7,8 +7,8 @@ import { playLine } from '../core/voices.js';
 
 // Consejos que rotan al empezar cada partida en la ciudad: [clave de voz, dibujos, nombre para saber si ya no hace falta].
 export const TIPS = [
-  ['tip-estrellas', ['🔍', '⭐'], 'stars'], ['tip-vecinos', ['🧑', '❗', '🤝']], ['tip-mapa', ['🗺️', '👆', '➡️']], ['tip-patitos', ['💧', '🦆'], 'ducks'],
-  ['tip-tesoro', ['❌', '⛏️', '💰'], 'treasures'], ['tip-album', ['📒', '⭐', '🦆'], 'album'], ['tip-coches', ['🏍️', '🚙', '🚁']], ['tip-huevos', ['🥚', '❓'], 'eggs'], ['tip-pegatinas', ['🏷️', '🔍'], 'stickers'],
+  ['tip-estrellas', ['🔍', '⭐'], 'stars'], ['tip-vecinos', ['🧑', '❗', '🤝']], ['tip-mapa', ['🗺️', '👆', '➡️']], ['tip-patitos', ['💧', '💎'], 'ducks'],
+  ['tip-tesoro', ['❌', '⛏️', '💰'], 'treasures'], ['tip-album', ['📖', '⭐', '💎'], 'album'], ['tip-coches', ['🏍️', '🚙', '🚁']], ['tip-huevos', ['🥚', '🦖'], 'eggs'], ['tip-pegatinas', ['⚡', '🔍'], 'stickers'],
 ];
 const SHOW_MS = 6000, GAP_MS = 500;
 

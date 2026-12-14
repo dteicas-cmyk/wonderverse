@@ -4,7 +4,7 @@
 - Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
 
 ## Próxima tarea
-**2026-12-14 noche: V-6 terminada (wv-c.24). Siguiente: V-7 progresión (insignias, tienda con 🪙: sombreros, capas, colores). Antes, preguntar a Diego qué tal le fue a Ian con los secretos y con Menta explicando.**
+**2026-12-14 noche: V-6 terminada (wv-c.25, con premios de bloques). Siguiente: V-7 progresión (insignias, tienda con 🪙: sombreros, capas, colores). Antes, preguntar a Diego qué tal le fue a Ian con los secretos y con Menta explicando.**
 Pendiente de V-6: sin probar en iPad real; el tesoro de (124,160) está en arena de playa; la cola de Menta muestra una tarjeta cada 6 s (si se juntan varias "primeras veces" llegan con retraso); la fila 💰 del álbum queda abajo y hay que deslizar en horizontal; patito = emoji 🦆 (pato real, no de goma); sin sonido propio del cofre.
 Pistas V-6: src/blocks/secrets.js (ducks 10, stickers 12, eggs 6, treasures 5; save.life duckIds/stickerIds/eggIds/treasureIds; build.js doRemove → secrets.onRemove), src/blocks/album.js (botón 📒 a la derecha del mapa), src/blocks/guide.js (Menta: tell/first/intro, save.life.seen y tipI; intro en cada partida de ciudad). Debug: __wvDebug.secrets.debug (take(kind,i), teleport, dig), __wvDebug.guide, __wvDebug.album.
 Pendiente de V-5 (3): camión y excavadora probados con teclado/toques simulados, no en iPad real; el camión tumbado solo empuja a la excavadora (a pie se atraviesa) y las piedras no son sólidas; en el aire de la excavadora no hay botón de pala (recoge sola al acercar la pala); el 🚜 del botón sale verde en Noto (en el iPad será amarillo); la excavadora siempre aparece del lado de las piedras para no quedar atrapada tras el camión; el bocadillo 🚛🪨❗ tapa algo el camión desde cerca.
@@ -26,6 +26,14 @@ Pendiente de C-3: el jeep puede subirse a la valla de la parcela (escalón de 1)
 Pendiente de C-2: la moto se ve pequeña de lejos.
 Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa es un rectángulo; dos calles acaban en arena junto a la playa; mascota, encargos, amigos y hallazgos solo en el mundo libre. Sin probar en iPad real.
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
+
+## 2026-12-14 · Premios de bloques y coleccionables menos infantiles (wv-c.25)
+- Diego: los coleccionables deben dar materiales y elementos nuevos para construir, y ser menos infantiles.
+- Cada hallazgo desbloquea el siguiente bloque de su lista (src/blocks/prizes.js): estrellas (cada 2) → tejado, baldosa, farol, maderas…; gemas → lanas de colores, hielo, concha; cartas → bloques nuevos + caramelo, arena roja, cactus…; huevos → bloque estrella, cristal mágico, nácar…; tesoros → oro, gema azul, cristal rosa, hierro, carbón. Si la lista está completa, otro bloque bloqueado. El bloque salta, vuela a la barra y queda elegido. Menta lo explica la primera vez (2 frases nuevas grabadas).
+- 5 bloques nuevos (ids 56-60, atlas NR 20): arcoíris, estrella (da luz), corazón, nube, chocolate.
+- Aspecto nuevo: patitos → gemas brillantes 💎, pegatinas → cartas secretas (oscuras, borde dorado, brillo holográfico: 🦖🚀🦈🐉🏎️🤖⚡🌋🛸🦅🐺🏆), huevos → huevos de dinosaurio con grietas naranjas que se abren (🦖🦕🐊🦎🐉🐲); álbum 📖 oscuro con marcos dorados y el bloque ganado en cada casilla. Frases de Menta regrabadas (gemas, cartas, huevos de dinosaurio). En el código siguen llamándose duck/sticker/egg.
+- Prueba (Playwright 1180x820 y 820x1180): 3 gemas, 3 cartas, 1 huevo, 1 tesoro, 2 estrellas → bloques correctos en la barra y en el álbum; recarga conserva todo; 0 errores. Capturas v6-premio, v6-bloques-nuevos, v6b-*.png.
+- Pendiente: sin probar en iPad real; con muchos bloques en la barra el bloque puede volar a una casilla fuera de la vista; sin probar el caso "todo desbloqueado".
 
 ## 2026-12-14 · V-6: secretos, álbum y Menta que explica (wv-c.24)
 - Petición de Diego: al empezar cada partida, y al coger por primera vez una estrella u otro objeto, un amigo le explica a Ian en qué consiste.

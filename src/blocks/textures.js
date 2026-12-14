@@ -1,6 +1,6 @@
 // Atlas de texturas dibujado por código: 4x16 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
 import * as THREE from '../vendor/three/three.module.js';
-export const TS = 16, N = 4, NR = 16; // N columnas, NR filas
+export const TS = 16, N = 4, NR = 20; // N columnas, NR filas (80 tiles; los últimos 5 de la V-7: premios)
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -172,7 +172,7 @@ PAINT.push(
   wool(0xf4f1ea, 0xffffff, 0xcfcac0), // 59 blanca
 );
 
-// ---- Noche C-1 (ciudad): asfalto (60), línea blanca (61), acera (62). El atlas (4x16) queda lleno: la próxima vez hay que ampliar NR. ----
+// ---- Noche C-1 (ciudad): asfalto (60), línea blanca (61), acera (62). Atlas de 4x20 (63-67: bloques de premio, abajo). ----
 PAINT.push(
   // 60 asfalto: gris oscuro azulado con gravilla
   (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x4a4f5a, 7)); for (let i = 0; i < 22; i++) p(r() * TS | 0, r() * TS | 0, base(r() < .5 ? 0x5d636f : 0x3a3e48, 5)); },
@@ -180,6 +180,27 @@ PAINT.push(
   (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const e = x === 0 || y === 0 || x === 15 || y === 15; p(x, y, base(e ? 0xb9bcc2 : 0xf4f4ee, 4)); } for (let i = 0; i < 8; i++) p(1 + (r() * 14 | 0), 1 + (r() * 14 | 0), base(0xd8d8d0, 4)); },
   // 62 acera: losas gris claro con juntas
   (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const j = x % 8 === 0 || y % 8 === 0; p(x, y, base(j ? 0xa4a8ae : 0xd2d5da, 4)); } },
+);
+
+// ---- Premios de coleccionables (V-7): arcoíris (63), estrella (64), corazón (65), nube (66), chocolate (67) ----
+PAINT.push(
+  // 63 arcoíris: franjas diagonales de 7 colores
+  (p, base) => { const C = [0xe8453c, 0xff9a2e, 0xffd23f, 0x4cc65a, 0x3d8bff, 0x5a3fd0, 0x9a5cf0]; for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(C[(((x + y) >> 1) % 7 + 7) % 7], 4)); for (let i = 0; i < 6; i++) p((i * 7 + 3) % TS, (i * 5 + 1) % TS, [255, 255, 255]); },
+  // 64 estrella: oro con estrella más clara en el centro (el bloque emite luz)
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); p(x, y, base(d > 6.5 ? 0xc98a1a : 0xffc83d, 4)); }
+    const ST = ['.......##.......', '.......##.......', '......####......', '......####......', '.##############.', '..############..', '...##########...', '....########....', '....########....', '...####..####...', '...###....###...', '..###......###..', '..##........##..']; // 13 filas x 16
+    ST.forEach((row, j) => { for (let i = 0; i < 16; i++) if (row[i] === '#') p(i, j + 1, base(j < 8 ? 0xfff6c0 : 0xffe680, 3)); }); },
+  // 65 corazón: rosa con corazón rojo y brillo
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); p(x, y, base(d > 6.5 ? 0xe86aa4 : 0xffb3d1, 4)); }
+    const H2 = ['..####....####..', '.######..######.', '################', '################', '################', '.##############.', '..############..', '...##########...', '....########....', '.....######.....', '......####......', '.......##.......']; // 12 filas
+    H2.forEach((row, j) => { for (let i = 0; i < 16; i++) if (row[i] === '#') p(i, j + 2, base(0xe5251d, 4)); });
+    p(3, 3, [255, 255, 255]); p(4, 3, [255, 220, 230]); p(3, 4, [255, 220, 230]); },
+  // 66 nube: blanca esponjosa con sombras celestes (sólida)
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0xf6fbff, 4));
+    for (const [cx, cy, rr] of [[4, 4, 3], [11, 3, 3.4], [8, 9, 4], [2, 12, 3], [13, 13, 3]]) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= rr * rr) p(cx + x, cy + y, base(y > rr * .3 ? 0xd2e8fa : 0xffffff, 3));
+    for (let i = 0; i < 10; i++) p(r() * TS | 0, r() * TS | 0, base(0xbcdcf5, 4)); },
+  // 67 chocolate: tableta marrón con cuadritos y bordes en relieve
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const lx = x % 8, ly = y % 8; p(x, y, base(lx === 0 || ly === 0 ? 0x4a2a14 : lx === 1 || ly === 1 ? 0x9a5e34 : lx === 7 || ly === 7 ? 0x6b3d20 : 0x7d4a28, 4)); } p(3, 3, base(0xc0875a, 0)); p(11, 3, base(0xc0875a, 0)); p(3, 11, base(0xc0875a, 0)); p(11, 11, base(0xc0875a, 0)); },
 );
 
 export function createAtlas() {

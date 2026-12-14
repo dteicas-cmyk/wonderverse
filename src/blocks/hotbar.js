@@ -66,6 +66,7 @@ export function createHotbar(host, atlasTex, ids, onPick, onTool) {
   return {
     select(id) { toolSlot?.classList.remove('on'); for (const [k, s] of slots) s.classList.toggle('on', k === id); }, // un solo hueco encendido
     selectTool() { for (const s of slots.values()) s.classList.remove('on'); toolSlot?.classList.add('on'); },
+    slot: id => slots.get(id), // el botón de un bloque (para que el premio vuele hasta él)
     glowTool(on) { toolSlot?.classList.toggle('hint', !!on); },
     add(id) { if (!slots.has(id)) { if (!ids.includes(id)) ids.push(id); addSlot(id); cols(); many(); } }, // bloque nuevo desbloqueado
     glow(id) { for (const [k, s] of slots) s.classList.toggle('hint', k === id); }, // brillo de ayuda
