@@ -89,7 +89,7 @@ export function mount(root) {
   face.style.cssText = 'width:70px;height:70px;pointer-events:none;display:block'; petBtn.append(face);
   let arrow = null, arrowT = 0;
   petBtn.addEventListener('pointerup', () => {
-    sfx('pop'); say('¡Vamos a la plaza!', { icons: ['🏠', '👉'], anchor: petBtn });
+    sfx('pop'); say('¡Vamos a la plaza!', { icons: ['🏠', '👉'], anchor: petBtn, line: ['menta', 'vamos-plaza'] });
     arrow?.remove(); clearTimeout(arrowT);
     arrow = pointArrow(zoneBtns.P, { dy: 30 }); arrowT = setTimeout(() => arrow?.remove(), 6000);
     zoneBtns.P.classList.add('hint'); setTimeout(() => zoneBtns.P?.classList.remove('hint'), 6000);

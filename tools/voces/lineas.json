@@ -1,0 +1,97 @@
+{
+  "_nota": "Frases de los personajes. Cada clave puede tener varias versiones (se elige una al azar). grabar.py crea assets/voices/<personaje>/<clave>-<n>.mp3 y src/core/voicelines.js. La clave de ElevenLabs NUNCA va en el repositorio.",
+  "voces": {
+    "menta": "d4mNIY6OWS0e0ossCrDJ",
+    "abuelito": "J88MwILQOYJ23Aokb9iL",
+    "robotito": "YfuHEkvwS6fWzAEMJtCW",
+    "monstruo": "jeNfPHDoSU0DPcyEi3oT",
+    "vecina": "Vh3JY1mID4y0djOSG5fL",
+    "nina": "6gGNYom9LDuAVQo3Zfk1",
+    "vecino": "wE08CsISVmQQZBTsMI7Q",
+    "vecino2": "xH6DmlUWSqhSmFog5gxa",
+    "virus": "6gGNYom9LDuAVQo3Zfk1"
+  },
+  "vecinos": {
+    "hola": ["[cheerful] ¡Hola! ¿Me ayudas?", "[excited] ¡Eh, hola! ¡Necesito ayuda!"],
+    "pizza": ["¿Me llevas esta pizza a mi vecino?"],
+    "carta": ["¿Me llevas esta carta, por favor?"],
+    "regalo": ["[excited] ¡Es un cumpleaños! ¿Llevas el regalo?"],
+    "medicina": ["¿Llevas esta medicina, por favor?"],
+    "helado": ["¿Llevas este helado al parque?"],
+    "gatito": ["[worried] ¡Ay! ¡Mi gatito se ha perdido!"],
+    "gatito-tejado": ["[worried] ¡Mi gatito está en el tejado! ¡Ve con el helicóptero!"],
+    "globo-arbol": ["[sad] ¡Oh, no! ¡Mi globo se ha enganchado en el árbol!"],
+    "pelota": ["¡He perdido mi pelota! ¿La buscas?"],
+    "llave": ["¡No encuentro mi llave! ¿La buscas?"],
+    "peluche": ["[sad] ¡He perdido mi osito! ¿Lo buscas?"],
+    "patitos": ["[worried] ¡Mis patitos se han escapado! ¡Son tres!"],
+    "flores": ["¿Me riegas las flores, por favor?"],
+    "basura": ["¿Me ayudas a limpiar el parque?"],
+    "puente": ["¿Me construyes un puente? ¡Con seis troncos!"],
+    "caseta": ["¿Le haces una casita a mi perro?"],
+    "parada": ["¿Me haces una parada de autobús?"],
+    "picnic": ["¿Me preparas un picnic en el parque?"],
+    "gracias": ["[happy] ¡Gracias, campeón!", "[excited] ¡Eres el mejor!", "[happy] ¡Muchísimas gracias!"],
+    "gracias-regalo": ["[happy] ¡Gracias! ¡Toma un regalo!"],
+    "saludo": ["¡Hola!", "[cheerful] ¡Hola, hola!"],
+    "adios": ["¡Hasta luego!"],
+    "voy": ["[cheerful] ¡Voy contigo!"]
+  },
+  "lineas": {
+    "menta": {
+      "hola-amigo": ["[excited] ¡Hola! ¡Soy tu amigo!"],
+      "crecido": ["[excited] ¡Mira, he crecido!"],
+      "mira": ["¡Mira, allí!", "[excited] ¡Mira, mira!"],
+      "vamos-plaza": ["¡Vamos a la plaza!"],
+      "nuevo-bloque": ["[excited] ¡Un bloque nuevo!"],
+      "regalo": ["[excited] ¡Un regalo!"],
+      "conseguido": ["[excited] ¡Lo has conseguido!", "[happy] ¡Lo has conseguido! ¡Me encanta!"],
+      "muy-bien": ["¡Muy bien!", "[happy] ¡Genial!"],
+      "tu-puedes": ["[encouraging] ¡Tú puedes!"],
+      "estrella": ["[excited] ¡Hala, una estrella!"],
+      "vamos": ["[excited] ¡Vamos!"],
+      "cansado": ["[yawns] ¡Estoy un poco cansado! ¿Descansamos?"],
+      "adios-hoy": ["[softly] Hoy ya hemos jugado mucho. ¡Hasta mañana!"],
+      "adios": ["[happy] ¡Qué bien lo hemos pasado! ¡Hasta luego!"],
+      "hola-isla": ["[excited] ¡Hola! ¡Vamos a jugar!"],
+      "explorar": ["¡A explorar!"],
+      "recoger": ["¡A recoger!"],
+      "otro-dia": ["¡Otro día!"],
+      "huevo": ["¡Toca el huevo!"],
+      "te-esperan": ["[excited] ¡Alguien te espera en casa!"],
+      "sorpresa": ["[excited] ¡Mira, una sorpresa!"],
+      "nuevo-planeta": ["[excited] ¡Un planeta nuevo!"],
+      "pronto": ["¡Pronto, pronto!"],
+      "elige-color": ["¡Elige tu color!"],
+      "puente": ["¡Mira, un puente!"],
+      "mira-bien": ["¡Mira bien!"],
+      "traje": ["¡Traje espacial!"],
+      "sin-traje": ["¡Sin traje!"],
+      "ese-no": ["[playful] ¡Ese no! ¡Prueba otro!"],
+      "me-haces": ["¿Me ayudas a construir?"]
+    },
+    "abuelito": {
+      "perdido": ["[confused] Uy, uy, uy... ¿y dónde estoy yo?"],
+      "llevame": ["¿Me llevas a casa, chaval?"],
+      "gracias": ["[laughs] ¡Ay, gracias! ¡Eres un sol!"],
+      "hola": ["¡Hola, hola, chaval!"]
+    },
+    "robotito": {
+      "vamos": ["[excited] ¡Bip bup! ¡A toda velocidad!"],
+      "salta": ["¡Salta, salta!"],
+      "ganamos": ["[excited] ¡Bip bup! ¡Hemos ganado!"],
+      "color": ["¡Bip! ¡Me encanta este color!"],
+      "gracias": ["[happy] ¡Me has rescatado! ¡Gracias!"]
+    },
+    "monstruo": {
+      "hola": ["[warmly] ¡Hola, amiguito!"],
+      "jugamos": ["¿Jugamos a una carrera?"],
+      "rapido": ["[laughs] ¡Jo, qué rápido eres!"]
+    },
+    "virus": {
+      "risa": ["[giggles] ¡Ji, ji, ji!", "[mischievously] ¡No me pillas!"],
+      "pillado": ["[laughs] ¡Ay, me pillaste!"]
+    }
+  },
+  "hablan_como_vecinos": ["vecino", "vecino2", "vecina", "nina"]
+}

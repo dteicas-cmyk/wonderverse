@@ -544,7 +544,7 @@ export function mount(root, params = {}) {
       }
     }
     raf = requestAnimationFrame(frame);
-    say(garden ? '¡A recoger!' : '¡A explorar!', { icons: garden ? ['🧺', '✨'] : ['🧭', '✨'], duration: 1800 });
+    say(garden ? '¡A recoger!' : '¡A explorar!', { icons: garden ? ['🧺', '✨'] : ['🧭', '✨'], duration: 1800, line: ['menta', garden ? 'recoger' : 'explorar'] });
 
     return () => {
       dead = true; rotorHum(-1); cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;

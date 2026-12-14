@@ -7,6 +7,7 @@ import { B, SOLID, CS, H, CH } from './world.js';
 import { createAvatar } from './avatar.js';
 import { PLOT, HELIPADS } from './city.js';
 import { edgeArrow } from '../core/ui.js';
+import { hasLine } from '../core/voices.js';
 
 const GY1 = 25; // altura de los pies sobre el suelo llano de la ciudad
 // Vecinos: aspecto (camiseta y sombrero de avatar.js), emoji para el mapa y casa (sitio donde viven y pasean, en la acera o la calle).
@@ -140,7 +141,8 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
 
   const v3 = new THREE.Vector3();
   const anchorOf = n => () => { v3.set(n.x, n.y + 2.4, n.z).project(camera); if (v3.z > 1) return null; const r = host.getBoundingClientRect(); return { x: r.left + (v3.x * .5 + .5) * r.width, y: r.top + (1 - (v3.y * .5 + .5)) * r.height }; };
-  const talk = (n, text, icons, duration = 3800) => say(text, { icons, anchor: anchorOf(n), key: 'life', duration });
+  const VOZ = { n0: 'vecino', n1: 'vecina', n2: 'vecino2', n3: 'vecino', n4: 'nina', n5: 'vecino2' };
+  const talk = (n, text, icons, duration = 3800, key) => say(text, { icons, anchor: anchorOf(n), key: 'life', duration, line: [VOZ[n.id] || 'vecino', key || 'hola'] });
   const wave = (n, s = 2.2) => { n.waveT = s; n.talkT = Math.max(n.talkT, s + .6); };
 
   function pickWalk(n) {
@@ -262,7 +264,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     clearMission(); addReward(c, star);
     who.hop = 2.2; wave(who, 3); nb.hop = Math.max(nb.hop, 1.6);
     sfx('fanfare'); sfx('coin'); confetti(c, star);
-    talk(who, '¡Gracias!', ['🎉', '🪙'], 3200);
+    talk(who, '¡Gracias!', ['🎉', '🪙'], 3200, 'gracias');
     for (const [dx, dz, col] of [[0, 0, 0xffe066], [1, 0, 0xff8fa3], [-1, 0, 0x6ad1ff], [0, 1, 0x8be05a]]) parts.burst(Math.floor(who.x + dx), GY1 + 1, Math.floor(who.z + dz), col);
     idleT = 0; quietT = 0; calmT = 4; spawnT = rnd(5, 15); spawnForce = true; paintHud(); bump();
   }
@@ -386,7 +388,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
   let time0 = 0;
   function greet(n) {
     n.greeted = true; wave(n, 2.6); sfx('pop'); lastGreet = time0;
-    talk(n, '¡Hola! ¿Me ayudas?', n.offer.def.ask, 6500);
+    talk(n, '¡Hola! ¿Me ayudas?', n.offer.def.ask, 6500, hasLine(VOZ[n.id] || 'vecino', n.offer.def.id) ? n.offer.def.id : 'hola');
     talkN = n; log('greet', n.id);
   }
   function update(dt, time, busy) {

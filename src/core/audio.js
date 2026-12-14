@@ -1,8 +1,10 @@
 // Voz (síntesis del propio iPad, en español) y sonidos sencillos generados por código.
 import * as save from './save.js';
+import { playLine } from './voices.js';
 let ctx = null;
 let voice = null;
 
+export function getCtx() { return ctx; }
 export function unlock() {
   // Safari solo permite sonido tras un toque del niño.
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
@@ -26,6 +28,7 @@ if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = pickVoice;
 const lastSaid = {};
 // say(texto, { key, gap, soft, icons, anchor }): icons = dibujos para el bocadillo (ver ui.js showBubble);
 //    gap (ms) = no repetir esa key antes de ese tiempo;
+// line = [personaje, clave]: clip grabado (voices.js); si suena, no se usa la voz del iPad.
 // soft = no corta una frase que ya está sonando.
 // Bocadillo con dibujos: ui.js registra aquí cómo se muestra (así audio.js no depende de ui.js).
 let bubbleHook = null; const lastIcon = {};
@@ -36,8 +39,12 @@ export function say(text, opts = {}) {
     const ik = opts.key || text, t = Date.now();
     if (!(opts.gap && t - (lastIcon[ik] || 0) < opts.gap)) { lastIcon[ik] = t; try { bubbleHook(opts.icons, opts); } catch {} }
   }
-  if (!s.voice || !(s.voiceVol > 0) || !('speechSynthesis' in window)) return;
   const k = opts.key || text, now = Date.now();
+  if (opts.line) { // clip grabado del personaje: [quien, clave]
+    if (opts.gap && now - (lastSaid['L' + k] || 0) < opts.gap) return;
+    if (playLine(opts.line[0], opts.line[1])) { lastSaid['L' + k] = now; return; }
+  }
+  if (!s.voice || !(s.voiceVol > 0) || !('speechSynthesis' in window)) return;
   if (opts.gap && now - (lastSaid[k] || 0) < opts.gap) return;
   try {
     if (opts.soft && speechSynthesis.speaking) return;

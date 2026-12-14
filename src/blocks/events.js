@@ -8,6 +8,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { B, H, CS, CH, ckey } from './world.js';
 import { edgeArrow } from '../core/ui.js';
+import { say } from '../core/audio.js';
 
 const GY1 = 25;
 export const EVENTS = [
@@ -399,7 +400,7 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
     const cd = () => Math.hypot(C.x - player.x, C.z - player.z);
     function finish() {
       ev.phase = 3; ev.n = 2; ev.carry = 0; ev.done = true; glassSpr.visible = false; C.pause = 1.2; C.speed = 3.2;
-      sprSet(head, '👴😎'); sfx('ok'); sfx('star'); sfx('honk'); puff(C.x, GY1 + 3, C.z, COLS, '😎'); life.give(irnd(12, 18), 1); life.celebrate(14, 1);
+      sprSet(head, '👴😎'); say('', { icons: ['👴', '😎', '❤️'], key: 'abu', line: ['abuelito', 'gracias'] }); sfx('ok'); sfx('star'); sfx('honk'); puff(C.x, GY1 + 3, C.z, COLS, '😎'); life.give(irnd(12, 18), 1); life.celebrate(14, 1);
     }
     function sprSet(s, e) { const k = e + 'T'; let m = spriteMats.get(k); if (!m) { m = new THREE.SpriteMaterial({ map: emojiTex(e), transparent: true, fog: false, depthTest: false, depthWrite: false }); spriteMats.set(k, m); } s.material = m; s.scale.set(2.4 * 2, 2.4, 1); }
     Object.assign(ev, {
@@ -418,11 +419,11 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
         }
         mesh.position.set(C.x, GY1 + Math.sin(time * 6) * .02, C.z); mesh.rotation.y = C.yaw;
         head.position.set(C.x, GY1 + 4.4 + Math.sin(time * 2.5) * .25, C.z);
-        ev.jT -= dt; if (ev.jT <= 0 && !ev.done) { ev.jT = 5; if (d < 40) sfx('honk'); }
+        ev.jT -= dt; if (ev.jT <= 0 && !ev.done) { ev.jT = 5; if (d < 40) { sfx('honk'); if (ev.phase === 1 && d < 25) say('', { icons: ['👴', '👓', '❓'], key: 'abu', gap: 30000, line: ['abuelito', 'perdido'] }); } }
         if (low && d < 3.2 && d > .01) { const push = (3.2 - d) * Math.min(1, dt * 10) * .6; nudge((player.x - C.x) / d * push, (player.z - C.z) / d * push); }
         if (ev.phase === 1) {
           gl.position.set(G.x, GY1 + 1.2 + Math.abs(Math.sin(time * 3)) * .5, G.z);
-          if (low && Math.hypot(G.x - player.x, G.z - player.z) < 3) { ev.phase = 2; ev.n = 1; ev.carry = 1; gl.visible = false; glassSpr.visible = true; sfx('pop'); sfx('star'); puff(G.x, GY1 + 2, G.z, ['#9ad0ff', '#fff3a0'], '👓'); }
+          if (low && Math.hypot(G.x - player.x, G.z - player.z) < 3) { ev.phase = 2; ev.n = 1; ev.carry = 1; gl.visible = false; say('', { icons: ['👴', '👓', '🚗'], key: 'abu', line: ['abuelito', 'llevame'] }); glassSpr.visible = true; sfx('pop'); sfx('star'); puff(G.x, GY1 + 2, G.z, ['#9ad0ff', '#fff3a0'], '👓'); }
         } else if (ev.phase === 2) {
           glassSpr.position.set(player.x, player.y + ({ moto: 3.2, jeep: 3.7, heli: 4.2, boat: 4.6 }[getRide?.()] || 2.8) + Math.sin(time * 4) * .12, player.z);
           if (d < 4.2) finish();
@@ -504,7 +505,7 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
     function finishPop(v, time) {
       v.st = 'gone'; ev.n++; hide(body, v.k); hide(face, v.k); body.instanceMatrix.needsUpdate = face.instanceMatrix.needsUpdate = true;
       for (let i = 0; i < STAINS; i++) if (stains[i].owner === v.k) { stains[i].owner = -1; hide(stain, i); } stain.instanceMatrix.needsUpdate = true;
-      sfx('pop'); sfx('giggle'); burst(v.x, GY1 + 1.6, v.z, v.col); burst(v.x, GY1 + 2.4, v.z, 0xffe14d);
+      sfx('pop'); sfx('giggle'); say('', { key: 'virus', gap: 2500, line: ['virus', Math.random() < .5 ? 'pillado' : 'risa'] }); burst(v.x, GY1 + 1.6, v.z, v.col); burst(v.x, GY1 + 2.4, v.z, 0xffe14d);
       puff(v.x, GY1 + 2 + v.hy, v.z, ['#ff5a5a', '#ffd23f', '#4cc65a', '#3d8bff', '#ff7fb5', '#9a5cf0', '#fff'], '🪙⭐'); life.give(1);
       if (ev.n >= ev.total) { ev.done = true; life.give(12, 2); life.celebrate(12, 2); }
     }

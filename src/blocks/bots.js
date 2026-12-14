@@ -75,7 +75,8 @@ export function createBots({ scene, world, camera, player, host, atlas, save, sa
   // ---- Bocadillos sobre la cabeza ----
   const v3 = new THREE.Vector3();
   const anchorOf = b => () => { v3.set(b.x, b.y + 2.35, b.z).project(camera); if (v3.z > 1) return null; const r = host.getBoundingClientRect(); return { x: r.left + (v3.x * .5 + .5) * r.width, y: r.top + (1 - (v3.y * .5 + .5)) * r.height }; };
-  const talk = (b, text, icons, extra = {}) => say(text, { icons, anchor: anchorOf(b), key: 'bot', ...extra });
+  const VOZ = ['vecino', 'vecina', 'vecino2', 'nina'];
+  const talk = (b, text, icons, extra = {}) => { const { k, ...o } = extra; return say(text, { icons, anchor: anchorOf(b), key: 'bot', line: k ? [VOZ[b.i % 4], k] : undefined, ...o }); };
   const wave = (b, s = 2.4) => { b.waveT = s; b.talkT = Math.max(b.talkT, s + .8); };
 
   // ---- Peticiones: N bloques de un tipo en un sitio marcado al lado del amigo ----
@@ -140,7 +141,7 @@ export function createBots({ scene, world, camera, player, host, atlas, save, sa
     if (glowOwner === b) { hotbar.glow(null); glowOwner = null; }
     for (const [x, y, z] of r.cells) parts.burst(x, y, z, 0xfff3a0);
     sfx('party'); anchorScreen(null, null, 46);
-    talk(b, '¡Gracias! ¡Toma un regalo!', ['🎁', first != null ? icon(atlas.image, first) : '✨'], { duration: 3600 });
+    talk(b, '¡Gracias! ¡Toma un regalo!', ['🎁', first != null ? icon(atlas.image, first) : '✨'], { duration: 3600, k: 'gracias-regalo' });
     if (first != null) later(() => {
       hotbar.add(first); sfx('party');
       const big = icon(atlas.image, first); big.style.cssText = 'width:200px;height:200px;image-rendering:pixelated;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35)) drop-shadow(0 0 22px rgba(255,255,255,.8))';
@@ -154,7 +155,7 @@ export function createBots({ scene, world, camera, player, host, atlas, save, sa
   function greet(b) {
     b.greeted = true; wave(b, 2.4); sfx('pop');
     if (!sv().met) upd(v => { v.met = true; });
-    talk(b, '¡Hola!', ['👋', '😊'], { duration: 1500 });
+    talk(b, '¡Hola!', ['👋', '😊'], { duration: 1500, k: 'saludo' });
     later(() => { if (!dead) offer(b); }, 1600);
   }
 
@@ -165,11 +166,11 @@ export function createBots({ scene, world, camera, player, host, atlas, save, sa
   function toggleFollow(b) {
     if (b.following) {
       b.following = false; upd(v => { v.follower = null; }); b.mode = 'walk'; b.tx = b.hx; b.tz = b.hz; b.stuck = 0; wave(b, 1.6);
-      talk(b, '¡Hasta luego!', ['🏠', '👋'], { duration: 1800 }); sfx('tap');
+      talk(b, '¡Hasta luego!', ['🏠', '👋'], { duration: 1800, k: 'adios' }); sfx('tap');
     } else {
       for (const o of bots) if (o.following) { o.following = false; o.mode = 'walk'; o.tx = o.hx; o.tz = o.hz; }
       b.following = true; b.talkT = 0; upd(v => { v.follower = b.id; }); wave(b, 1.4);
-      talk(b, '¡Voy contigo!', ['👣', '😊'], { duration: 1800 }); sfx('ok');
+      talk(b, '¡Voy contigo!', ['👣', '😊'], { duration: 1800, k: 'voy' }); sfx('ok');
     }
   }
   btn.setAttribute('aria-label', 'Acompañar');
@@ -195,7 +196,7 @@ export function createBots({ scene, world, camera, player, host, atlas, save, sa
     if (!best) return false;
     sel = best; selT = 10; best.greeted = true; wave(best, 2.2); sfx('pop');
     if (!sv().met) upd(v => { v.met = true; });
-    if (!best.req) talk(best, '¡Hola!', ['👋', '😊'], { duration: 1200 });
+    if (!best.req) talk(best, '¡Hola!', ['👋', '😊'], { duration: 1200, k: 'saludo' });
     later(() => { if (!dead) offer(best); }, best.req ? 0 : 1000);
     return true;
   }

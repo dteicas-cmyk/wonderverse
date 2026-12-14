@@ -47,7 +47,7 @@ export function createRunner(THREE, o) {
     const g = S.lastSeg; S.falls[g] = (S.falls[g] || 0) + 1;
     // 2 caídas seguidas en poco tiempo: momento de calma con voz y puente en el siguiente hueco
     S.fallT.push(S.time); S.fallT = S.fallT.filter(t => S.time - t < 40);
-    const calm = S.fallT.length >= 2; if (calm) { S.calm = true; S.fallT = []; setTimeout(() => say('¡Tú puedes!', { icons: ['💪', '🌈'] }), 700); }
+    const calm = S.fallT.length >= 2; if (calm) { S.calm = true; S.fallT = []; setTimeout(() => say('¡Tú puedes!', { icons: ['💪', '🌈'], line: ['menta', 'tu-puedes'] }), 700); }
     if ((S.falls[g] >= S.bridgeAfter || calm) && g >= 0 && !T.bridges[g]) { const br = T.addBridge(g); if (br) { S.bridges++; S.helped = true; br.age = 0; S.helpT = .9; } }
     callbacks.onFall?.(g, S.falls[g]);
   }
@@ -67,7 +67,7 @@ export function createRunner(THREE, o) {
   }
   function collect(st) {
     st.got = true; S.stars++; sfx('star'); fx.burst(st.x, st.y, -st.d, 12, [0xffe27a, 0xffffff, 0xffb347], 3.2, .6, 1);
-    callbacks.onStar?.(S.stars); if (S.stars === 1 || S.stars % 9 === 0) say('¡Estrella!', { key: 'star', gap: 5000, soft: true });
+    callbacks.onStar?.(S.stars); if (S.stars === 1 || S.stars % 9 === 0) say('¡Estrella!', { key: 'star', gap: 5000, soft: true, line: ['menta', 'estrella'] });
   }
 
   function stepRun(dt) {
@@ -114,13 +114,13 @@ export function createRunner(THREE, o) {
       if (!was) { robot.land(); sfx('land'); }
     } else S.grounded = false;
     S.yoff += (0 - S.yoff) * (1 - Math.exp(-12 * dt));
-    if (!fin && S.d >= T.finish) { S.state = 'finish'; S.finishT = 0; sfx('fanfare'); if (!T.friend) say('¡Lo has conseguido!', { icons: ['🎉', '⭐'] }); callbacks.onState?.('finish'); const a = T.arch; for (let i = 0; i < 4; i++) fx.burst(a.x + (i - 1.5) * 1.5, a.y + 4, -a.d, 40, [0xff5fa0, 0x7ff6ff, 0xffe27a, 0xa75bff, 0x7dff9a], 6, 1.8, 3); }
+    if (!fin && S.d >= T.finish) { S.state = 'finish'; S.finishT = 0; sfx('fanfare'); if (!T.friend) say('¡Lo has conseguido!', { icons: ['🎉', '⭐'], line: ['robotito', 'ganamos'] }); callbacks.onState?.('finish'); const a = T.arch; for (let i = 0; i < 4; i++) fx.burst(a.x + (i - 1.5) * 1.5, a.y + 4, -a.d, 40, [0xff5fa0, 0x7ff6ff, 0xffe27a, 0xa75bff, 0x7dff9a], 6, 1.8, 3); }
     if (S.y < FALL_Y && !fin) startBubble();
   }
 
   function update(dt) {
     S.time += dt;
-    if (S.helpT > 0 && (S.helpT -= dt) <= 0) { sfx('help'); say('¡Mira, un puente!', { icons: ['👀', '🌉'] }); }
+    if (S.helpT > 0 && (S.helpT -= dt) <= 0) { sfx('help'); say('¡Mira, un puente!', { icons: ['👀', '🌉'], line: ['menta', 'puente'] }); }
     if (S.state === 'ready') { S.readyT -= dt; input.tick(dt); input.jumpQ = 0; if (S.readyT <= 0) { S.state = 'run'; callbacks.onState?.('run'); } }
     else if (S.state === 'run' || S.state === 'finish') {
       const n = Math.max(1, Math.ceil(dt / .0167)); for (let i = 0; i < n; i++) stepRun(dt / n); // paso fijo: el resultado no cambia con los fps

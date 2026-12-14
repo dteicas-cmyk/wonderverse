@@ -105,7 +105,7 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
     if (m.visible) { m.position.set(nb.x, nb.y + 3.5 + Math.abs(Math.sin(time * 3.2)) * .7, nb.z); const dd = Math.hypot(nb.x - camera.position.x, nb.z - camera.position.z), k = 3.4 * Math.max(.4, Math.min(2.2, dd / 14)) * (1 + Math.sin(time * 6.4) * .05); m.scale.set(k, k, 1); }
   }
   const anchor = () => { v3.set(nb.x, nb.y + 2.4, nb.z).project(camera); if (v3.z > 1) return null; const r = host.getBoundingClientRect(); return { x: r.left + (v3.x * .5 + .5) * r.width, y: r.top + (1 - (v3.y * .5 + .5)) * r.height }; };
-  const talk = (icons, duration = 5000) => say('', { icons, anchor, key: 'builds', duration });
+  const talk = (icons, duration = 5000, key) => say('', { icons, anchor, key: 'builds', duration, line: key ? ['vecino', key] : undefined });
 
   // ---- fantasmas (una malla por tipo de bloque, con su textura transparente y borde claro) ----
   const geo = new THREE.BoxGeometry(1, 1, 1), ghosts = new Map(), dummy = new THREE.Object3D(), used = new Map();
@@ -265,7 +265,7 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
     life.give(c, 1); life.celebrate(c, 1);
     const [gx, gy, gz] = groundNear(); setNb(true, gx, gy, gz); nb.hop = 2.6; nb.waveT = 3; parts.burst(Math.floor(gx), Math.floor(gy), Math.floor(gz), 0xffe066);
     for (const [dx, dz, cc] of [[1, 0, 0xff8fa3], [-1, 0, 0x6ad1ff], [0, 1, 0x8be05a]]) parts.burst(Math.floor(gx + dx), Math.floor(gy), Math.floor(gz + dz), cc);
-    talk(['🎉', d.icon, '🎁'], 3500);
+    talk(['🎉', d.icon, '🎁'], 3500, 'gracias-regalo');
     if (d.id === 'caseta') later(() => { dogRun(); sfx('quack'); }, 1200);
     const g = gift(); if (g != null) later(() => popGift(g), 1800); ev('gift', g);
     later(() => { setNb(false); }, 5200);
@@ -281,7 +281,7 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
     if (S === 'wait') { cd -= tdt; if (cd <= 0 && inPlot() && !life.busy) makeOffer(); }
     if (S === 'offer') {
       const d = ndist(), show = !!D && !life.busy && d < 9 && nb.on;
-      if (d < 7 && !greeted && nb.on) { greeted = true; nb.waveT = 2.6; sfx('pop'); talk(D.ask, 6500); }
+      if (d < 7 && !greeted && nb.on) { greeted = true; nb.waveT = 2.6; sfx('pop'); talk(D.ask, 6500, D.id); }
       if (d > 14) greeted = false;
       if (show !== (okBtn.style.display !== 'none')) okBtn.style.display = show ? 'flex' : 'none';
     } else if (okBtn.style.display !== 'none') okBtn.style.display = 'none';

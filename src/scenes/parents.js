@@ -50,6 +50,7 @@ function panel(root) {
     el('h2', { textContent: 'Sonido y voz' }),
     stepRow('Sonidos', 'volume', [['🔇 Sin sonido', 0], ['🔉 Bajo', 0.4], ['🔊 Normal', 0.8]]),
     stepRow('Voz (apagada por defecto; los dibujos y bocadillos la sustituyen)', 'voiceVol', [['🔇 Sin voz', 0], ['🔉 Bajo', 0.45], ['🔊 Normal', 1]], s => (s.voice ? s.voiceVol : 0), (s, v) => { s.voice = v > 0; if (v > 0) s.voiceVol = v; }),
+    stepRow('Voces de personajes (grabadas)', 'charVoiceVol', [['🔇 Sin voces', 0], ['🔉 Bajo', 0.45], ['🔊 Normal', 1]]),
     el('h2', { textContent: 'Accesibilidad' }),
     toggle('Alto contraste: contornos más gruesos y oscuros, sombras más marcadas', 'contrast'),
     toggle('Ayuda para daltonismo: cada color del robotito lleva también una forma', 'colorblind'),
