@@ -182,25 +182,18 @@ PAINT.push(
   (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const j = x % 8 === 0 || y % 8 === 0; p(x, y, base(j ? 0xa4a8ae : 0xd2d5da, 4)); } },
 );
 
-// ---- Premios de coleccionables (V-7): arcoíris (63), estrella (64), corazón (65), nube (66), chocolate (67) ----
+// ---- Premios de coleccionables (V-7): obsidiana (63), neón (64), magma (65), metal (66), ladrillo de piedra (67) ----
 PAINT.push(
-  // 63 arcoíris: franjas diagonales de 7 colores
-  (p, base) => { const C = [0xe8453c, 0xff9a2e, 0xffd23f, 0x4cc65a, 0x3d8bff, 0x5a3fd0, 0x9a5cf0]; for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(C[(((x + y) >> 1) % 7 + 7) % 7], 4)); for (let i = 0; i < 6; i++) p((i * 7 + 3) % TS, (i * 5 + 1) % TS, [255, 255, 255]); },
-  // 64 estrella: oro con estrella más clara en el centro (el bloque emite luz)
-  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); p(x, y, base(d > 6.5 ? 0xc98a1a : 0xffc83d, 4)); }
-    const ST = ['.......##.......', '.......##.......', '......####......', '......####......', '.##############.', '..############..', '...##########...', '....########....', '....########....', '...####..####...', '...###....###...', '..###......###..', '..##........##..']; // 13 filas x 16
-    ST.forEach((row, j) => { for (let i = 0; i < 16; i++) if (row[i] === '#') p(i, j + 1, base(j < 8 ? 0xfff6c0 : 0xffe680, 3)); }); },
-  // 65 corazón: rosa con corazón rojo y brillo
-  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); p(x, y, base(d > 6.5 ? 0xe86aa4 : 0xffb3d1, 4)); }
-    const H2 = ['..####....####..', '.######..######.', '################', '################', '################', '.##############.', '..############..', '...##########...', '....########....', '.....######.....', '......####......', '.......##.......']; // 12 filas
-    H2.forEach((row, j) => { for (let i = 0; i < 16; i++) if (row[i] === '#') p(i, j + 2, base(0xe5251d, 4)); });
-    p(3, 3, [255, 255, 255]); p(4, 3, [255, 220, 230]); p(3, 4, [255, 220, 230]); },
-  // 66 nube: blanca esponjosa con sombras celestes (sólida)
-  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0xf6fbff, 4));
-    for (const [cx, cy, rr] of [[4, 4, 3], [11, 3, 3.4], [8, 9, 4], [2, 12, 3], [13, 13, 3]]) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= rr * rr) p(cx + x, cy + y, base(y > rr * .3 ? 0xd2e8fa : 0xffffff, 3));
-    for (let i = 0; i < 10; i++) p(r() * TS | 0, r() * TS | 0, base(0xbcdcf5, 4)); },
-  // 67 chocolate: tableta marrón con cuadritos y bordes en relieve
-  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const lx = x % 8, ly = y % 8; p(x, y, base(lx === 0 || ly === 0 ? 0x4a2a14 : lx === 1 || ly === 1 ? 0x9a5e34 : lx === 7 || ly === 7 ? 0x6b3d20 : 0x7d4a28, 4)); } p(3, 3, base(0xc0875a, 0)); p(11, 3, base(0xc0875a, 0)); p(3, 11, base(0xc0875a, 0)); p(11, 11, base(0xc0875a, 0)); },
+  // 63 obsidiana: casi negra con vetas y destellos morados
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x1b1428, 6)); for (let i = 0; i < 5; i++) { let x = r() * TS | 0, y = r() * TS | 0; for (let k = 0; k < 4; k++) { p(x, y, base(0x3a2660, 6)); x += r() < .5 ? 1 : 0; y += 1; } } for (let i = 0; i < 6; i++) p(r() * TS | 0, r() * TS | 0, base(0x9a6cff, 10)); },
+  // 64 neón: marco azul eléctrico que brilla sobre fondo oscuro (el bloque emite luz)
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); p(x, y, base(d > 6.5 ? 0x0c3550 : d > 5.5 ? 0x3ef2ff : d > 4.5 ? 0x1aa6d6 : d < 1.6 ? 0x3ef2ff : 0x0d2236, 3)); } },
+  // 65 magma: roca oscura con grietas de lava naranja (emite luz)
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x3a2418, 8)); for (let i = 0; i < 4; i++) { let x = r() * TS | 0, y = r() * TS | 0; for (let k = 0; k < 7; k++) { p(x, y, base(k % 3 ? 0xff7a1a : 0xffc23d, 8)); x += (r() * 3 | 0) - 1; y += r() < .7 ? 1 : 0; } } for (let i = 0; i < 6; i++) p(r() * TS | 0, r() * TS | 0, base(0x5a3a2a, 6)); },
+  // 66 metal: placa de acero con remaches y borde
+  (p, base) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const e = x === 0 || y === 0 || x === 15 || y === 15, sh = x === 1 || y === 1; p(x, y, base(e ? 0x5c6470 : sh ? 0xd8dee6 : (x + y) % 9 === 0 ? 0xb4bcc6 : 0x9aa3ae, 3)); } for (const [x, y] of [[3, 3], [12, 3], [3, 12], [12, 12]]) { p(x, y, base(0xe8eef4, 0)); p(x + 1, y + 1, base(0x4a525c, 0)); } },
+  // 67 ladrillo de piedra: bloques grises grandes con juntas oscuras
+  (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const row = y >> 3, off = row % 2 ? 4 : 0, j = y % 8 === 7 || (x + off) % 8 === 7; p(x, y, base(j ? 0x5a5f66 : y % 8 === 0 ? 0xa9b0b8 : 0x8a9199, 6)); } for (let i = 0; i < 8; i++) p(r() * TS | 0, r() * TS | 0, base(0x6f757c, 6)); },
 );
 
 export function createAtlas() {

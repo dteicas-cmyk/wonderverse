@@ -27,6 +27,10 @@ Pendiente de C-2: la moto se ve pequeña de lejos.
 Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa es un rectángulo; dos calles acaban en arena junto a la playa; mascota, encargos, amigos y hallazgos solo en el mundo libre. Sin probar en iPad real.
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
 
+## 2026-12-14 · Bloques de premio menos infantiles (wv-c.26)
+- Diego: "los bloques son muy infantiles". Los 5 bloques nuevos (ids 56-60, mismas posiciones) pasan a ser obsidiana, neón (da luz), magma (da luz), metal y ladrillo de piedra. Caramelo, queso, seta y hongo ya nunca salen como premio (CUTE en prizes.js). Lo construido con los antiguos 56-60 cambia de aspecto solo.
+- Prueba: 5 bloques puestos y vistos (captura v6c-bloques.png), premios y recarga bien, 0 errores.
+
 ## 2026-12-14 · Premios de bloques y coleccionables menos infantiles (wv-c.25)
 - Diego: los coleccionables deben dar materiales y elementos nuevos para construir, y ser menos infantiles.
 - Cada hallazgo desbloquea el siguiente bloque de su lista (src/blocks/prizes.js): estrellas (cada 2) → tejado, baldosa, farol, maderas…; gemas → lanas de colores, hielo, concha; cartas → bloques nuevos + caramelo, arena roja, cactus…; huevos → bloque estrella, cristal mágico, nácar…; tesoros → oro, gema azul, cristal rosa, hierro, carbón. Si la lista está completa, otro bloque bloqueado. El bloque salta, vuela a la barra y queda elegido. Menta lo explica la primera vez (2 frases nuevas grabadas).

@@ -9,17 +9,18 @@ import { icon } from './hotbar.js';
 export const PRIZE_LISTS = {
   stars: [B.TEJADO, B.BALDOSA, B.FAROL, B.ABEDUL, B.PALMA, B.PALMAS, B.AGUJAS, B.MUSGO, B.NIEVE, B.ARENISCA],
   ducks: [B.LANA_ROJA, B.LANA_NARANJA, B.LANA_AMARILLA, B.LANA_VERDE, B.LANA_AZUL, B.LANA_MORADA, B.LANA_ROSA, B.LANA_BLANCA, B.HIELO, B.CONCHA],
-  stickers: [B.ARCOIRIS, B.CORAZON, B.NUBE, B.CHOCOLATE, B.CANDY, B.ARENAROJA, B.CACTUS, B.ARCILLA, B.SETA, B.MUSGO2, B.TALLO, B.TAPA],
-  eggs: [B.ESTRELLA, B.CRYSTAL, B.PEARL, B.MUSH, B.QUESO, B.SETITA],
+  stickers: [B.OBSIDIANA, B.METAL, B.PIEDRA_LADRILLO, B.ARENAROJA, B.CACTUS, B.ARCILLA, B.MUSGO2, B.TALLO, B.TAPA],
+  eggs: [B.MAGMA, B.NEON, B.CRYSTAL, B.PEARL, B.ROSA, B.GEMA],
   treasures: [B.ORO, B.GEMA, B.ROSA, B.HIERRO, B.CARBON],
 };
-const SPARK = ['✨', '⭐', '💖', '✨'], SHOW_MS = 2400;
+const SPARK = ['✨', '⭐', '💥', '✨'], SHOW_MS = 2400;
 
 export function createPrizes({ host, atlas, save, sfx, hotbar, guide, select, voice, base }) { // voice = tabla de bloques con nombre; base = barra inicial; select(id) elige el bloque en la barra
   const timers = new Set(), nodes = new Set(), queue = []; let busy = false, dead = false;
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
   const have = () => save.get().unlocked || [];
-  const locked = id => !base.includes(id) && !have().includes(id) && !!voice[id];
+  const CUTE = new Set([B.CANDY, B.QUESO, B.SETA, B.MUSH]); // bloques demasiado infantiles: nunca como premio (Diego, 2026-12-14)
+  const locked = id => !CUTE.has(id) && !base.includes(id) && !have().includes(id) && !!voice[id];
   function pick(kind) { // siguiente de su lista; si no queda, cualquiera bloqueado del fondo común; si no, null
     const a = (PRIZE_LISTS[kind] || []).find(locked); if (a != null) return a;
     const pool = Object.keys(voice).map(Number).filter(locked).sort((x, y) => x - y); return pool.length ? pool[0] : null;
