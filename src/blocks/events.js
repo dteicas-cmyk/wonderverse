@@ -1,6 +1,6 @@
 // Ciudad viva V-3: eventos de ciudad ("algo está pasando"). Solo en el mundo 'city'; se apoya en la API de life.js (monedas, confeti, vecinos).
 // Cada 3-5 minutos de juego (dt x life.timeScale) empieza UN evento (nunca dos a la vez) que dura 2-4 minutos o hasta completarlo.
-// Eventos (tabla EVENTS): 🎈 festival de globos · 🐥 invasión de patitos · 🎁 lluvia de regalos · 🍦 camión de helados · 👴 abuelito sin gafas · 🦠 ¡Defiende la ciudad! (virus graciosos + cañón de pelotas, V-4).
+// Eventos (tabla EVENTS): 🎈 festival de globos · 🐥 invasión de patitos · 🎁 lluvia de regalos · 🍦 camión de helados · 👴 abuelito sin gafas · 🦠 ¡Defiende la ciudad! (virus graciosos + cañón de pelotas, V-4) · 🚛 camión de piedras volcado + excavadora (V-5; la excavadora la crea build.js escondida y el evento la enseña con digger.show/hide).
 // Todo con dibujos: aviso grande que bota, icono + puntitos de progreso arriba, flecha de borde, iconos en el mapa. Nada de texto, nada hace daño.
 // Para añadir un evento: una entrada en EVENTS (id, icon, color) y una función en BUILD que devuelve
 //   { update(dt, time), target() -> {x,y,z,icon}|null, marks() -> [...], prog() -> {n, total, extra}, done, cleanup() }.
@@ -17,6 +17,7 @@ export const EVENTS = [
   { id: 'helados', icon: '🍦', color: '#ff8fb8' },
   { id: 'abuelito', icon: '👓', color: '#6a9bd8' },
   { id: 'virus', icon: '🦠', color: '#7ad04a' },
+  { id: 'camion', icon: '🚛', color: '#ffc61a' },
 ];
 const FOUNTAIN = { x: 124.5, z: 76.5, r: 9, orbit: 2.3, y: 25.15, icon: '⛲' }; // fuente de la plaza (agua en y 24)
 const LAKE_ZONE = { x: 196, z: -29, r: 8, orbit: 3, y: GY1 + .1, icon: '🏞️' };  // orilla del lago, al final de la carretera
@@ -51,7 +52,7 @@ const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(1, 12
 const HALF = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
 const MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-export function createEvents({ scene, world, camera, player, host, life, sfx, parts, nudge, getRide, easy = false }) {
+export function createEvents({ scene, world, camera, player, host, life, sfx, parts, nudge, getRide, digger = null, easy = false }) {
   let dead = false, E = null, nextT = rnd(150, 210), lastId = null, time0 = 0, blinkT = 0;
   const anims = new Set(), nodes = [], D = new THREE.Object3D(), v3 = new THREE.Vector3();
   const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
@@ -77,13 +78,13 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
   const texCache = new Map(), spriteMats = new Map(), sprites = new Set();
   function emojiTex(e) {
     if (texCache.has(e)) return texCache.get(e);
-    const wide = [...e].length > 1 && !/^.️?$/u.test(e), cv = document.createElement('canvas'); cv.width = wide ? 256 : 128; cv.height = 128; const c = cv.getContext('2d');
-    c.font = `${wide ? 84 : 96}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e, cv.width / 2, 70);
+    const n3 = [...e].length >= 3, wide = [...e].length > 1 && !/^.️?$/u.test(e), cv = document.createElement('canvas'); cv.width = n3 ? 384 : wide ? 256 : 128; cv.height = 128; const c = cv.getContext('2d');
+    c.font = `${n3 ? 76 : wide ? 84 : 96}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e, cv.width / 2, 70);
     const t = new THREE.CanvasTexture(cv); texCache.set(e, t); return t;
   }
   function sprite(e, scale, { depthTest = true } = {}) {
     const key = e + depthTest; let m = spriteMats.get(key); if (!m) { m = new THREE.SpriteMaterial({ map: emojiTex(e), transparent: true, fog: false, depthTest, depthWrite: false }); spriteMats.set(key, m); }
-    const s = new THREE.Sprite(m), wide = emojiTex(e).image.width > 128; s.scale.set(scale * (wide ? 2 : 1), scale, 1); s.renderOrder = depthTest ? 4 : 6; s.frustumCulled = false; scene.add(s); sprites.add(s); return s;
+    const s = new THREE.Sprite(m); s.scale.set(scale * emojiTex(e).image.width / 128, scale, 1); s.renderOrder = depthTest ? 4 : 6; s.frustumCulled = false; scene.add(s); sprites.add(s); return s;
   }
   const dropSprite = s => { scene.remove(s); sprites.delete(s); };
 
@@ -578,6 +579,133 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
       debug: { vs, balls, stains, spawn: SPAWN, btn, nearest, fire, hit, stainCount: () => stains.filter(s => s.owner >= 0).length, ballsOn: () => balls.filter(b => b.on).length,
         face(v) { v = v || nearest(); if (!v) return; const dx = v.x - player.x, dz = v.z - player.z, dy = tgY(v) - eyeY(); player.yaw = Math.atan2(-dx, -dz); player.pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
         popAll() { for (const v of vs) { if (v.st === 'wait') { v.st = 'alive'; ev.spawned++; } if (v.st === 'alive') hit(v); } } },
+    });
+    return ev;
+  };
+
+  // ---- 🚛 camión de piedras volcado + excavadora (V-5): fase 1 ir a la excavadora 🚜, fase 2 montarla y recoger las piedras, fase 3 el camión se endereza ----
+  BUILD.camion = () => {
+    const P = (g, x, y, z, c, o) => part(g, x, y, z, c, o);
+    // sitio: una calle a 25-60 bloques de Ian (lejos de los cruces y de la parcela); las piedras caen detrás del camión, a lo largo de la calle
+    let T = null;
+    for (let k = 0; k < 300 && !T; k++) {
+      const axisX = Math.random() < .5, c = 4 + 48 * irnd(0, 3) + rnd(-1, 1), t = rnd(20, 180), dir = Math.random() < .5 ? 1 : -1, o = (((t - 4) % 48) + 48) % 48;
+      if (dir > 0 ? (o < 12 || o > 24) : (o < 24 || o > 36)) continue;
+      const x = axisX ? t : c, z = axisX ? c : t, d = Math.hypot(x - player.x, z - player.z);
+      if (d < 25 || d > 60 || (x > 100 && x < 138 && z > 100 && z < 138)) continue;
+      T = { x, z, dx: axisX ? dir : 0, dz: axisX ? 0 : dir };
+    }
+    if (!T) T = { x: 52 + rnd(-1, 1), z: 60, dx: 0, dz: 1 };
+    T.yaw = Math.atan2(-T.dx, -T.dz); // el morro mira contra las piedras; la caja volcada está del lado de las piedras
+    T.y = GY1; const px = -T.dz, pz = T.dx; // lado
+    // camión de carga: chasis, caja naranja con raya, cabina azul, ruedas. Eje de giro en el borde x = +1.4 (por ahí se apoya tumbado)
+    const geo = merge([
+      P(BOX, 0, .75, 0, 0x4a4a5c, { sx: 2.3, sy: .4, sz: 6.4 }),                       // chasis
+      P(BOX, 0, 2.15, -1.3, 0xff8a1f, { sx: 2.7, sy: 2.0, sz: 4.2 }),                  // caja
+      P(BOX, 0, 2.15, -1.3, 0xfff3c4, { sx: 2.74, sy: .35, sz: 3.6 }),                 // raya
+      P(BOX, 0, 3.3, -1.3, 0xd96a00, { sx: 2.9, sy: .22, sz: 4.4 }),                   // borde de arriba
+      P(BOX, 0, 1.95, 2.15, 0x3d8bff, { sx: 2.6, sy: 2.0, sz: 2.0 }),                  // cabina
+      P(BOX, 0, 2.55, 3.17, 0xcdeeff, { sx: 2.1, sy: .95, sz: .1 }),                   // parabrisas
+      P(BOX, 0, 3.05, 2.15, 0x2a62c4, { sx: 2.7, sy: .18, sz: 2.2 }),                  // techo cabina
+      P(BOX, 0, .55, 3.2, 0xd9dee6, { sx: 2.6, sy: .3, sz: .35 }),                     // paragolpes
+      P(SPH, -.85, 1.2, 3.25, 0xfff3a0, { sx: .25, sy: .25, sz: .2 }), P(SPH, .85, 1.2, 3.25, 0xfff3a0, { sx: .25, sy: .25, sz: .2 }), // faros
+      P(BOX, 0, 3.4, 2.15, 0xffd23f, { sx: .9, sy: .22, sz: .35 }),                    // luz de aviso
+      ...[[-1.3, 2.3], [1.3, 2.3], [-1.3, 0], [1.3, 0], [-1.3, -2.5], [1.3, -2.5]].map(([x, z]) => P(CYL, x, .62, z, 0x2c2f38, { sx: .62, sy: .3, sz: .62, rz: Math.PI / 2 })),
+      ...[[-1.55, 2.3], [1.55, 2.3], [-1.55, 0], [1.55, 0], [-1.55, -2.5], [1.55, -2.5]].map(([x, z]) => P(CYL, x, .62, z, 0xd9dee6, { sx: .3, sy: .05, sz: .3, rz: Math.PI / 2 })), // tapacubos
+    ]);
+    const grp = new THREE.Group(), pivot = new THREE.Group(), mesh = new THREE.Mesh(geo, MAT); mesh.frustumCulled = false; mesh.position.x = -1.4; pivot.add(mesh); grp.add(pivot); grp.rotation.y = T.yaw; grp.position.set(T.x, GY1, T.z); scene.add(grp);
+    // el eje de giro se aleja del centro mientras se endereza para que el camión quede en su sitio
+    const setAngle = a => { pivot.rotation.z = -Math.PI / 2 * a; pivot.position.x = -1.6 + 3 * (1 - a); }; // a = 1 tumbado, 0 de pie
+    setAngle(1);
+    // piedras: 8 trozos grises en un montón sobre la calle detrás del camión (mallas, no bloques: el mundo no cambia)
+    const rockG = merge([part(new THREE.DodecahedronGeometry(1, 0), 0, 0, 0, 0xffffff)]), RN = 8, rims = instanced(rockG, RN), GREYS = [0x8a8f98, 0x9aa0a8, 0x777c85, 0xa8aeb6];
+    const rocks = [];
+    for (let i = 0; i < RN; i++) {
+      const along = 4.8 + (i % 4) * 1.9 + rnd(-.6, .6), side = (Math.floor(i / 4) ? 1 : -1) * rnd(.5, 2.7), s = rnd(.62, 1.05);
+      const r = { i, x: T.x + T.dx * along + px * side, z: T.z + T.dz * along + pz * side, s, sy: s * rnd(.65, .85), ry: rnd(0, 6.28), rz: rnd(-.25, .25), st: 'idle', t: 0 };
+      r.y = GY1 + r.sy * .75; rocks.push(r); rims.setColorAt(i, new THREE.Color(GREYS[i % 4])); put(rims, i, r.x, r.y, r.z, r.s, r.ry, r.rz, r.sy);
+    }
+    if (rims.instanceColor) rims.instanceColor.needsUpdate = true; rims.instanceMatrix.needsUpdate = true;
+    const mid = { x: T.x + T.dx * 8.5, z: T.z + T.dz * 8.5 };
+    // excavadora: aparcada en una calle a 10-20 bloques del camión, mirando hacia él
+    let Dg = null;
+    for (let k = 0; k < 300 && !Dg; k++) {
+      const p = streetPt(), d = Math.hypot(p[0] - T.x, p[1] - T.z);
+      if (d < 10 || d > 20 || (p[0] - T.x) * T.dx + (p[1] - T.z) * T.dz < 6 || (p[0] > 100 && p[0] < 138 && p[1] > 100 && p[1] < 138) || rocks.some(r => Math.hypot(r.x - p[0], r.z - p[1]) < 5)) continue;
+      Dg = { x: p[0], z: p[1] };
+    }
+    if (!Dg) Dg = { x: T.x + T.dx * 15 + T.dz * 3, z: T.z + T.dz * 15 - T.dx * 3 };
+    const dgYaw = Math.atan2(-(T.x - Dg.x), -(T.z - Dg.z));
+    digger?.show(Dg.x, GY1, Dg.z, dgYaw);
+    const beacons = beaconSet(2, 0xffd23f);
+    const head = sprite('🚛🪨❗', 2.6, { depthTest: false }), dgHead = sprite('🚜', 2.2, { depthTest: false });
+    const sprSet = (s, e) => { const k = e + 'T'; let m = spriteMats.get(k); if (!m) { m = new THREE.SpriteMaterial({ map: emojiTex(e), transparent: true, fog: false, depthTest: false, depthWrite: false }); spriteMats.set(k, m); } s.material = m; s.scale.set(2.6 * emojiTex(e).image.width / 128, 2.6, 1); };
+    const ev = { n: 0, total: RN, done: false, phase: 1, dur: 1500, cd: 0, rt: 0, righting: false, bye: null };
+    const Bk = { x: 0, z: 0 };
+    const left = () => rocks.filter(r => r.st !== 'gone').length;
+    const dgNow = () => (digger ? digger.v : Dg);
+    function take(r) { // la pala empieza a recoger una piedra
+      r.st = 'lift'; r.t = 0; r.fx = r.x; r.fy = r.y; r.fz = r.z; digger.v.scoop(); sfx('place');
+    }
+    function gone(r) { r.st = 'gone'; hide(rims, r.i); rims.instanceMatrix.needsUpdate = true; ev.n++; sfx('break'); burst(r.x, GY1 + 1, r.z, 0xa8aeb6); burst(r.x + .5, GY1 + 1.5, r.z, 0xd9dee6); }
+    function finish() {
+      if (ev.done) return; ev.done = true; ev.phase = 3; ev.righting = true; ev.rt = 0; sprSet(head, '🚛😄');
+    }
+    function celebrate() { sfx('ok'); sfx('star'); sfx('honk'); puff(T.x, GY1 + 3, T.z, COLS, '😄'); life.give(irnd(12, 18), 1); life.celebrate(14, 1); burst(T.x, GY1 + .5, T.z, 0xd9dee6); }
+    let paid = false;
+    Object.assign(ev, {
+      update(dt, time) {
+        const dv = dgNow(), mounted = digger?.riding;
+        if (ev.phase === 1 && mounted) { ev.phase = 2; sfx('ok'); }
+        // fase 2: con la excavadora, las piedras a menos de 3,5 bloques de la pala se recogen solas (una cada ~0,6 s)
+        if (digger && mounted && ev.phase === 2) {
+          digger.v.bucket(Bk); ev.cd -= dt;
+          if (ev.cd <= 0 && !digger.v.scooping()) {
+            let b = null, bd = 3.5; for (const r of rocks) if (r.st === 'idle') { const d = Math.min(Math.hypot(r.x - Bk.x, r.z - Bk.z), Math.hypot(r.x - dv.x, r.z - dv.z) + 1.1); if (d < bd) { bd = d; b = r; } } // también las que quedan bajo o junto al cuerpo
+            if (b) { take(b); ev.cd = .6; }
+          }
+        }
+        // el camión tumbado es sólido para la excavadora: la empuja suave hacia fuera (nada hace daño)
+        if (mounted) {
+          const rx = dv.x - T.x, rz = dv.z - T.z, al = rx * T.dx + rz * T.dz, sd = rx * -T.dz + rz * T.dx, HA = 3.6 + 1.3, HS = 1.6 + 1.1;
+          if (Math.abs(al) < HA && Math.abs(sd) < HS) { const pa = HA - Math.abs(al), ps = HS - Math.abs(sd), k = Math.min(1, dt * 8); if (pa < ps) nudge(T.dx * Math.sign(al) * pa * k, T.dz * Math.sign(al) * pa * k); else nudge(-T.dz * Math.sign(sd) * ps * k, T.dx * Math.sign(sd) * ps * k); }
+        }
+        for (const r of rocks) if (r.st === 'lift') {
+          r.t += dt; const p = Math.min(1, r.t / .7);
+          digger.v.bucket(Bk); const up = Math.min(1, p / .5), e = up * up * (3 - 2 * up);
+          const x = r.fx + (Bk.x - r.fx) * e, z = r.fz + (Bk.z - r.fz) * e, y = r.fy + (GY1 + 1.2 - r.fy) * e + Math.sin(Math.PI * p) * 1.6 + Math.max(0, p - .5) * 1.4, k = p < .6 ? 1 : Math.max(.05, 1 - (p - .6) / .4);
+          r.x = x; r.z = z; put(rims, r.i, x, y, z, r.s * k, r.ry + p * 6, r.rz, r.sy * k); rims.instanceMatrix.needsUpdate = true;
+          if (p >= 1) gone(r);
+        }
+        if (!ev.done && ev.phase === 2 && left() === 0) finish();
+        // el camión se endereza con un botecito; luego el conductor saluda
+        if (ev.righting) {
+          ev.rt += dt; const p = Math.min(1, ev.rt / 2.2), a = 1 - p * p * (3 - 2 * p), over = p > .85 ? Math.sin((p - .85) / .15 * Math.PI) * .06 : 0;
+          setAngle(Math.max(0, a - over)); if (p >= 1 && !paid) { paid = true; ev.righting = false; setAngle(0); celebrate(); }
+        }
+        // avisos: columna de luz en el camión; en la excavadora mientras nadie la ha montado
+        beacons.set(0, T.x, GY1, T.z, !ev.done, time, 1);
+        beacons.set(1, dv.x, GY1, dv.z, ev.phase === 1 && !mounted && digger?.visible, time, .8, .8);
+        head.position.set(T.x, GY1 + 5.6 + Math.sin(time * 2.4) * .25, T.z);
+        dgHead.visible = ev.phase === 1 && !mounted && !!digger?.visible; if (dgHead.visible) dgHead.position.set(dv.x, GY1 + 6 + Math.abs(Math.sin(time * 3)) * .5, dv.z);
+      },
+      target() {
+        const dv = dgNow(); if (!digger?.riding) return ev.phase === 3 ? null : { x: dv.x, y: GY1 + 3, z: dv.z, icon: '🚜' };
+        let b = null, bd = 1e9; for (const r of rocks) if (r.st === 'idle') { const d = Math.hypot(r.x - player.x, r.z - player.z); if (d < bd) { bd = d; b = r; } }
+        return b ? { x: b.x, y: GY1 + 2, z: b.z, icon: '🪨' } : { x: T.x, y: GY1 + 3, z: T.z, icon: '🚛' };
+      },
+      marks() { const o = [{ x: T.x, z: T.z, icon: '🚛', badge: ev.done ? '😄' : '❗', ring: '#ffc61a' }]; if (!ev.done && left() > 0) o.push({ x: mid.x, z: mid.z, icon: '🪨', s: 66, ring: '#a8aeb6' }); return o; },
+      prog: () => ({ n: ev.n, total: RN, extra: ev.phase === 1 ? '🚜' : ev.phase === 2 ? '🪨' : '' }),
+      cleanup() {
+        if (digger?.visible) { const dv = digger.v; burst(dv.x, GY1 + 1, dv.z, 0xffc61a); digger.hide(); }
+        scene.remove(grp); geo.dispose(); dropIM(rims); rockG.dispose(); beacons.dispose(); dropSprite(head); dropSprite(dgHead);
+      },
+      debug: {
+        truck: T, rocks, digger: Dg, get phase() { return ev.phase; }, get rocksLeft() { return left(); }, get angle() { return pivot.rotation.z; }, get paid() { return paid; },
+        toDigger() { const dv = dgNow(); player.x = dv.x + 3.2; player.z = dv.z; player.y = GY1 + .01; },
+        mount() { digger?.mount(); },
+        clearAll() { for (const r of rocks) if (r.st !== 'gone') { r.st = 'lift'; gone(r); } if (ev.phase !== 3) finish(); },
+      },
     });
     return ev;
   };
