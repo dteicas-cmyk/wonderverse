@@ -25,6 +25,12 @@ Pendiente de C-2: la moto se ve pequeña de lejos.
 Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa es un rectángulo; dos calles acaban en arena junto a la playa; mascota, encargos, amigos y hallazgos solo en el mundo libre. Sin probar en iPad real.
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
 
+## 2026-12-14 · Voces de personajes con ElevenLabs (wv-c.23)
+- 9 voces (Menta, abuelito, robotito, monstruo, virus y 4 voces de vecinos) elegidas por Diego; 160 frases grabadas en assets/voices (1,8 MB, sin internet).
+- Catálogo en tools/voces/lineas.json; grabar.py graba solo las que faltan (la clave de ElevenLabs está fuera del repo, en el PC de Diego).
+- say(texto, { line: [personaje, clave] }) reproduce el clip (src/core/voices.js); bocadillos igual. Padres: fila "Voces de personajes" (charVoiceVol).
+- Sin usar todavía: frases del monstruo, abuelito "hola", Menta "te-esperan" y "sorpresa".
+
 ## Historial
 ### 2026-12-14 · V-5 (parte 3): camión de piedras volcado + excavadora
 - Evento nuevo 'camion' (🚛, en la rotación normal, dur 1500 s, sin fallo): camión de carga naranja y azul tumbado de lado en una calle a 25-60 bloques, con montón de 8 piedras grises (mallas, el mundo guardado no cambia) en la calle, bocadillo 🚛🪨❗, baliza, flecha de borde y marca en el mapa. Una excavadora amarilla (🚜, vehículo nuevo src/blocks/digger.js: cabina, orugas, pluma, brazo y pala) aparece aparcada a 10-20 bloques del camión, del lado de las piedras, con baliza y bocadillo 🚜.
