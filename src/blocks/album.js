@@ -7,7 +7,7 @@ const BTN = 'position:absolute;left:218px;top:16px;width:88px;height:88px;border
 const PKEY = { stars: 'star', ducks: 'duck', stickers: 'sticker', eggs: 'egg', treasures: 'treasure' };
 const SECTIONS = [['⭐', 'stars', '#ffd23f'], ['💎', 'ducks', '#38e8ff'], ['⚡', 'stickers', '#b45cff'], ['🦖', 'eggs', '#ff7a1a'], ['💰', 'treasures', '#ffc61a']];
 
-export function createAlbum({ host, save, secrets, stars, sfx, guide, life, atlas, prizeOf }) {
+export function createAlbum({ host, save, secrets, stars, sfx, guide, life, atlas, prizeOf, ranks }) {
   const btn = document.createElement('button');
   btn.setAttribute('aria-label', 'Álbum'); btn.innerHTML = '<span style="font-size:54px;line-height:1;pointer-events:none">📖</span>'; btn.style.cssText = BTN; host.append(btn);
   const press = (b, fn) => { b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.style.transform = 'translateY(6px)'; fn(); }); const up = () => { b.style.transform = ''; }; for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, up); };
@@ -37,6 +37,7 @@ export function createAlbum({ host, save, secrets, stars, sfx, guide, life, atla
   function paint() {
     if (!shell) return; const body = shell.querySelector('.alb-body'); body.textContent = '';
     const c = counts(), t = totals();
+    try { ranks?.renderInto(body); } catch {} // rango 🛡️ y medallas 🏅 (V-7)
     for (const [icon, kind, color] of SECTIONS) {
       const row = el('display:flex;align-items:center;gap:14px;margin:0 0 14px;padding:10px 14px;border-radius:26px;background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:4px solid #c9921a;outline:2px solid ' + color + ';outline-offset:-10px;box-shadow:0 0 18px rgba(0,0,0,.5),inset 0 0 22px rgba(0,0,0,.4)');
       const head = el('display:flex;flex-direction:column;align-items:center;flex:none;width:110px'); head.append(el('font-size:62px;line-height:1;filter:drop-shadow(0 0 10px ' + color + ')', icon), el('font:800 28px/1.2 system-ui,sans-serif;color:#ffd978;text-shadow:0 0 8px rgba(255,200,60,.6)', c[kind] + '/' + t[kind]));
@@ -47,6 +48,7 @@ export function createAlbum({ host, save, secrets, stars, sfx, guide, life, atla
     }
   }
   function open() {
+    document.documentElement.classList.add('wv-ov'); // esconde los bocadillos del mundo mientras está abierto
     if (isOpen || dead) return; isOpen = true; sfx?.('pop');
     shell = el('position:absolute;inset:0;z-index:12;background:radial-gradient(ellipse at 30% 0%,#2a2170,#0d0b2a 60%,#05040f);overflow:auto;-webkit-overflow-scrolling:touch;padding:18px 22px 28px;box-sizing:border-box;touch-action:pan-y');
     for (const ev of ['pointerdown', 'touchstart', 'mousedown']) shell.addEventListener(ev, e => e.stopPropagation(), { passive: true });
@@ -60,7 +62,7 @@ export function createAlbum({ host, save, secrets, stars, sfx, guide, life, atla
     guide?.first('album', 'primer-album', ['📖', '❔']);
   }
   const anim = n => { try { n.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 220, easing: 'ease-out' }); } catch {} };
-  function close_() { if (!isOpen) return; isOpen = false; sfx?.('tap'); shell?._frame?.remove(); shell?.remove(); shell = null; }
+  function close_() { if (!isOpen) return; isOpen = false; document.documentElement.classList.remove('wv-ov'); sfx?.('tap'); shell?._frame?.remove(); shell?.remove(); shell = null; }
   press(btn, () => (isOpen ? close_() : open()));
   function check() { // llamado tras coger algo: refresca si está abierto y celebra el álbum lleno una sola vez
     try {

@@ -184,3 +184,4 @@ html.calm .wv-arrow .ring{opacity:.8;transform:scale(1)}
 .corner.bl{bottom:16px;left:16px}
 .pet-btn{display:flex;align-items:center;justify-content:center;padding:0}
 .zone.hint .art{filter:drop-shadow(0 0 22px #ffd23f)}
+html.wv-ov .wv-bubble{display:none}

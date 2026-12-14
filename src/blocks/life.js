@@ -326,7 +326,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
   const isolate = n => { for (const e of ['touchstart', 'mousedown']) n.addEventListener(e, ev2 => ev2.stopPropagation(), { passive: true }); };
   const press = (b, fn) => { b.addEventListener('pointerdown', e => { e.preventDefault(); b.style.transform = (b.dataset.t || '') + ' translateY(5px)'; fn(); }); const up = () => { b.style.transform = b.dataset.t || ''; }; for (const e of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(e, up); };
   const hud = mk('div', 'position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:7;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none');
-  const coinBox = mk('div', 'display:flex;gap:14px;align-items:center;padding:4px 18px;border-radius:30px;background:rgba(255,255,255,.88);border:4px solid #fff;box-shadow:0 0 0 3px #e3c996,0 6px 12px rgba(0,0,0,.25);font:700 30px/1.2 system-ui,sans-serif;color:#7a5a12');
+  const coinBox = mk('div', 'display:flex;gap:14px;align-items:center;padding:3px 20px 3px 10px;border-radius:30px;background:linear-gradient(#1b1e48,#0b0d26);border:3px solid #e0a41a;box-shadow:0 0 12px rgba(255,200,60,.4),0 6px 12px rgba(0,0,0,.35);font:800 30px/1.2 system-ui,sans-serif;color:#ffd978;text-shadow:0 0 8px rgba(255,200,60,.5)');
   const coinTxt = mk('span', ''), starTxt = mk('span', 'display:none');
   coinBox.append(coinTxt, starTxt); coinBox.setAttribute('aria-hidden', 'true');
   const missBox = mk('div', 'display:none;align-items:center;gap:10px;padding:6px 8px 6px 22px;border-radius:60px;background:#fffdf6;border:5px solid #fff;box-shadow:0 0 0 3px #e3c996,0 10px 20px rgba(0,0,0,.3);pointer-events:auto');
@@ -341,6 +341,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
   press(okBtn, () => { if (talkN && accept(talkN)) { talkN = null; okBtn.style.display = 'none'; } });
   let shownCoins = L().coins, shownStars = L().stars;
   function paintCoins() { coinTxt.textContent = '🪙 ' + shownCoins; starTxt.style.display = shownStars > 0 ? '' : 'none'; starTxt.textContent = '⭐ ' + shownStars; }
+  function refresh() { const l = L(); shownCoins = l.coins; shownStars = l.stars; paintCoins(); }
   function bump() { const l = L(); anim(coinBox, [{ scale: 1 }, { scale: 1.25 }, { scale: 1 }], { duration: 500, delay: 700 }); later(() => { shownCoins = l.coins; shownStars = l.stars; paintCoins(); }, 900); }
   function paintHud() {
     if (!M) { missBox.style.display = 'none'; return; }
@@ -452,6 +453,10 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     get idleT() { return idleT; }, set idleT(v) { idleT = v; },
     get quietT() { return quietT; }, set quietT(v) { quietT = v; }, get busy() { return !!M; }, set hideArrow(v) { hideArrow = !!v; }, get blocked() { return blocked; }, set blocked(v) { blocked = !!v; },
     give(c, st = 0) { save.update(s => { const l = s.life && typeof s.life === 'object' ? s.life : (s.life = { v: 1 }); l.coins = num(l.coins) + c; l.stars = num(l.stars) + st; }); save.saveNow?.(); bump(); }, // monedas/estrellas sin contar misión (eventos)
+    // Gastar monedas (tienda): false si no alcanzan (no pasa nada). Es lo único que las baja.
+    spend(c) { if (!(c > 0) || L().coins < c) return false; save.update(s => { s.life.coins = num(s.life.coins) - c; }); save.saveNow?.(); refresh(); return true; },
+    tally(key, n = 1) { save.update(s => { const l = s.life && typeof s.life === 'object' ? s.life : (s.life = { v: 1 }); l[key] = num(l[key]) + n; }); save.saveNow?.(); return num(save.get().life[key]); }, // contadores sueltos (p. ej. virusWins)
+    get coinBox() { return coinBox; }, refresh,
     celebrate(c, star) { confetti(c, star); sfx('fanfare'); sfx('coin'); bump(); },
     get timeScale() { return tScale; }, set timeScale(v) { tScale = Math.max(0, +v || 1); },
     get offers() { return neighbors.filter(n => n.offer).map(n => ({ id: n.id, def: n.offer.def.id, x: n.x, z: n.z, active: n.active })); },

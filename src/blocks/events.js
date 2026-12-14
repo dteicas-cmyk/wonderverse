@@ -507,7 +507,7 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
       for (let i = 0; i < STAINS; i++) if (stains[i].owner === v.k) { stains[i].owner = -1; hide(stain, i); } stain.instanceMatrix.needsUpdate = true;
       sfx('pop'); sfx('giggle'); say('', { key: 'virus', gap: 2500, line: ['virus', Math.random() < .5 ? 'pillado' : 'risa'] }); burst(v.x, GY1 + 1.6, v.z, v.col); burst(v.x, GY1 + 2.4, v.z, 0xffe14d);
       puff(v.x, GY1 + 2 + v.hy, v.z, ['#ff5a5a', '#ffd23f', '#4cc65a', '#3d8bff', '#ff7fb5', '#9a5cf0', '#fff'], '🪙⭐'); life.give(1);
-      if (ev.n >= ev.total) { ev.done = true; life.give(12, 2); life.celebrate(12, 2); }
+      if (ev.n >= ev.total) { ev.done = true; life.give(12, 2); life.celebrate(12, 2); life.tally?.('virusWins'); }
     }
     // botón del cañón: grande, a la izquierda de "poner"; mantener = ráfaga suave
     const btn = mk('button', 'position:absolute;right:196px;bottom:196px;width:124px;height:124px;border-radius:50%;border:5px solid rgba(255,255,255,.92);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(#ffd0d0,#ff7d7d);box-shadow:0 8px 0 #c94a4a,0 12px 20px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent', '<span style="font-size:76px;line-height:1;pointer-events:none">🎯</span>');

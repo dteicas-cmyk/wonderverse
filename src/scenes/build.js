@@ -34,6 +34,9 @@ import { createEvents } from '../blocks/events.js';
 import { createStars } from '../blocks/stars.js';
 import { createSecrets } from '../blocks/secrets.js';
 import { createAlbum } from '../blocks/album.js';
+import { createShop } from '../blocks/shop.js';
+import { createRanks } from '../blocks/ranks.js';
+import { createCompanion } from '../blocks/pets.js';
 import { createGuide } from '../blocks/guide.js';
 import { createPrizes } from '../blocks/prizes.js';
 import { createBuilds } from '../blocks/builds.js';
@@ -191,7 +194,9 @@ export function mount(root, params = {}) {
     const grabBtn = el('button', { ariaLabel: 'Coger', innerHTML: '<span style="font-size:76px;line-height:1;pointer-events:none">🧺</span>' });
     grabBtn.style.cssText = BTN + ';bottom:196px;width:128px;height:128px;background:rgba(255,226,120,.95);box-shadow:0 8px 0 rgba(214,160,40,.95),0 12px 20px rgba(0,0,0,.25)';
     if (garden) host.append(grabBtn); // poner y quitar: se tocan en el mundo con el dedo (barra de abajo = herramienta)
-    const avUI = createAvatarUI({ host, save, avatar, getView: () => viewMode, setView, sfx, say });
+    let shop = null, ranks = null; // tienda 🛒 y rangos/insignias (V-7), se crean más abajo en la ciudad
+    const companion = city0 ? createCompanion({ scene, world }) : null; companion?.set(save.get().avatar.pet || '');
+    const avUI = createAvatarUI({ host, save, avatar, getView: () => viewMode, setView, sfx, say, owned: () => shop?.owned() ?? [] });
     // Un toque = una acción; en el mundo no hace nada (solo los botones actúan).
     const press = (b, fn) => {
       b.addEventListener('pointerdown', e => { e.preventDefault(); b.style.transform = 'translateY(6px)'; fn(); });
@@ -231,7 +236,7 @@ export function mount(root, params = {}) {
     }
     function mountV(o) {
       if (!o || riding || curtain) return;
-      const v = o.v; cur = o; riding = true; v.speed = 0; Object.assign(player, { x: v.x, y: v.y, z: v.z, vy: 0, stepOff: 0 }); avatar.snap(v.yaw); camF = Math.min(camF, .4); sfx('ok'); applyRide(); persist(true);
+      const v = o.v; cur = o; riding = true; v.speed = 0; Object.assign(player, { x: v.x, y: v.y, z: v.z, vy: 0, stepOff: 0 }); avatar.snap(v.yaw); camF = Math.min(camF, .4); sfx('ok'); applyRide(); persist(true); ranks?.noteRide(o.id);
     }
     function dismountV() {
       if (!cur || !riding) return;
@@ -319,7 +324,10 @@ export function mount(root, params = {}) {
     // Guía amiga (V-6): tarjeta con la cara de Menta y dibujos; consejos al empezar y "primeras veces". Secretos (V-6 parte 2) y álbum 📒.
     guide = life ? createGuide({ host, save, say, sfx, busy: () => curtain }) : null;
     secrets = life ? createSecrets({ scene, world, camera, player, host, life, save, sfx, parts, getRide: () => (riding ? cur?.id : null), guide, albumBtn: () => album?.btn, prize: (k, key) => prizes?.give(k, key) }) : null;
-    album = life ? createAlbum({ host, save, secrets, stars, sfx, guide, life, atlas, prizeOf: key => prizes?.prizeOf(key) }) : null;
+    ranks = life ? createRanks({ host, save, life, secrets, sfx, guide, busy: () => curtain }) : null;
+    album = life ? createAlbum({ host, save, secrets, stars, sfx, guide, life, atlas, prizeOf: key => prizes?.prizeOf(key), ranks }) : null;
+    if (ranks) ranks.onChange = () => { if (album?.isOpen) album.paint(); };
+    shop = life ? createShop({ host, save, life, avatar, avUI, companion, sfx, guide }) : null;
     if (secrets) secrets.onChange = () => album?.check();
     if (guide) guide.setProgress(() => { const c = secrets.counts, sn = save.get().life?.seen || {}; return { stars: stars.count >= stars.total, ducks: c.ducks >= secrets.total.ducks, stickers: c.stickers >= secrets.total.stickers, eggs: c.eggs >= secrets.total.eggs, treasures: c.treasures >= secrets.total.treasures, album: !!sn.album }; });
     let coins0 = life ? life.coins : 0; // primeras monedas de la vida de la partida: la guía lo celebra una vez (si ya había monedas, no)
@@ -437,7 +445,7 @@ export function mount(root, params = {}) {
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { worldId, digger: diggerApi, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, map: mapUI, mapBtn, route: route && { get dest() { return route.dest; }, get points() { return route.points; }, get samples() { return route.samples; }, info: route.info, set: (x, z, icon = '📍') => route.set({ id: 'pin', icon, x, z }), clear: () => route.clear() }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get viewMode() { return viewMode; }, get tool() { return tool; }, setTool, tapAt, get flashing() { return flashT > 0; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, secrets, guide, album, prizes, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, shop: shop && { open: () => shop.open(), close: () => shop.close(), buy: id => shop.buy(id), equip: id => shop.equip(id), tap: id => shop.tap(id), giveCoins: n => life.give(n, 0), get coins() { return life.coins; }, get owned() { return shop.owned(); }, get worn() { return shop.worn(); }, get isOpen() { return shop.isOpen; }, set tab(k) { shop.tab = k; }, btn: shop.btn }, ranks: ranks && { get points() { return ranks.points; }, get rank() { return ranks.rank; }, award: id => ranks.award(id), check: () => ranks.check(), get earned() { return ranks.earned; }, get counts() { return ranks.counts; }, get queued() { return ranks.queued; } }, companion, digger: diggerApi, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, map: mapUI, mapBtn, route: route && { get dest() { return route.dest; }, get points() { return route.points; }, get samples() { return route.samples; }, info: route.info, set: (x, z, icon = '📍') => route.set({ id: 'pin', icon, x, z }), clear: () => route.clear() }, vehicleObjs: vehicles, player, toPlot, moto, jeep, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get viewMode() { return viewMode; }, get tool() { return tool; }, setTool, tapAt, get flashing() { return flashT > 0; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, secrets, guide, album, prizes, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); secrets?.onRemove(x, y, z); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
@@ -520,6 +528,7 @@ export function mount(root, params = {}) {
         avatar.update(dt, riding ? { ...cur.v.seat(seatP, cur === jeepO ? -1 : 0), speed: 0, mx: 0, mz: 0, camYaw: player.yaw, onGround: true, vy: 0, wet: false, groundY: cur.v.y, sit: true, face: cur.v.yaw } : { x: px, y: player.y + player.stepOff, z: pz, speed: dt > 0 && !curtain ? Math.hypot(px - ox, pz - oz) / dt : 0, mx: wx, mz: wz, camYaw: player.yaw, onGround: player.onGround, vy: player.vy, wet: player.waterT > 0, groundY: gy });
         avatar.setOpacity(Math.max(0, Math.min(1, (camDist - .8) / .9)));
       } else avatar.setOpacity(0);
+      companion?.update(dt, { x: player.x, y: player.y, z: player.z, yaw: player.yaw, riding, hide: curtain });
       // Apuntado (sin crear objetos): rayo desde la cámara hacia donde mira; desde fuera solo vale lo que está al alcance del personaje.
       has = !fading && !curtain && !riding && raycast(world, camera.position.x, camera.position.y, camera.position.z, dx, sp, dz, tp ? camDist + REACH + .5 : REACH, hit);
       if (has && tp && Math.hypot(hit.x + .5 - px, hit.y + .5 - py, hit.z + .5 - pz) > REACH + 1.4) has = false;
@@ -564,7 +573,7 @@ export function mount(root, params = {}) {
 
     return () => {
       dead = true; rotorHum(-1); cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); route?.dispose(); builds?.dispose(); events?.dispose(); stars?.dispose(); prizes?.dispose(); secrets?.dispose(); album?.dispose(); guide?.dispose(); life?.dispose(); mapBtn?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); route?.dispose(); builds?.dispose(); events?.dispose(); stars?.dispose(); prizes?.dispose(); secrets?.dispose(); album?.dispose(); shop?.dispose(); ranks?.dispose(); companion?.dispose(); guide?.dispose(); life?.dispose(); mapBtn?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };

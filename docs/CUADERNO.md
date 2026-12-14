@@ -4,7 +4,8 @@
 - Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
 
 ## Próxima tarea
-**2026-12-14 noche: V-6 terminada (wv-c.25, con premios de bloques). Siguiente: V-7 progresión (insignias, tienda con 🪙: sombreros, capas, colores). Antes, preguntar a Diego qué tal le fue a Ian con los secretos y con Menta explicando.**
+**2026-12-14 noche: V-6 y V-7 hechas (wv-c.27). Siguiente: V-8 exploración (abrir el túnel picando, cueva secreta, cascada escondida, isla misteriosa, huellas de dinosaurio). Estilo: nada infantil (oscuro + dorado + neón, como álbum y tienda).**
+Pendiente de V-7: sin probar en iPad real; el icono 🪖 de la pestaña es un casco militar verde en algunas fuentes; en vertical queda hueco junto al espejo de la tienda; el compañero salta escalones de 1 y espera ante muros altos; la corona de tienda y la gratis se parecen en el selector; tienda y álbum se pueden abrir con misión activa. Pistas V-7: shopdata.js (artículos y precios), shop.js, ranks.js (puntos = estrellas + secretos; umbrales 0,3,8,15,25,40,60; medallas en life.badges), pets.js (compañeros), life.spend/tally/refresh; save.avatar.hatX/cape/suit/pet; html.wv-ov esconde bocadillos con tienda/álbum abiertos. Debug: __wvDebug.shop, .ranks, .companion.
 Pendiente de V-6: sin probar en iPad real; el tesoro de (124,160) está en arena de playa; la cola de Menta muestra una tarjeta cada 6 s (si se juntan varias "primeras veces" llegan con retraso); la fila 💰 del álbum queda abajo y hay que deslizar en horizontal; patito = emoji 🦆 (pato real, no de goma); sin sonido propio del cofre.
 Pistas V-6: src/blocks/secrets.js (ducks 10, stickers 12, eggs 6, treasures 5; save.life duckIds/stickerIds/eggIds/treasureIds; build.js doRemove → secrets.onRemove), src/blocks/album.js (botón 📒 a la derecha del mapa), src/blocks/guide.js (Menta: tell/first/intro, save.life.seen y tipI; intro en cada partida de ciudad). Debug: __wvDebug.secrets.debug (take(kind,i), teleport, dig), __wvDebug.guide, __wvDebug.album.
 Pendiente de V-5 (3): camión y excavadora probados con teclado/toques simulados, no en iPad real; el camión tumbado solo empuja a la excavadora (a pie se atraviesa) y las piedras no son sólidas; en el aire de la excavadora no hay botón de pala (recoge sola al acercar la pala); el 🚜 del botón sale verde en Noto (en el iPad será amarillo); la excavadora siempre aparece del lado de las piedras para no quedar atrapada tras el camión; el bocadillo 🚛🪨❗ tapa algo el camión desde cerca.
@@ -26,6 +27,12 @@ Pendiente de C-3: el jeep puede subirse a la valla de la parcela (escalón de 1)
 Pendiente de C-2: la moto se ve pequeña de lejos.
 Pendiente de C-1: farolas muy grandes vistas desde fuera; la bahía de la playa es un rectángulo; dos calles acaban en arena junto a la playa; mascota, encargos, amigos y hallazgos solo en el mundo libre. Sin probar en iPad real.
 Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshacer no se guarda al recargar; fantasmas visibles a través de paredes.
+
+## 2026-12-14 · V-7: tienda, rangos y medallas (wv-c.27)
+- Tienda 🛒 (bajo el álbum) con monedas: cascos (obra, gafas de sol, ninja, bombero, espacial, corona de oro), capas (roja, negra, azul con rayo, dorada), trajes (constructor, piloto, bombero, ninja, astronauta) y compañeros que siguen a Ian (perro, zorro, dron robot, dragón). 15-150 monedas; si faltan, la carta tiembla y enseña cuántas faltan (nunca quita nada).
+- Rangos: escudo junto a las monedas que sube con estrellas y secretos (7 rangos, bronce → neón), con celebración y monedas extra. 6 medallas en el álbum (explorador, ayudante, constructor, héroe de los virus, piloto de 4 vehículos, cazatesoros), +20 monedas cada una.
+- Sin frases nuevas de voz (Menta usa "mira" y "conseguido"). Bocadillos del mundo ocultos con tienda/álbum abiertos.
+- Prueba (Playwright 1180x820 y 820x1180): comprar y ponerse uno de cada, compañero sigue y se esconde en vehículos, falta de monedas, subida de rango, medalla, recarga; 0 errores. Capturas v7-*.png.
 
 ## 2026-12-14 · Bloques de premio menos infantiles (wv-c.26)
 - Diego: "los bloques son muy infantiles". Los 5 bloques nuevos (ids 56-60, mismas posiciones) pasan a ser obsidiana, neón (da luz), magma (da luz), metal y ladrillo de piedra. Caramelo, queso, seta y hongo ya nunca salen como premio (CUTE en prizes.js). Lo construido con los antiguos 56-60 cambia de aspecto solo.
