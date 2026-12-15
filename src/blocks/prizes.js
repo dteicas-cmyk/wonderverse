@@ -12,6 +12,7 @@ export const PRIZE_LISTS = {
   stickers: [B.OBSIDIANA, B.METAL, B.PIEDRA_LADRILLO, B.ARENAROJA, B.CACTUS, B.ARCILLA, B.MUSGO2, B.TALLO, B.TAPA],
   eggs: [B.MAGMA, B.NEON, B.CRYSTAL, B.PEARL, B.ROSA, B.GEMA],
   treasures: [B.ORO, B.GEMA, B.ROSA, B.HIERRO, B.CARBON],
+  places: [B.OBSIDIANA, B.METAL, B.MAGMA, B.NEON, B.PIEDRA_LADRILLO], // lugares descubiertos (V-8): materiales oscuros
 };
 const SPARK = ['✨', '⭐', '💥', '✨'], SHOW_MS = 2400;
 

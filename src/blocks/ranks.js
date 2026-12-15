@@ -14,6 +14,7 @@ export const BADGES = [
   { id: 'hero', icon: '🦸', col: '#ff4d6d', need: 1, val: c => c.virus },
   { id: 'driver', icon: '🏎️', col: '#b45cff', need: 4, val: c => c.rode },
   { id: 'treasure', icon: '💰', col: '#ffc933', need: 3, val: c => c.treasures },
+  { id: 'places', icon: '🗺️', col: '#38e8ff', need: 3, val: c => c.places }, // V-8: explorador de lugares
 ];
 let uid = 0;
 // Escudo de rango (SVG): placa de color, centro oscuro y galones; el último rango lleva estrella y brillo neón.
@@ -30,8 +31,8 @@ export function createRanks({ host, save, life, secrets, sfx, guide, busy }) {
   const lifeW = fn => { try { save.update(s => { const l = s.life && typeof s.life === 'object' ? s.life : (s.life = { v: 1 }); fn(l); }); save.saveNow?.(); } catch {} };
   const el = (css, html) => { const n = document.createElement('div'); n.style.cssText = css; if (html != null) n.innerHTML = html; return n; };
   const anim = (n, kf, o) => { try { return n.animate(kf, { fill: 'forwards', ...o }); } catch { return null; } };
-  const counts = () => { const l = readLife(), c = secrets?.counts || {}, sec = (c.ducks | 0) + (c.stickers | 0) + (c.eggs | 0) + (c.treasures | 0); return { secrets: sec, treasures: c.treasures | 0, done: l.done | 0, built: Array.isArray(l.built) ? l.built.length : 0, virus: l.virusWins | 0, rode: Array.isArray(l.rode) ? l.rode.length : 0 }; };
-  const points = () => (readLife().stars | 0) + counts().secrets;
+  const counts = () => { const l = readLife(), c = secrets?.counts || {}, sec = (c.ducks | 0) + (c.stickers | 0) + (c.eggs | 0) + (c.treasures | 0); const pl = Array.isArray(l.placeIds) ? l.placeIds.length : 0; return { secrets: sec, places: pl, treasures: c.treasures | 0, done: l.done | 0, built: Array.isArray(l.built) ? l.built.length : 0, virus: l.virusWins | 0, rode: Array.isArray(l.rode) ? l.rode.length : 0 }; };
+  const points = () => (readLife().stars | 0) + counts().secrets + counts().places;
   const rank = () => rankOf(points());
   const earned = () => { const b = readLife().badges; return Array.isArray(b) ? b.filter(x => typeof x === 'string') : []; };
   let dead = false, busyQ = false, onChange = null; const queue = [];

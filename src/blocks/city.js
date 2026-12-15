@@ -43,6 +43,13 @@ const ROAD_E = { z: 148, x1: 262 };                                        // ca
 const ZIG = [[262, 148], [284, 150], [294, 172], [304, 132], [316, 162], [322, 150]];
 const TRACKS = [[[262, 148], [262, 106], [286, 100], [308, 93]], [[200, -26], [240, -24], [268, -12], [282, 6]]];
 export const TUNNEL = { z: 92 };                                           // el túnel va de oeste a este por z 89..95 (la entrada oeste está tapada con piedra); x0/x1 se calculan al generar
+// V-8 Exploración: sitios por descubrir (ver blocks/explore.js). Todo se pinta con el generador (fuera de la ciudad, no toca estrellas ni secretos).
+export const EXPLORE = {
+  dino: { trail: [[236, 205], [250, 203], [262, 208], [270, 216], [264, 224], [276, 229], [289, 226]], x: 305, z: 226 }, // huellas de dinosaurio hasta el esqueleto (x, z = centro)
+  fall: { x: 287, z: 8, top: 38 },                // cascada: x de la cortina de agua, z del centro, y de la cima; la cueva de detrás va de x 288 a 292
+  cave: { x: 340, z: 85, y: 33, plugZ: 75 },       // cueva secreta en la cara norte de la montaña del túnel (y = primer bloque de aire del suelo)
+  island: { x: -124, z: -58 },                     // isla misteriosa en el mar del oeste (a la barca se llega por el río)
+};
 // Carteles (Noche A-3): [x, z, eje de la normal, icono]. Poste de troncos con un panel de bloques de 9x9 con un dibujo.
 export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 157, 'x', 'mount'], [256, 112, 'x', 'mount'], [188, -8, 'z', 'lake'], [-6, 92, 'x', 'tree'], [-6, 44, 'x', 'tree'], [-6, 140, 'x', 'tree'], [208, -33, 'z', 'mount'], [276, -3, 'x', 'lake']];
 // Camino de tierra de la colina (puntos de una poligonal) y cumbre
@@ -236,6 +243,10 @@ export function createCityGen(seed = 2) {
     if (pathD(x, z) < 6.5 || clearD(x, z) < 4 || roadD(x, z) < 6) return true;
     if (x > LAST && (trackD(x, z) < 7.5 || roadED(x, z) < 6 || Math.hypot(x - MIRADOR.x, z - MIRADOR.z) < 13)) return true;
     if (x > 300 && x < 350 && z > 84 && z < 100) return true; // el túnel y su entrada
+    if (x >= 272 && x <= 300 && z >= -4 && z <= 20) return true;   // cascada (V-8)
+    if (x >= 330 && x <= 350 && z >= 68 && z <= 82) return true;  // entrada de la cueva (V-8)
+    if (x >= 286 && x <= 324 && z >= 214 && z <= 238) return true; // esqueleto de dinosaurio (V-8)
+    if (x > 228 && x < 296 && z > 196 && z < 236) for (let i = 0; i < EXPLORE.dino.trail.length - 1; i++) { const a = EXPLORE.dino.trail[i], b = EXPLORE.dino.trail[i + 1]; if (segD(x, z, a[0], a[1], b[0], b[1]) < 3.5) return true; } // camino de huellas
     return false;
   }
 
@@ -560,6 +571,138 @@ export function createCityGen(seed = 2) {
     for (let x = x0 - 5; x < x0; x++) for (let z = TZ0; z <= TZ1; z++) { const hh = (hash(x, z, s + 61) * 3.2 | 0) * (x >= x0 - 3 ? 1 : .6) | 0; if (hh > 0 && x >= X0 && x <= X0 + 15 && z >= Z0 && z <= Z0 + 15) box(x, GY + 1, z, x, GY + hh, z, B.STONE); } // rocas apiladas delante
   }
   add(TUN.x0 - 14, TZ0 - 1, TUN.x1 + 1, TZ1 + 1, tunnel, true);
+
+  // ---- V-8 exploración: filón de cristal en el túnel, esqueleto de dinosaurio, cascada con cueva detrás, cueva secreta e isla misteriosa ----
+  const BONE = B.LANA_BLANCA;
+  function tunnelVein() { // filón de cristales que brillan en la pared norte, a mitad del túnel
+    const mx = TUN.x0 + 18, wz = TZ0 - 1; // pared norte (z 88)
+    for (let x = mx - 4; x <= mx + 4; x++) for (let y = GY + 1; y <= GY + 4; y++) {
+      const e = Math.abs(x - mx) + Math.abs(y - GY - 2.5) * 1.3; if (e > 5) continue;
+      const r = hash(x, y, s + 71), id = r < .38 ? B.NEON : r < .6 ? B.CRYSTAL : r < .78 ? B.GEMA : r < .9 ? B.ROSA : B.ORO;
+      put(x, y, wz, id); if (e < 3.4) put(x, y, wz - 1, r < .5 ? B.NEON : B.ORO);
+    }
+    for (const dx of [-6, 6]) { put(mx + dx, GY + 2, wz, B.ORO); put(mx + dx, GY + 3, wz, B.LIGHT); }
+  }
+  add(TUN.x0 + 12, TZ0 - 3, TUN.x0 + 24, TZ0, tunnelVein, true);
+
+  function fossil() { // esqueleto de dinosaurio sobre una losa de obsidiana con esquinas doradas
+    const { x: fx, z: fz } = EXPLORE.dino, X1 = fx - 15, X2 = fx + 15, Z1 = fz - 7, Z2 = fz + 7;
+    box(X1 - 1, GY + 1, Z1 - 1, X2 + 1, 50, Z2 + 1, AIR); // quita árboles
+    box(X1, GY - 2, Z1, X2, GY - 1, Z2, B.STONE);
+    box(X1, GY, Z1, X2, GY, Z2, B.OBSIDIANA);
+    box(X1, GY, Z1, X2, GY, Z1, B.PIEDRA_LADRILLO); box(X1, GY, Z2, X2, GY, Z2, B.PIEDRA_LADRILLO); box(X1, GY, Z1, X1, GY, Z2, B.PIEDRA_LADRILLO); box(X2, GY, Z1, X2, GY, Z2, B.PIEDRA_LADRILLO);
+    for (const [cx, cz] of [[X1, Z1], [X2, Z1], [X1, Z2], [X2, Z2]]) { box(cx, GY + 1, cz, cx, GY + 3, cz, B.PIEDRA_LADRILLO); put(cx, GY + 4, cz, B.ORO); put(cx, GY + 5, cz, B.LIGHT); }
+    const b = (u, y, v, id = BONE) => put(fx + u, GY + y, fz + v, id);
+    const spineY = u => u < -4 ? 2 + Math.floor((u + 12) / 3) : u <= 4 ? 5 : Math.min(8, 5 + Math.floor((u - 3) * .7));
+    for (let u = -12; u <= 9; u++) { const y = spineY(u); b(u, y, 0); if (u > -9 && u < 8) b(u, y - 1, 0); if (u % 2 === 0 && u < -3) b(u, y + 1, 0); } // columna con espinas
+    for (let u = -1; u <= 7; u += 2) for (const sg of [-1, 1]) { const y = spineY(u); b(u, y - 1, sg); b(u, y - 2, sg * 2); b(u, y - 3, sg * 2); b(u, y - 4, sg); if (u % 4 === 3) b(u, y - 4, 0, B.PEARL); } // costillas
+    for (const sg of [-1, 1]) { // patas traseras (grandes) y brazos pequeños
+      b(-5, 4, sg * 2); b(-4, 4, sg * 2); b(-5, 5, sg * 2); b(-4, 3, sg * 2); b(-4, 2, sg * 2); b(-3, 2, sg * 2); b(-3, 1, sg * 2); b(-2, 1, sg * 2); b(-1, 1, sg * 2); b(-3, 1, sg * 2 + sg);
+      b(8, 4, sg * 2); b(8, 3, sg * 2); b(9, 3, sg * 2); b(9, 2, sg * 2);
+    }
+    for (let u = 10; u <= 15; u++) for (let v = -1; v <= 1; v++) { b(u, 9, v); if (u < 14 || v === 0) b(u, 8, v); } // cráneo
+    for (let u = 11; u <= 15; u++) for (const v of [-1, 1]) { b(u, 7, v); if (u % 2) b(u, 6, v); } // mandíbula y dientes
+    b(15, 9, 0, AIR); b(15, 8, 0, B.OBSIDIANA);
+    b(12, 10, -1, B.NEON); b(12, 10, 1, B.NEON); b(13, 10, 0, B.ORO); // ojos de neón y cresta de oro
+    b(9, 8, 0); b(8, 7, 0);
+    for (const u of [-6, 0, 7]) { b(u, 1, -4, B.ORO); } // pequeñas reliquias
+    // escalones de acceso desde el camino (oeste)
+    box(X1 - 2, GY, fz - 1, X1 - 1, GY, fz + 1, B.PIEDRA_LADRILLO);
+  }
+  add(EXPLORE.dino.x - 17, EXPLORE.dino.z - 9, EXPLORE.dino.x + 17, EXPLORE.dino.z + 9, fossil, true);
+
+  function waterfall() { // cascada en la cara de la montaña nevada, con una cueva escondida detrás del agua
+    const FX = EXPLORE.fall.x + 1, CZ = EXPLORE.fall.z, TOP = EXPLORE.fall.top; // FX = cara de la roca (x 288)
+    // 1) llano de delante: se corta el terreno a la altura de la ciudad
+    for (let x = 274; x <= FX - 1; x++) for (let z = 0; z <= 16; z++) {
+      if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue;
+      const h = col(x, z); if (h > GY) { box(x, GY + 1, z, x, h + 14, z, AIR); put(x, GY, z, B.GRASS); } else box(x, GY + 1, z, x, GY + 14, z, AIR);
+    }
+    // 2) estanque
+    for (let x = 279; x <= FX - 1; x++) for (let z = CZ - 4; z <= CZ + 4; z++) {
+      const dx = (x - 283) / 4.7, dz = (z - CZ) / 4.7; if (dx * dx * dx * dx + dz * dz * dz * dz > 1) continue;
+      put(x, GY, z, AIR); put(x, 23, z, B.WATER); put(x, 22, z, B.WATER); put(x, 21, z, B.SAND);
+    }
+    // 3) el macizo de roca: cara vertical en x = FX y meseta a la altura TOP
+    for (let x = FX; x <= FX + 9; x++) for (let z = CZ - 8; z <= CZ + 8; z++) {
+      if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue;
+      const rz = Math.abs(z - CZ), reach = rz <= 5 ? 9 : rz <= 7 ? 5 : 1; if (x - FX > reach) continue;
+      const top = rz <= 5 ? TOP : rz <= 7 ? TOP - 3 : TOP - 6, h = col(x, z);
+      if (x <= FX + 1 && rz <= 6) box(x, GY, z, x, top, z, B.STONE); // cara de roca
+      else if (h < top) { box(x, h, z, x, top - 1, z, B.STONE); put(x, top, z, B.GRASS); }
+      if (x === FX && rz <= 5) put(x, top, z, B.MUSGO);
+    }
+    // 4) cueva escondida detrás del agua (suelo a la altura del agua) y su tesoro
+    box(FX, 23, CZ - 2, FX + 4, 23, CZ + 2, B.PIEDRA_LADRILLO);
+    box(FX, GY, CZ - 2, FX + 4, GY + 3, CZ + 2, AIR);
+    box(FX, GY + 4, CZ - 3, FX + 5, GY + 4, CZ + 3, B.STONE); box(FX, GY, CZ - 3, FX + 5, GY + 3, CZ - 3, B.STONE); box(FX, GY, CZ + 3, FX + 5, GY + 3, CZ + 3, B.STONE); box(FX + 5, GY, CZ - 3, FX + 5, GY + 4, CZ + 3, B.STONE);
+    for (const dz of [-1, 1]) put(FX + 1, GY + 4, CZ + dz, B.NEON); put(FX + 3, GY + 4, CZ, B.NEON); put(FX + 5, GY + 3, CZ, B.NEON);
+    for (const dz of [-2, -1, 0, 1, 2]) { put(FX + 5, GY, CZ + dz, B.ORO); if (dz !== 0) put(FX + 5, GY + 1, CZ + dz, B.ORO); } // veta de oro al fondo
+    for (const dz of [-2, 2]) { put(FX + 4, GY, CZ + dz, B.CRYSTAL); put(FX + 4, GY + 1, CZ + dz, B.GEMA); put(FX + 3, GY, CZ + dz, B.ROSA); }
+    box(FX + 2, GY, CZ - 1, FX + 3, GY, CZ + 1, B.OBSIDIANA); put(FX + 3, GY + 1, CZ, B.ORO); // pedestal
+    // 5) la cascada: cortina de agua delante de la cueva, canal arriba, jambas de piedra
+    for (let z = CZ - 2; z <= CZ + 2; z++) box(FX - 1, GY, z, FX - 1, TOP - 1, z, B.WATER);
+    for (let x = FX - 1; x <= FX + 7; x++) for (let z = CZ - 2; z <= CZ + 2; z++) put(x, TOP, z, B.WATER);
+    for (let x = FX - 1; x <= FX + 7; x++) for (const z of [CZ - 3, CZ + 3]) { put(x, TOP, z, B.STONE); put(x, TOP + 1, z, B.STONE); }
+    box(FX + 8, TOP, CZ - 3, FX + 8, TOP + 2, CZ + 3, B.STONE);
+    for (const z of [CZ - 3, CZ + 3]) box(FX - 2, 21, z, FX - 1, TOP + 1, z, B.STONE);
+    for (const x of [FX - 2, FX - 1]) for (const z of [CZ - 3, CZ + 3]) put(x, TOP + 2, z, B.MUSGO);
+  }
+  add(270, -4, 300, 20, waterfall, true);
+
+  function secretCave() { // cueva secreta en la cara norte de la montaña del túnel: tapada con 2 bloques de piedra, matorrales, y dentro cristales y un cofre
+    const { x: CX, y: F, plugZ: PZ } = EXPLORE.cave, CZ = EXPLORE.cave.z;
+    // montículo de roca en la entrada (por si la ladera es baja) y paredes del pasillo
+    for (let x = CX - 4; x <= CX + 4; x++) for (let z = PZ; z <= PZ + 6; z++) {
+      if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue;
+      const h = col(x, z), ax = Math.abs(x - CX), top = F + 4 - (ax > 2 ? ax - 2 : 0);
+      if (h < top) box(x, h, z, x, top, z, B.STONE);
+    }
+    box(CX - 1, F, PZ + 2, CX + 1, F + 2, CZ - 4, AIR); // pasillo de 3x3
+    // cámara: elipsoide
+    const RX = 6, RZ = 5, RY = 6;
+    for (let x = CX - 8; x <= CX + 8; x++) for (let z = CZ - 7; z <= CZ + 7; z++) for (let y = F - 1; y <= F + 8; y++) {
+      if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue;
+      const dy = Math.max(0, y - F) / RY, e = ((x - CX) / RX) ** 2 + ((z - CZ) / RZ) ** 2 + dy * dy;
+      if (y >= F && e <= 1) put(x, y, z, AIR);
+      else if (y === F - 1 && e <= .8) put(x, y, z, ((x + z) & 1) ? B.OBSIDIANA : B.PIEDRA_LADRILLO);
+      else if (e <= 1.45 && at(x, y, z) !== AIR) { const r = hash(x, y * 7 + z, s + 77); if (r < .2) put(x, y, z, r < .08 ? B.NEON : r < .13 ? B.CRYSTAL : r < .16 ? B.GEMA : r < .18 ? B.ROSA : B.ORO); else put(x, y, z, B.STONE); }
+    }
+    for (const sg of [-1, 1]) { box(CX + sg * 5, F - 1, CZ - 2, CX + sg * 5, F - 1, CZ + 2, B.MAGMA); } // ríos de magma que alumbran los lados
+    for (const [dx, dz, h] of [[-4, -2, 3], [4, -2, 2], [-3, 3, 2], [3, 3, 3], [-5, 1, 2]]) { box(CX + dx, F, CZ + dz, CX + dx, F + h - 2, CZ + dz, B.CRYSTAL); put(CX + dx, F + h - 1, CZ + dz, B.GEMA); }
+    box(CX - 1, F, CZ + 2, CX + 1, F, CZ + 4, B.OBSIDIANA); put(CX, F + 1, CZ + 3, B.ORO); // pedestal del cofre
+    for (const dx of [-1, 1]) { put(CX + dx, F + 1, CZ + 4, B.LIGHT); }
+    // tapón de piedra (2 de fondo) y matorrales
+    box(CX - 1, F, PZ, CX + 1, F + 1, PZ + 1, B.STONE);
+    for (let i = 0; i < 9; i++) { const bx = CX - 4 + (hash(i, 1, s + 78) * 9 | 0), bz = PZ - 3 + (hash(i, 2, s + 78) * 3 | 0); if (bx < X0 || bx > X0 + 15 || bz < Z0 || bz > Z0 + 15) continue; put(bx, col(bx, bz) + 1, bz, B.MATORRAL); }
+  }
+  add(EXPLORE.cave.x - 9, EXPLORE.cave.plugZ - 4, EXPLORE.cave.x + 9, EXPLORE.cave.z + 8, secretCave, true);
+
+  function mysteryIsland() { // isla de arena con un tótem de obsidiana y luz dorada, y un canal que abre el río al mar
+    const IX = EXPLORE.island.x, IZ = EXPLORE.island.z;
+    for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) {
+      const x = IX + dx, z = IZ + dz; if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue;
+      const d = Math.hypot(dx, dz), r = 6.4 + (noise(x / 3, z / 3, s + 81) - .5) * 2.4; if (d > r) continue;
+      const beach = d > r - 1.8, plaza = d < 3.6;
+      box(x, 6, z, x, 23, z, beach ? B.SAND : B.DIRT);
+      put(x, GY, z, plaza ? (((x + z) & 1) ? B.PIEDRA_LADRILLO : B.OBSIDIANA) : beach ? B.SAND : B.GRASS);
+      if (!plaza && !beach && hash(x, z, s + 82) < .12) put(x, GY + 1, z, B.FLOWER2);
+    }
+    // tótem: base de 3x3, columna, bandas de metal y luz de oro arriba
+    if (IX + 8 >= X0 && IX - 8 <= X0 + 15 && IZ + 8 >= Z0 && IZ - 8 <= Z0 + 15) {
+      box(IX - 1, GY + 1, IZ - 1, IX + 1, GY + 2, IZ + 1, B.OBSIDIANA); box(IX, GY + 3, IZ, IX, GY + 9, IZ, B.OBSIDIANA);
+      for (const y of [GY + 4, GY + 7]) { put(IX - 1, y, IZ, B.METAL); put(IX + 1, y, IZ, B.METAL); put(IX, y, IZ - 1, B.METAL); put(IX, y, IZ + 1, B.METAL); }
+      put(IX, GY + 10, IZ, B.ORO); put(IX, GY + 11, IZ, B.LIGHT); put(IX, GY + 12, IZ, B.ORO);
+      for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) put(IX + dx, GY + 6, IZ + dz, B.NEON);
+      // columnas rotas de la ruina
+      for (const [dx, dz, h] of [[-4, -3, 4], [4, -3, 3], [-4, 3, 2], [4, 3, 5], [0, -5, 3], [0, 5, 2], [-5, 0, 3]]) { box(IX + dx, GY + 1, IZ + dz, IX + dx, GY + h, IZ + dz, B.OBSIDIANA); put(IX + dx, GY + h, IZ + dz, B.PIEDRA_LADRILLO); if (h >= 4) put(IX + dx, GY + h + 1, IZ + dz, B.ORO); }
+      for (const [dx, dz] of [[-3, -3], [3, 3], [3, -3]]) put(IX + dx, GY + 1, IZ + dz, B.PIEDRA_LADRILLO);
+      for (const [dx, dz] of [[3, 5], [-5, -3]]) { box(IX + dx, GY + 1, IZ + dz, IX + dx, GY + 4, IZ + dz, B.PALMA); ball(IX + dx, GY + 5, IZ + dz, 2, 1, B.PALMAS); }
+    }
+  }
+  add(EXPLORE.island.x - 9, EXPLORE.island.z - 9, EXPLORE.island.x + 9, EXPLORE.island.z + 9, mysteryIsland, true);
+  add(-114, -55, -106, -50, () => { // canal: la barra de arena entre el río y el mar queda abierta al agua (la barca llega al mar y a la isla)
+    for (let x = -113; x <= -107; x++) for (let z = -54; z <= -51; z++) { if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue; box(x, GY, z, x, GY + 3, z, AIR); put(x, 23, z, B.WATER); put(x, 22, z, B.WATER); } }, true);
 
   // ---- carteles (A-3): poste de troncos y un panel de 9x9 bloques con un dibujo (sin texto) ----
   const ICONS = {
