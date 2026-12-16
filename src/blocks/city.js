@@ -50,8 +50,17 @@ export const EXPLORE = {
   cave: { x: 340, z: 85, y: 33, plugZ: 75 },       // cueva secreta en la cara norte de la montaña del túnel (y = primer bloque de aire del suelo)
   island: { x: -124, z: -58 },                     // isla misteriosa en el mar del oeste (a la barca se llega por el río)
 };
+// V-9 Feria: manzana (3,0) del noreste (x 153..191, z 9..47), antes de casas. Oscura (obsidiana, metal), dorada y con neón. Puertas al sur (x 168..176) y al oeste (z 24..32).
+// Tres casetas mirando al sur: 🎯 tiro al blanco, 🎳 bolos, 🎣 pesca. x, z de cada una = sitio donde se para Ian (marca dorada en el suelo, delante del mostrador).
+export const FAIR = {
+  x0: 153, z0: 9, x1: 191, z1: 47, x: 172.5, z: 28.5, gate: { x: 172.5, z: 50 }, gateW: { x: 150.5, z: 28.5 },
+  stalls: [{ id: 'tiro', icon: '🎯', x: 160.5, z: 35.5, a: 2 }, { id: 'bolos', icon: '🎳', x: 172.5, z: 35.5, a: 14 }, { id: 'pesca', icon: '🎣', x: 184.5, z: 35.5, a: 26 }],
+  tiro: { cx: 160.5, z: 21.5, ax: 3.2, y0: 26.9, y1: 28.5 },                // dianas deslizan por dos railes pegados a la pared del fondo
+  bolos: { cx: 172.5, zFoot: 31.1, zHead: 25, rowDz: .8, dx: .95, x0: 170, x1: 175 }, // pista de 5 de ancho y diez bolos en triángulo
+  pesca: { cx: 184.5, cz: 26.5, r: 4.2, y: 25.8 },                           // estanque redondo con borde dorado
+};
 // Carteles (Noche A-3): [x, z, eje de la normal, icono]. Poste de troncos con un panel de bloques de 9x9 con un dibujo.
-export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 157, 'x', 'mount'], [256, 112, 'x', 'mount'], [188, -8, 'z', 'lake'], [-6, 92, 'x', 'tree'], [-6, 44, 'x', 'tree'], [-6, 140, 'x', 'tree'], [208, -33, 'z', 'mount'], [276, -3, 'x', 'lake']];
+export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 157, 'x', 'mount'], [256, 112, 'x', 'mount'], [188, -8, 'z', 'lake'], [-6, 92, 'x', 'tree'], [-6, 44, 'x', 'tree'], [-6, 140, 'x', 'tree'], [208, -33, 'z', 'mount'], [276, -3, 'x', 'lake'], [144, 64, 'z', 'fair']];
 // Camino de tierra de la colina (puntos de una poligonal) y cumbre
 const HILL = { x: 250, z: 56, r: 56, peak: 17 };
 // Rampas [x, z, dir, escalones, ancho] (ver ramp() dentro del generador): dos en la colina (al este) y una en el prado, al este de la ciudad.
@@ -400,6 +409,61 @@ export function createCityGen(seed = 2) {
     box(GARAGE.x0 - 1, 28, GARAGE.z0, GARAGE.x1 + 1, 28, GARAGE.z1 + 1, B.TEJADO); box(GARAGE.x0 + 1, 29, GARAGE.z0, GARAGE.x1 - 1, 29, GARAGE.z1, B.TEJADO); // tejado
     put(124, 28, 111, B.LIGHT); put(125, 28, 111, B.LIGHT); // luz del techo
   }
+  function fair(ox, oz) { // V-9 Feria (lx, lz = coordenadas dentro de la manzana, 0..38)
+    const bb = (a, y0, c, b, y1, d, id) => box(ox + a, y0, oz + c, ox + b, y1, oz + d, id);
+    const pt = (lx, y, lz, id) => put(ox + lx, y, oz + lz, id);
+    bb(0, GY, 0, 38, GY, 38, B.OBSIDIANA);                                               // suelo oscuro
+    for (let lz = 0; lz <= 38; lz++) for (let lx = 0; lx <= 38; lx++) if (((lx >> 1) + (lz >> 1)) % 4 === 0 && lx > 0 && lz > 0 && lx < 38 && lz < 38) pt(lx, GY, lz, B.PIEDRA_LADRILLO); // baldosas sueltas
+    bb(1, GY, 24, 37, GY, 30, B.PIEDRA_LADRILLO); bb(15, GY, 31, 23, GY, 37, B.PIEDRA_LADRILLO); // paseo delante de las casetas y avenida desde la puerta
+    bb(1, GY, 24, 37, GY, 24, B.OBSIDIANA); bb(1, GY, 30, 37, GY, 30, B.OBSIDIANA);
+    for (let lz = 31; lz <= 37; lz++) { pt(14, GY, lz, B.ORO); pt(24, GY, lz, B.ORO); }
+    for (const lx of [7, 19, 31]) { bb(lx - 2, GY, 24, lx + 2, GY, 28, B.OBSIDIANA); bb(lx - 1, GY, 25, lx + 1, GY, 27, B.ORO); pt(lx, GY, 26, B.NEON); } // marcas doradas: aquí se para Ian
+    // muro de la feria con tira de neón y pilares de oro; puertas al sur y al oeste
+    for (let k = 0; k <= 38; k++) for (const [lx, lz] of [[k, 0], [k, 38], [0, k], [38, k]]) {
+      if ((lz === 38 && lx >= 13 && lx <= 25) || (lx === 0 && lz >= 13 && lz <= 25)) continue;
+      bb(lx, 25, lz, lx, 26, lz, B.OBSIDIANA); pt(lx, 27, lz, B.NEON);
+      if (k % 6 === 0) { bb(lx, 25, lz, lx, 28, lz, B.ORO); pt(lx, 29, lz, B.LIGHT); }
+    }
+    const arch = (alongX) => { // alongX: puerta del sur (el hueco va a lo largo de x); si no, la del oeste
+      const P = (u, y, v, id) => (alongX ? pt(u, y, v, id) : pt(38 - v, y, u, id)), Bx = (u0, y0, v0, u1, y1, v1, id) => (alongX ? bb(u0, y0, v0, u1, y1, v1, id) : bb(Math.min(38 - v0, 38 - v1), y0, u0, Math.max(38 - v0, 38 - v1), y1, u1, id));
+      for (const [u0, u1] of [[13, 14], [24, 25]]) { Bx(u0, 25, 37, u1, 36, 38, B.OBSIDIANA); Bx(u0, 25, 37, u1, 25, 38, B.ORO); Bx(u0, 30, 37, u1, 30, 38, B.ORO); Bx(u0, 36, 37, u1, 36, 38, B.ORO); }
+      Bx(13, 34, 37, 25, 35, 38, B.OBSIDIANA); Bx(13, 36, 37, 25, 36, 38, B.ORO); Bx(15, 33, 38, 23, 33, 38, B.NEON); Bx(15, 33, 37, 23, 33, 37, B.ORO);
+      for (let u = 13; u <= 25; u += 2) P(u, 37, 38, B.LIGHT);
+      for (const u of [14, 24]) for (let y = 26; y <= 32; y += 2) P(u, y, 38, B.NEON);
+    };
+    arch(true); arch(false);
+    // casetas
+    const booth = (a, kind) => {
+      const b = a + 10;
+      if (kind === 2) { // pesca: estanque redondo con borde de oro (primero, para que las paredes manden)
+        const cx = FAIR.pesca.cx, cz = FAIR.pesca.cz;
+        for (let lz = 12; lz <= 22; lz++) for (let lx = a; lx <= b; lx++) { const d = Math.hypot(ox + lx + .5 - cx, oz + lz + .5 - cz); if (d < 4.2) pt(lx, GY, lz, B.LANA_AZUL); else if (d < 5.4) pt(lx, 25, lz, B.ORO); }
+      }
+      bb(a, 25, 11, b, 29, 11, B.OBSIDIANA); bb(a, 25, 11, a, 29, 23, B.OBSIDIANA); bb(b, 25, 11, b, 29, 23, B.OBSIDIANA);   // fondo y lados
+      bb(a + 1, 27, 11, b - 1, 27, 11, B.NEON);                                                                    // tira de neón en el fondo
+      bb(a, 25, 23, a, 30, 23, B.ORO); bb(b, 25, 23, b, 30, 23, B.ORO);                                           // pilares dorados de la entrada
+      bb(a + 1, 25, 23, b - 1, 25, 23, B.METAL); bb(a + 1, 26, 23, b - 1, 26, 23, B.GLASS);                        // mostrador
+      bb(a + 1, 29, 23, b - 1, 29, 23, B.OBSIDIANA); bb(a + 1, 28, 23, b - 1, 28, 23, B.NEON);                     // dintel con neón
+      if (kind === 2) bb(a - 1, 30, 20, b + 1, 30, 24, B.METAL); else bb(a - 1, 30, 11, b + 1, 30, 24, B.METAL);   // tejado
+      bb(a - 1, 31, 24, b + 1, 31, 24, B.ORO); bb(a - 1, 30, 25, b + 1, 30, 25, B.NEON);                           // borde dorado y neón al frente
+      bb(a + 1, 31, 24, b - 1, 35, 24, B.OBSIDIANA); bb(a + 1, 36, 24, b - 1, 36, 24, B.ORO); bb(a + 1, 31, 24, a + 1, 36, 24, B.ORO); bb(b - 1, 31, 24, b - 1, 36, 24, B.ORO); // cartel (el dibujo va aparte)
+      if (kind === 1) { // pista de bolos: tablones, bordes de neón y cuatro luces
+        bb(17, GY, 12, 21, GY, 22, B.PLANK); bb(16, GY, 12, 16, GY, 22, B.NEON); bb(22, GY, 12, 22, GY, 22, B.NEON); bb(a + 1, GY, 12, 15, GY, 22, B.OBSIDIANA); bb(23, GY, 12, b - 1, GY, 22, B.OBSIDIANA);
+      }
+      if (kind === 0) bb(a + 1, GY, 12, b - 1, GY, 22, B.OBSIDIANA);
+    };
+    booth(2, 0); booth(14, 1); booth(26, 2);
+    // noria de neón al fondo (plano x-y en lz 5)
+    { const cx = 19, cy = 34, R = 7;
+      for (let y = cy - R - 1; y <= cy + R + 1; y++) for (let x = cx - R - 1; x <= cx + R + 1; x++) { const d = Math.hypot(x - cx, y + .5 - cy); if (Math.abs(d - R) < .6) pt(x, y, 5, B.NEON); }
+      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4; for (let t = 1; t < R; t += .5) pt(Math.round(cx + Math.cos(an) * t), Math.round(cy - .5 + Math.sin(an) * t), 5, B.ORO); }
+      bb(cx - 1, cy - 1, 4, cx + 1, cy + 1, 6, B.ORO); pt(cx, cy, 4, B.LIGHT);
+      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4 + Math.PI / 8, gx = Math.round(cx + Math.cos(an) * (R + 1)), gy = Math.round(cy - .5 + Math.sin(an) * (R + 1)); bb(gx - 1, gy - 1, 4, gx, gy, 5, B.ORO); pt(gx - 1, gy, 4, B.LIGHT); }
+      for (const sx of [-1, 1]) for (let y = 25; y <= cy; y++) { const x = Math.round(cx + sx * 6 * (1 - (y - 25) / (cy - 25))); bb(x, y, 5, x, y, 5, B.METAL); pt(x + sx, y, 5, B.OBSIDIANA); }
+      bb(cx - 8, 25, 4, cx - 5, 25, 6, B.ORO); bb(cx + 5, 25, 4, cx + 8, 25, 6, B.ORO);
+    }
+    for (const [lx, lz] of [[8, 33], [30, 33], [8, 36], [30, 36], [4, 28], [34, 28]]) { bb(lx, 25, lz, lx, 29, lz, B.OBSIDIANA); pt(lx, 30, lz, B.NEON); pt(lx, 25, lz, B.ORO); } // farolas de neón
+  }
   function harbourWest(ox, oz) { // lonja del puerto: casa grande de ladrillo con cajas de pescado
     house(ox + 5, oz + 3, 17, 9, 1, B.BRICK, B.TEJADO);
     box(ox + 12, GY, oz + 13, ox + 13, GY, oz + 13, B.ACERA);
@@ -468,7 +532,7 @@ export function createCityGen(seed = 2) {
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
     const t = j * 4 + i;
     if (t === 1) blk(i, j, shop); else if (t === 2) blk(i, j, fire); else if (t === 5) blk(i, j, park); else if (t === 6) blk(i, j, plaza);
-    else if (t === 9) blk(i, j, gas); else if (t === 10) { /* parcela de Ian: ver abajo */ } else if (t === 13) blk(i, j, harbourWest); else if (t === 14) blk(i, j, harbourEast);
+    else if (t === 9) blk(i, j, gas); else if (t === 10) { /* parcela de Ian: ver abajo */ } else if (t === 3) blk(i, j, fair); else if (t === 13) blk(i, j, harbourWest); else if (t === 14) blk(i, j, harbourEast);
     else blk(i, j, (ox, oz) => houseBlock(ox, oz, 3, t * 5));
   }
   // manzana (2,2): parcela de Ian + casas en el lado este y en el sur
@@ -709,9 +773,10 @@ export function createCityGen(seed = 2) {
     tree:  ['...G...', '..GGG..', '.GGGGG.', '..GGG..', '.GGGGG.', '...T...', '...T...'],
     lake:  ['.......', '..BBB..', '.BBWBB.', 'BBBBBBB', '.BBBWB.', '..BBB..', '.......'],
     mount: ['...W...', '..WWW..', '..SWS..', '.SSSSS.', '.SSSSS.', 'SSSSSSS', 'SSSSSSS'],
+    fair:  ['..KKK..', '.K.O.K.', 'K..O..K', 'KOOOOOK', 'K..O..K', '.K.O.K.', '..KKK..'],
     home:  ['...R...', '..RRR..', '.RRRRR.', 'RRRRRRR', '.WBWBW.', '.WWTWW.', '.WWTWW.'],
   };
-  const ICOLOR = { '.': B.LANA_AMARILLA, G: B.LANA_VERDE, T: B.LOG, B: B.LANA_AZUL, W: B.LANA_BLANCA, S: B.STONE, R: B.LANA_ROJA };
+  const ICOLOR = { '.': B.LANA_AMARILLA, G: B.LANA_VERDE, T: B.LOG, B: B.LANA_AZUL, W: B.LANA_BLANCA, S: B.STONE, R: B.LANA_ROJA, K: B.OBSIDIANA, O: B.ORO };
   function sign(cx, cz, axis, icon) {
     const y = col(cx, cz), rows = ICONS[icon], along = axis === 'x';
     box(cx, y + 1, cz, cx, y + 3, cz, B.LOG);
