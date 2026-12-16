@@ -34,7 +34,7 @@ export function playLine(who, key) {
     load(`assets/voices/${who}/${key}-${i}.mp3`, ctx).then(buf => {
       if (!buf || my !== token) return;
       try {
-        ctx.resume?.();
+        if (ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {});
         const src = ctx.createBufferSource(), g = ctx.createGain();
         src.buffer = buf; g.gain.value = Math.min(1, vol);
         src.connect(g).connect(ctx.destination); src.start();

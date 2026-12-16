@@ -3,6 +3,11 @@
 - Ahora: candado 🔒 a padres; con límite se ve 😴🌙; sin límite, ▶️ vuelve a empezar.
 - Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
 
+## 2026-12-16 · Arreglo: voces que no se oían en el iPad (wv-c.30)
+- Diego: "no se oyen voces". En el navegador de pruebas sonaban bien (clip hola-isla de 2,8 s), así que el fallo es propio del iPad.
+- Causas probables y arreglos en src/core/audio.js: (1) en iPad el sonido del juego (Web Audio) se calla con el modo silencio; ahora se pide navigator.audioSession.type = 'playback' (Safari 17+), como un vídeo. (2) El audio solo se despertaba en pointerdown, que en iPad con el dedo no cuenta como permiso; ahora también pointerup/touchend/click/keydown, y con un sonido vacío dentro del toque. (3) voices.js reanuda el audio antes de cada frase si está dormido.
+- Probado en 1180x820 táctil: suena al empezar, y tras dormir el audio un toque lo despierta; sin errores. Sin probar en iPad real.
+
 ## Próxima tarea
 **2026-12-16 mañana (petición de Diego: "los minijuegos son muy fáciles"): feria y virus con niveles (wv-c.30). Siguiente: V-9 parte 2 (globos desde la barca y estrellas en helicóptero, ya con el mismo sistema de niveles/intentos/récord de fair.js), después V-10.**
 Pendiente de la dificultad (wv-c.30): equilibrio de niveles 8-12 sin medir (tiro a ×3,2 de velocidad; ajustar SPD en tiro y SWEEP en bolos si Diego lo ve imposible); sin probar en iPad real. Pistas: fair.js guarda save.life.fairLv/fairBest {tiro,bolos,pesca}; c.roundWon()/c.roundLost(hits) desde los juegos; 3 rondas perdidas seguidas = baja 1 nivel + ayuda; la caseta sigue sola al siguiente nivel. Virus: dificultad d = min(5, life.virusWins) (createEvents recibe save). Debug: __wvDebug.fair.level, setLevel(id,lv), loseRound(), autoComplete().
