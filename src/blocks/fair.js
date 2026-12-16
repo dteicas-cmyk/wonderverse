@@ -1,21 +1,32 @@
 // V-9 Feria (parte 1): la feria oscura, dorada y de neón de la ciudad (manzana noreste, ver FAIR y fair() en city.js) con tres casetas y sus minijuegos
 // (fairgames.js): 🎯 tiro al blanco, 🎳 bolos, 🎣 pesca de premios. Se juega acercándose a la marca dorada de una caseta: sale una burbuja grande ▶️ (se toca)
 // o empieza sola tras ~2,5 s parado en la marca. Un juego a la vez; mientras dura, las micromisiones y los eventos esperan (build.js pasa busy a life/builds/events).
-// Sin texto, sin tiempo, sin fallos que quiten algo: ❌ o alejarse >8 bloques lo termina sin castigo. Al ganar: monedas + ⭐ (life.give / life.celebrate)
-// y contador life.fairWins (life.tally lo lee con 0 por defecto, sin migración).
+// Sin texto, sin tiempo, sin fallos que quiten algo: ❌ o alejarse >8 bloques lo termina sin castigo.
+// Niveles (v2): cada juego juega RONDAS. Ganar una (c.roundWon) sube el nivel (máx. 12), da monedas (+⭐ si es récord) y sigue solo al nuevo nivel;
+// perder una (c.roundLost: se acaban los intentos) da un consuelo pequeño y, tras 3 seguidas, baja 1 nivel y activa la ayuda. Nunca se resta nada.
+// Guardado en save.life: fairLv {tiro,bolos,pesca} (nivel actual), fairBest (el nivel más alto superado), fairWins (rondas ganadas).
 import * as THREE from '../vendor/three/three.module.js';
 import { FAIR } from './city.js';
 import { tiro, bolos, pesca } from './fairgames.js';
 
 const FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
 const MAKERS = { tiro, bolos, pesca };
-const PAD_R = 3.2, DWELL = 2.5, WALK_AWAY = 8.5;
+const PAD_R = 3.2, DWELL = 2.5, WALK_AWAY = 8.5, MAXLV = 12, REST = 1.8;
+const clampLv = v => Math.max(1, Math.min(MAXLV, Math.floor(Number(v)) || 1));
+const ICONS = { tiro: '⚪', bolos: '🔵', pesca: '🪝' }; // lo que se gasta en cada juego (intentos)
 
 export function createFair({ scene, world, camera, player, host, life, save, sfx, parts, getRide, events, guide, tp, view = null, easy = false }) {
   const F = FAIR, group = new THREE.Group(); scene.add(group);
-  let bz = 0, dead = false, G = null, prevView = null, dwell = 0, shownI = -1, doneLinger = 0, nearHint = false;
+  let bz = 0, dead = false, G = null, lvPop = null, prevView = null, dwell = 0, shownI = -1, nearHint = false;
   const armed = [true, true, true], v3 = new THREE.Vector3(), nodes = [];
   const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
+
+  // ---- niveles guardados (save.life.fairLv / fairBest; pueden faltar en partidas viejas) ----
+  const lifeOf = s => (s.life && typeof s.life === 'object' ? s.life : (s.life = { v: 1 }));
+  const getLv = id => clampLv(save.get().life?.fairLv?.[id]);
+  const getBest = id => Math.max(0, Math.min(MAXLV, Math.floor(Number(save.get().life?.fairBest?.[id])) || 0));
+  function setLv(id, lv) { save.update(s => { const l = lifeOf(s); if (!l.fairLv || typeof l.fairLv !== 'object') l.fairLv = {}; l.fairLv[id] = clampLv(lv); }); save.saveNow?.(); }
+  function setBest(id, lv) { save.update(s => { const l = lifeOf(s); if (!l.fairBest || typeof l.fairBest !== 'object') l.fairBest = {}; l.fairBest[id] = Math.min(MAXLV, lv); }); save.saveNow?.(); }
 
   // ---- dibujos ----
   const texCache = new Map(), mats = new Map(), sprites = new Set(), disposables = [];
@@ -59,6 +70,11 @@ export function createFair({ scene, world, camera, player, host, life, save, sfx
     }
     if (icon) { const s = mk('div', `position:absolute;left:${p.x}px;top:${p.y}px;font-size:54px;line-height:1;pointer-events:none;z-index:9`, icon); host.append(s); const an = s.animate([{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 1 }, { transform: 'translate(-50%,-190%) scale(1.2)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-260%) scale(1)', opacity: 0 }], { duration: 1000, easing: 'ease-out' }); an.finished.then(() => s.remove(), () => s.remove()); }
   }
+  function lvlPop(icon, n) { // cartel grande de cambio de nivel en mitad de la pantalla: icono + número
+    lvPop?.remove(); const e = mk('div', `position:absolute;left:50%;top:34%;z-index:9;pointer-events:none;display:flex;align-items:center;gap:10px;padding:6px 26px;border-radius:70px;background:linear-gradient(#26223a,#0f0e1a);border:6px solid #e0a41a;box-shadow:0 0 30px rgba(255,200,60,.8);font-family:${FONT};font-size:92px;line-height:1.1;font-weight:900;color:#ffd23f`, `<span>${icon}</span><span style="font-family:-apple-system,'Segoe UI',system-ui,Roboto,sans-serif">${n}</span>`);
+    host.append(e); lvPop = e; const an = e.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-80%) scale(1)', opacity: 0 }], { duration: 1700, easing: 'ease-out' });
+    an.finished.then(() => { e.remove(); if (lvPop === e) lvPop = null; }, () => e.remove());
+  }
   const burst = (x, y, z, col) => parts.burst(Math.floor(x), Math.floor(y), Math.floor(z), col);
   const eyeY = () => { const r = getRide?.(); return player.y + (r ? ({ moto: 1.9, jeep: 2.1, heli: 2.4, boat: 2.0 }[r] || 2) : 1.45); };
 
@@ -68,18 +84,21 @@ export function createFair({ scene, world, camera, player, host, life, save, sfx
   const bubIcon = mk('span', 'font-size:84px;line-height:1;pointer-events:none'), bubPlay = mk('span', 'font-size:72px;line-height:1;pointer-events:none', '▶️'); bub.append(bubIcon, bubPlay);
   bub.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-50%) scale(1.1)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 1100, iterations: Infinity, easing: 'ease-in-out' });
   bub.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (shownI >= 0 && !G) start(shownI); });
-  const chip = mk('div', 'position:absolute;top:134px;right:16px;z-index:7;display:none;align-items:center;gap:10px;padding:4px 18px 4px 10px;border-radius:50px;background:linear-gradient(#26223a,#0f0e1a);border:4px solid #e0a41a;box-shadow:0 0 14px rgba(255,200,60,.45),0 6px 12px rgba(0,0,0,.35);pointer-events:none');
-  const chipIcon = mk('div', 'font-size:44px;line-height:1'), chipPips = mk('div', 'display:flex;gap:5px;flex-wrap:wrap;max-width:214px;align-items:center'), chipExtra = mk('div', `font-size:34px;line-height:1;font-weight:800;color:#ffd23f;font-family:${FONT}`);
-  chip.append(chipIcon, chipPips, chipExtra); chip.setAttribute('aria-hidden', 'true'); host.append(chip); nodes.push(chip);
-  const exitB = mk('button', 'position:absolute;top:284px;right:24px;z-index:7;display:none;width:88px;height:88px;border-radius:50%;border:4px solid #e0a41a;padding:0;background:linear-gradient(#26223a,#0f0e1a);box-shadow:0 5px 0 #6b4a0e,0 8px 14px rgba(0,0,0,.35);cursor:pointer;touch-action:none;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent', '<span style="font-size:50px;line-height:1;pointer-events:none">❌</span>');
+  const chip = mk('div', 'position:absolute;top:134px;right:16px;z-index:7;display:none;flex-direction:column;align-items:flex-end;gap:2px;padding:4px 16px 4px 10px;border-radius:34px;background:linear-gradient(#26223a,#0f0e1a);border:4px solid #e0a41a;box-shadow:0 0 14px rgba(255,200,60,.45),0 6px 12px rgba(0,0,0,.35);pointer-events:none');
+  const NUMF = '-apple-system,"Segoe UI",system-ui,Roboto,sans-serif', chipTop = mk('div', 'display:flex;align-items:center;gap:8px'), chipBot = mk('div', `display:flex;align-items:center;gap:14px;font-size:30px;line-height:1.1;font-weight:800;color:#ffd23f;font-family:${NUMF}`);
+  const chipIcon = mk('div', 'font-size:40px;line-height:1'), chipLv = mk('div', `min-width:46px;height:46px;border-radius:50%;background:radial-gradient(#ffe27a,#e0a41a);border:3px solid #fff;color:#2a1d00;font:900 28px/40px ${NUMF};text-align:center;box-shadow:0 2px 4px rgba(0,0,0,.4)`);
+  const chipPips = mk('div', 'display:flex;gap:5px;flex-wrap:wrap;max-width:190px;align-items:center'), chipAmmo = mk('div', ''), chipBest = mk('div', '');
+  chipTop.append(chipIcon, chipLv, chipPips); chipBot.append(chipAmmo, chipBest); chip.append(chipTop, chipBot); chip.setAttribute('aria-hidden', 'true'); host.append(chip); nodes.push(chip);
+  const exitB = mk('button', 'position:absolute;top:340px;right:24px;z-index:7;display:none;width:88px;height:88px;border-radius:50%;border:4px solid #e0a41a;padding:0;background:linear-gradient(#26223a,#0f0e1a);box-shadow:0 5px 0 #6b4a0e,0 8px 14px rgba(0,0,0,.35);cursor:pointer;touch-action:none;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent', '<span style="font-size:50px;line-height:1;pointer-events:none">❌</span>');
   exitB.setAttribute('aria-label', 'Salir'); host.append(exitB); nodes.push(exitB);
   exitB.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); end(false); sfx('tap'); });
   let chipKey = '';
   function paintChip(p) {
-    const k = `${G.id}|${p.n}|${p.total}|${p.extra || ''}`; if (k === chipKey) return; chipKey = k;
-    chipIcon.textContent = G.icon; chipPips.textContent = ''; chipExtra.textContent = p.extra || '';
+    const k = `${G.id}|${p.n}|${p.total}|${p.lv}|${p.ammo}|${p.best}|${p.ammoIcon}`; if (k === chipKey) return; chipKey = k;
+    chipIcon.textContent = G.icon; chipLv.textContent = '⚡' + p.lv; chipLv.style.font = `900 ${p.lv > 9 ? 22 : 26}px/40px ${NUMF}`; chipPips.textContent = ''; chipAmmo.textContent = `${p.ammoIcon}×${p.ammo}`; chipBest.textContent = p.best > 0 ? '🏆' + p.best : '🏆–';
     const sm = p.total > 8 ? 13 : 20; for (let i = 0; i < p.total; i++) chipPips.append(mk('span', `width:${sm}px;height:${sm}px;border-radius:50%;background:${i < p.n ? '#ffd23f' : '#3a3550'};border:2px solid ${i < p.n ? '#fff' : '#5a5478'};box-shadow:0 1px 3px rgba(0,0,0,.4)`));
   }
+  const prog = () => { const p = G.game.prog(); return { n: p.n, total: p.total, lv: G.level, ammo: p.ammo, best: getBest(G.id), ammoIcon: p.ammoIcon || ICONS[G.id] }; };
   let actBtn = null, lay = null;
   function makeBtn(icon, hold) {
     const b = mk('button', 'position:absolute;right:196px;bottom:196px;width:112px;height:112px;border-radius:50%;border:5px solid #e0a41a;padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(#2b2745,#0f0e1a);box-shadow:0 8px 0 #6b4a0e,0 12px 20px rgba(0,0,0,.35),0 0 16px rgba(255,200,60,.4);-webkit-tap-highlight-color:transparent', `<span style="font-size:70px;line-height:1;pointer-events:none">${icon}</span>`);
@@ -94,14 +113,27 @@ export function createFair({ scene, world, camera, player, host, life, save, sfx
   // ---- juego en marcha ----
   const ctx = {
     F, group, player, camera, world, sfx, parts, easy, host, v3, mk, screenOf, puff, burst, eyeY, sprite, dropSprite, glowTex, glow,
-    win(coins) {
-      if (!G || G.done) return; G.done = true; doneLinger = 0; life.give(coins, 1); life.celebrate(coins, 1); life.tally?.('fairWins'); G.coins = coins; if (actBtn) actBtn.style.opacity = .4;
+    level: 1, help: false,
+    roundWon() { // se llegó a la meta: sube de nivel, monedas (+⭐ si es récord) y la misma caseta sigue sola en el nivel nuevo
+      if (!G || G.done) return; G.done = true; G.rest = REST; G.fails = 0; G.help = false;
+      const lv = G.level, record = lv > getBest(G.id), coins = 6 + 2 * lv; if (record) setBest(G.id, lv);
+      life.give(coins, record ? 1 : 0); life.celebrate(coins, record ? 1 : 0); life.tally?.('fairWins'); G.coins += coins;
+      G.level = Math.min(MAXLV, lv + 1); setLv(G.id, G.level); lvlPop(record ? '🏆' : '⬆️', G.level);
+      if (record) { sfx('fanfare'); c_puffFront('🏆'); } if (actBtn) actBtn.style.opacity = .4;
+    },
+    roundLost(hits = 0) { // se acabaron los intentos: consuelo pequeño (nunca se resta); 3 seguidas = baja 1 nivel y ayuda
+      if (!G || G.done) return; G.done = true; G.rest = REST; const cons = Math.floor(hits / 3); if (cons > 0) { life.give(cons, 0); G.coins += cons; }
+      sfx('try'); G.fails++;
+      if (G.fails >= 3) { G.fails = 0; G.help = true; if (G.level > 1) { G.level--; setLv(G.id, G.level); } lvlPop('⬇️', G.level); sfx('star'); }
+      if (actBtn) actBtn.style.opacity = .4;
     },
   };
+  function c_puffFront(icon) { const y = player.yaw || 0; puff(player.x - Math.sin(y) * 3, eyeY() + .6, player.z - Math.cos(y) * 3, icon); }
   function start(i) {
     if (G || dead || i < 0 || i >= F.stalls.length) return false; const st = F.stalls[i];
     if (events?.active) events.stop(true); life.blocked = true; life.hideArrow = true; guide?.hide?.();
-    const game = MAKERS[st.id](ctx); G = { id: st.id, icon: st.icon, i, game, done: false, coins: 0, t: 0 };
+    const lv = easy ? Math.min(3, getLv(st.id)) : getLv(st.id); ctx.level = lv; ctx.help = false;
+    G = { id: st.id, icon: st.icon, i, game: null, done: false, coins: 0, t: 0, level: lv, help: false, fails: 0, rest: 0 }; G.game = MAKERS[st.id](ctx);
     armed[i] = false; dwell = 0; chipKey = ''; bub.style.display = 'none'; shownI = -1;
     chip.style.display = 'flex'; exitB.style.display = 'flex'; actBtn = makeBtn(st.icon, st.id === 'tiro'); sfx('event');
     if (!getRide?.()) { // vista en primera persona (sin el muñeco delante ni los mostradores tapando); al acabar vuelve la vista de antes
@@ -109,10 +141,14 @@ export function createFair({ scene, world, camera, player, host, life, save, sfx
       player.yaw = 0; player.pitch = st.id === 'pesca' ? -.2 : st.id === 'bolos' ? -.1 : -.03; // mira al fondo de la caseta
     }
     guide?.first('fair:' + st.id, 'tu-puedes', [st.icon, '👆']);
-    paintChip(game.prog()); return true;
+    paintChip(prog()); return true;
+  }
+  function restart() { // misma caseta, ronda nueva (con el nivel y la ayuda que toquen)
+    try { G.game.cleanup(); } catch { /* sin errores al reiniciar */ } ctx.level = G.level; ctx.help = G.help; G.game = MAKERS[G.id](ctx); G.done = false; G.rest = 0;
+    if (actBtn) actBtn.style.opacity = 1; chipKey = ''; paintChip(prog()); sfx('event');
   }
   function end(quiet = true) {
-    if (!G) return; try { G.game.cleanup(); } catch { /* sin errores al salir */ } G = null; chip.style.display = 'none'; exitB.style.display = 'none';
+    if (!G) return; try { G.game.cleanup(); } catch { /* sin errores al salir */ } G = null; chip.style.display = 'none'; exitB.style.display = 'none'; lvPop?.remove(); lvPop = null;
     if (actBtn) { actBtn.remove(); actBtn = null; window.removeEventListener('resize', lay); } life.blocked = false; life.hideArrow = false; life.quietT = 0; if (prevView && view) { const v = prevView; prevView = null; view.set(v); } if (!quiet) sfx('tap');
   }
 
@@ -126,8 +162,8 @@ export function createFair({ scene, world, camera, player, host, life, save, sfx
     if (G) {
       G.t += dt; const st = F.stalls[G.i];
       if (Math.hypot(player.x - st.x, player.z - st.z) > WALK_AWAY) { end(true); return; }
-      life.blocked = true; G.game.update(dt, time); paintChip(G.game.prog());
-      if (G.done) { doneLinger += dt; if (doneLinger > 3.4) end(false); }
+      life.blocked = true; G.game.update(dt, time); paintChip(prog());
+      if (G.done) { G.rest -= dt; if (G.rest <= 0) restart(); }
       return;
     }
     // sin juego: ¿hay una marca cerca?
@@ -142,13 +178,15 @@ export function createFair({ scene, world, camera, player, host, life, save, sfx
 
   const dbg = {
     stalls: F.stalls, group, ctx,
-    get state() { return { active: G ? { id: G.id, i: G.i, done: G.done, coins: G.coins, ...G.game.prog() } : null, shown: shownI, wins: save.get().life?.fairWins || 0, armed: [...armed] }; },
+    get state() { return { active: G ? { id: G.id, i: G.i, done: G.done, coins: G.coins, level: G.level, help: G.help, fails: G.fails, ...G.game.prog() } : null, lv: { tiro: getLv('tiro'), bolos: getLv('bolos'), pesca: getLv('pesca') }, best: { tiro: getBest('tiro'), bolos: getBest('bolos'), pesca: getBest('pesca') }, shown: shownI, wins: save.get().life?.fairWins || 0, armed: [...armed] }; },
     get game() { return G ? G.game.debug : null; },
     get bubble() { return bub; }, get actBtn() { return actBtn; }, exitBtn: exitB,
     teleport(i, dz = 0) { const st = F.stalls[i]; tp?.(st.x, st.z + dz, 0); },
     start, stop: () => end(true), tapBubble: () => bub.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })),
     hit() { return G ? (G.game.debug.hit ? G.game.debug.hit() : G.game.debug.grab ? G.game.debug.grab() : G.game.debug.throwBall()) : null; },
-    autoComplete() { if (G) G.game.debug.autoComplete(); },
+    get level() { return G ? G.level : null; }, setLevel(id, lv) { setLv(id, lv); if (G && G.id === id) { G.level = clampLv(lv); restart(); } },
+    autoComplete() { if (G && !G.done) G.game.debug.autoComplete(); }, loseRound() { if (G && !G.done) G.game.debug.loseRound(); },
+    skipRest() { if (G?.done) { G.rest = 0; restart(); } },
   };
   return {
     update, start, stop: end, debug: dbg,

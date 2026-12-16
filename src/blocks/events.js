@@ -53,7 +53,7 @@ const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(1, 12
 const HALF = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
 const MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-export function createEvents({ scene, world, camera, player, host, life, sfx, parts, nudge, getRide, digger = null, easy = false }) {
+export function createEvents({ scene, world, camera, player, host, life, save = null, sfx, parts, nudge, getRide, digger = null, easy = false }) {
   let dead = false, E = null, nextT = rnd(150, 210), lastId = null, time0 = 0, blinkT = 0;
   const anims = new Set(), nodes = [], D = new THREE.Object3D(), v3 = new THREE.Vector3();
   const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
@@ -440,7 +440,8 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
 
   // ---- 🦠 ¡Defiende la ciudad! (V-4): virus graciosos que botan por las calles + cañón de pelotas ----
   BUILD.virus = () => {
-    const N = irnd(12, 16), BALLS = 20, STAINS = 40, GRID = [4, 52, 100, 148, 196];
+    const vd = Math.min(5, Math.max(0, Math.floor(Number(save?.get?.().life?.virusWins)) || 0)); // cada victoria sube un escalón de dificultad (máx. 5)
+    const N = irnd(14, 18) + 2 * vd, BALLS = 20, STAINS = 40, GRID = [4, 52, 100, 148, 196];
     const VCOL = [0x9be12e, 0xa56cf0, 0xff6fb5];
     // cuerpo (se tiñe con el color de la instancia): bola + pinchitos de gominola
     const bp = [part(SPH, 0, 1, 0, 0xffffff, { sx: 1, sy: .96, sz: 1 })], DIRS = [];
@@ -476,7 +477,7 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
     const nodes = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (i === 0 || i === 4 || j === 0 || j === 4) nodes.push([i, j]);
     const far = nodes.filter(([i, j]) => { const d = Math.hypot(GRID[i] - player.x, GRID[j] - player.z); return d > 30 && d < 150; });
     const [si, sj] = pick(far.length ? far : nodes), SPAWN = { x: GRID[si], z: GRID[sj] };
-    const speed = easy ? 1.5 : 2.4, hitR = easy ? 2.5 : 1.8, cone = easy ? .5 : .78, homeK = easy ? 6 : 3.4;
+    const speed = easy ? 1.6 : 2.8 + .25 * vd, hitR = easy ? 2.3 : Math.max(1.1, 1.5 - .07 * vd), cone = easy ? .55 : Math.min(.93, .84 + .02 * vd), homeK = easy ? 5 : Math.max(.8, 2.2 - .25 * vd), spawnEvery = easy ? 3.5 : Math.max(1.2, 2.2 - .2 * vd);
     const vs = Array.from({ length: N }, (_, k) => ({ k, st: 'wait', x: SPAWN.x, z: SPAWN.z, i: si, j: sj, pi: -1, pj: -1, ti: si, tj: sj, ph: rnd(0, 6.28), lane: (k % 2 ? 1 : -1) * rnd(.8, 1.8), kx: 0, kz: 0, cool: 0, t: 0, yaw: 0, sc: 0, col: VCOL[k % 3], stT: rnd(1, 2.5), hy: 0 }));
     const stains = Array.from({ length: STAINS }, () => ({ owner: -1 })); let stainI = 0;
     const balls = Array.from({ length: BALLS }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, tg: null })); let ballI = 0;
@@ -507,7 +508,7 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
       for (let i = 0; i < STAINS; i++) if (stains[i].owner === v.k) { stains[i].owner = -1; hide(stain, i); } stain.instanceMatrix.needsUpdate = true;
       sfx('pop'); sfx('giggle'); say('', { key: 'virus', gap: 2500, line: ['virus', Math.random() < .5 ? 'pillado' : 'risa'] }); burst(v.x, GY1 + 1.6, v.z, v.col); burst(v.x, GY1 + 2.4, v.z, 0xffe14d);
       puff(v.x, GY1 + 2 + v.hy, v.z, ['#ff5a5a', '#ffd23f', '#4cc65a', '#3d8bff', '#ff7fb5', '#9a5cf0', '#fff'], '🪙⭐'); life.give(1);
-      if (ev.n >= ev.total) { ev.done = true; life.give(12, 2); life.celebrate(12, 2); life.tally?.('virusWins'); }
+      if (ev.n >= ev.total) { ev.done = true; life.give(12 + 3 * vd, 2); life.celebrate(12 + 3 * vd, 2); life.tally?.('virusWins'); }
     }
     // botón del cañón: grande, a la izquierda de "poner"; mantener = ráfaga suave
     const btn = mk('button', 'position:absolute;right:196px;bottom:196px;width:124px;height:124px;border-radius:50%;border:5px solid rgba(255,255,255,.92);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(#ffd0d0,#ff7d7d);box-shadow:0 8px 0 #c94a4a,0 12px 20px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent', '<span style="font-size:76px;line-height:1;pointer-events:none">🎯</span>');
@@ -527,7 +528,7 @@ export function createEvents({ scene, world, camera, player, host, life, sfx, pa
     Object.assign(ev, {
       update(dt, time) {
         // aparición escalonada por el borde
-        if (ev.spawned < N && !ev.byeing) { ev.spT -= dt; if (ev.spT <= 0) { ev.spT = easy ? 4 : 3; const v = vs[ev.spawned++]; v.st = 'alive'; v.x = SPAWN.x; v.z = SPAWN.z; [v.ti, v.tj] = nextNode(v); sfx('boing'); } }
+        if (ev.spawned < N && !ev.byeing) { ev.spT -= dt; if (ev.spT <= 0) { ev.spT = spawnEvery; const v = vs[ev.spawned++]; v.st = 'alive'; v.x = SPAWN.x; v.z = SPAWN.z; [v.ti, v.tj] = nextNode(v); sfx('boing'); } }
         ev.cd -= dt; if (ev.firing && ev.cd <= 0) { fire(null); ev.cd = .26; }
         for (const v of vs) {
           if (v.st === 'wait' || v.st === 'gone') continue;

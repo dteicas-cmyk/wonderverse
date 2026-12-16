@@ -317,7 +317,7 @@ export function mount(root, params = {}) {
       hide() { if (riding && cur === diggerO) dismountV(); diggerO.hidden = true; diggerO.v.root.visible = false; diggerO.shown = false; diggerO.btn.style.display = 'none'; },
       mount() { mountV(diggerO); },
     } : null;
-    const events = life ? createEvents({ scene, world, camera, player, host, life, sfx, parts, nudge, easy, digger: diggerApi, getRide: () => (riding ? cur?.id : null) }) : null;
+    const events = life ? createEvents({ scene, world, camera, player, host, life, save, sfx, parts, nudge, easy, digger: diggerApi, getRide: () => (riding ? cur?.id : null) }) : null;
     // Estrellas escondidas (V-6): 20 por la ciudad; solo cuentan, no salen en el mapa.
     let guide = null, secrets = null, album = null, prizes = null, explore = null; // prizes: bloques nuevos de regalo por cada coleccionable (blocks/prizes.js)
      // la guía (Menta), los secretos (patitos, pegatinas, huevos, tesoros) y el álbum: se crean más abajo, pero las estrellas ya los llaman
