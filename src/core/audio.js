@@ -7,13 +7,21 @@ let voice = null;
 export function getCtx() { return ctx; }
 export function unlock() {
   // Safari solo permite sonido tras un toque del niño.
-  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+  // "playback": que suene aunque el iPad esté en modo silencio (como un vídeo). Safari 17+; en otros no hace nada.
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch {}
+  if (!ctx || ctx.state === 'closed') { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
   try { ctx?.resume?.()?.catch?.(() => {}); } catch {}
+  try { // un sonido vacío dentro del toque: el truco clásico para "despertar" el audio en iOS
+    const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource();
+    s.buffer = b; s.connect(ctx.destination); s.start(0);
+  } catch {}
   pickVoice();
 }
 // Cada toque despierta el audio si está dormido (iOS lo suspende hasta un gesto y lo "interrumpe" al volver de segundo plano).
+// En iPad el dedo solo cuenta como "permiso de sonido" al levantarlo (pointerup/touchend/click), no al apoyarlo.
 if (typeof document !== 'undefined') {
-  document.addEventListener('pointerdown', () => { if (!ctx || ctx.state !== 'running') unlock(); }, { capture: true, passive: true });
+  const wake = () => { if (!ctx || ctx.state !== 'running') unlock(); };
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, wake, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { try { speechSynthesis.cancel(); } catch {} } });
 }
 

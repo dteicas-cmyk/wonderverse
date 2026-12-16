@@ -3,6 +3,11 @@
 - Ahora: candado 🔒 a padres; con límite se ve 😴🌙; sin límite, ▶️ vuelve a empezar.
 - Padres: límites 90, 120 y "Sin límite", botón "➕ 30 min más hoy"; "Volver al juego" vuelve a la pantalla inicial.
 
+## 2026-12-16 · Arreglo: voces que no se oían en el iPad (wv-c.30)
+- Diego: "no se oyen voces". En el navegador de pruebas sonaban bien (clip hola-isla de 2,8 s), así que el fallo es propio del iPad.
+- Causas probables y arreglos en src/core/audio.js: (1) en iPad el sonido del juego (Web Audio) se calla con el modo silencio; ahora se pide navigator.audioSession.type = 'playback' (Safari 17+), como un vídeo. (2) El audio solo se despertaba en pointerdown, que en iPad con el dedo no cuenta como permiso; ahora también pointerup/touchend/click/keydown, y con un sonido vacío dentro del toque. (3) voices.js reanuda el audio antes de cada frase si está dormido.
+- Probado en 1180x820 táctil: suena al empezar, y tras dormir el audio un toque lo despierta; sin errores. Sin probar en iPad real.
+
 ## Próxima tarea
 **2026-12-16 noche: V-9 parte 1 hecha (wv-c.29): feria con 🎯 tiro al blanco, 🎳 bolos y 🎣 pesca. Siguiente: V-9 parte 2 (globos desde la barca y atrapa estrellas en helicóptero, como juegos de la feria con el mismo patrón de fair.js/fairgames.js; afinar bolos que casi siempre hacen pleno). Después V-10.**
 Pendiente de V-9 (1): sin probar en iPad real ni medir fps con la feria a la vista; bolos casi siempre pleno; el aro de mira de la pesca es grande (~300 px); el mostrador de 2 bloques tapa la parte baja de pistas y estanque; dianas a veces solapadas en el mismo raíl; fairWins no sale en álbum ni rangos. Pistas V-9: city.js FAIR (manzana (3,0) x 153..191 z 9..47, antes casas; casetas en (160.5|172.5|184.5, 35.5); puertas sur y oeste; cartel 'fair' en (144,64)); src/blocks/fair.js (burbuja ▶️ o 2,5 s parado, primera persona durante el juego, ❌ o alejarse >8,5 sale; busy a life/builds/events; premio life.give + celebrate + life.fairWins); src/blocks/fairgames.js (los 3 juegos; ayuda tras 3 fallos). Debug: __wvDebug.fair (state, game.autoComplete/hit/aimAt, teleport(i,dz), start(i), stop(), tapBubble()).
