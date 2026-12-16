@@ -20,7 +20,7 @@ export const NEIGHBORS = [
   { id: 'n5', face: '🧔', look: { shirt: 5, hat: 2, hairC: 0xd9822b, skinC: 0xd9a273, pants: 0x4a6b3a }, home: [100, 76] },
 ];
 // Sitios fijos (en la calle o acera delante): meta de los repartos.
-export const PLACES = { fire: { x: 122, z: 42, icon: '🚒' }, shop: { x: 70, z: 43, icon: '🏪' }, park: { x: 77, z: 84, icon: '🌳' } };
+export const PLACES = { fire: { x: 122, z: 42, icon: '🚒' }, shop: { x: 70, z: 43, icon: '🏪' }, park: { x: 77, z: 84, icon: '🌳' }, hospital: { x: 28, z: 90, icon: '🏥' } }; // hospital (V-10): manzana (0,1), delante de la puerta
 // Puntos del parque que seguro son camino (sin árboles): basura que recoger.
 const PARK_PATH = [[77, 60], [77, 66], [77, 88], [77, 94], [60, 77], [66, 77], [88, 77], [94, 77], [80, 80], [72, 72], [80, 72], [72, 80]];
 // Misiones. ask = lo que dice el bocadillo; coins = [mín, máx]; star = probabilidad de estrella.
@@ -31,7 +31,7 @@ export const MISSIONS = [
   { id: 'pizza', kind: 'deliver', item: '🍕', to: 'npc', ask: ['🍕', '➡️', '🏠'], coins: [6, 10], star: .2 },
   { id: 'carta', kind: 'deliver', item: '✉️', to: 'npc', ask: ['✉️', '➡️', '🏠'], coins: [5, 9], star: .2 },
   { id: 'regalo', kind: 'deliver', item: '🎁', to: 'npc', ask: ['🎁', '➡️', '🎂'], coins: [8, 12], star: .3 },
-  { id: 'medicina', kind: 'deliver', item: '💊', to: ['fire', 'shop'], ask: ['💊', '➡️', '🏥'], coins: [7, 11], star: .25 },
+  { id: 'medicina', kind: 'deliver', item: '💊', to: ['hospital', 'hospital', 'fire', 'shop'], ask: ['💊', '➡️', '🏥'], coins: [7, 11], star: .25 },
   { id: 'helado', kind: 'deliver', item: '🍦', to: 'park', ask: ['🍦', '➡️', '🌳'], coins: [6, 10], star: .2 },
   { id: 'gatito', kind: 'find', thing: '🐱', ask: ['🐱', '❓'], sound: 'meow', coins: [9, 14], star: .35 },
   { id: 'gatito-tejado', kind: 'find', roof: true, thing: '🐱', ask: ['🐱', '⬆️', '🏠', '🚁'], sound: 'meow', coins: [12, 18], star: 1 },

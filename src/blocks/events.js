@@ -9,16 +9,20 @@ import * as THREE from '../vendor/three/three.module.js';
 import { B, H, CS, CH, ckey } from './world.js';
 import { edgeArrow } from '../core/ui.js';
 import { say } from '../core/audio.js';
+import { part, merge, BOX, SPH, CYL, CONE, HALF, MAT } from './vox.js';
+import { createZoneEvents, ZONE_DEFS, zoneAt } from './zoneevents.js';
 
 const GY1 = 25;
+// zone = dónde pasa (any = en cualquier sitio) · rar = rareza: c común 60 % · u poco común 30 % · r raro 10 % (V-10). Los eventos nuevos por zonas están en zoneevents.js (ZONE_DEFS).
 export const EVENTS = [
-  { id: 'globos', icon: '🎈', color: '#ff5a5a' },
-  { id: 'patitos', icon: '🐥', color: '#ffc61a' },
-  { id: 'regalos', icon: '🎁', color: '#9a5cf0' },
-  { id: 'helados', icon: '🍦', color: '#ff8fb8' },
-  { id: 'abuelito', icon: '👓', color: '#6a9bd8' },
-  { id: 'virus', icon: '🦠', color: '#7ad04a' },
-  { id: 'camion', icon: '🚛', color: '#ffc61a' },
+  { id: 'globos', icon: '🎈', color: '#ff5a5a', zone: 'any', rar: 'c' },
+  { id: 'patitos', icon: '🐥', color: '#ffc61a', zone: 'parque', rar: 'c' },
+  { id: 'regalos', icon: '🎁', color: '#9a5cf0', zone: 'any', rar: 'c' },
+  { id: 'helados', icon: '🍦', color: '#ff8fb8', zone: 'barrio', rar: 'c' },
+  { id: 'abuelito', icon: '👓', color: '#6a9bd8', zone: 'barrio', rar: 'u' },
+  { id: 'virus', icon: '🦠', color: '#7ad04a', zone: 'any', rar: 'u' },
+  { id: 'camion', icon: '🚛', color: '#ffc61a', zone: 'any', rar: 'u' },
+  ...ZONE_DEFS,
 ];
 const FOUNTAIN = { x: 124.5, z: 76.5, r: 9, orbit: 2.3, y: 25.15, icon: '⛲' }; // fuente de la plaza (agua en y 24)
 const LAKE_ZONE = { x: 196, z: -29, r: 8, orbit: 3, y: GY1 + .1, icon: '🏞️' };  // orilla del lago, al final de la carretera
@@ -30,30 +34,8 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const streetPt = () => { const i = irnd(0, 4), t = rnd(14, 186); return Math.random() < .5 ? [4 + 48 * i + rnd(-2, 2), t] : [t, 4 + 48 * i + rnd(-2, 2)]; };
 const FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
 
-// ---- geometría con color y sombreado "cocinado" en los vértices (sin luces; una sola malla por modelo) ----
-const LIGHT = new THREE.Vector3(.4, .8, .45).normalize();
-function part(geo, x, y, z, color, { sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0 } = {}) {
-  const g = geo.clone(); g.scale(sx, sy, sz);
-  if (rx || ry || rz) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)));
-  g.translate(x, y, z); g.deleteAttribute('uv');
-  const c = new THREE.Color(color), n = g.attributes.normal, col = new Float32Array(n.count * 3);
-  for (let i = 0; i < n.count; i++) { const k = .68 + .32 * Math.max(0, n.getX(i) * LIGHT.x + n.getY(i) * LIGHT.y + n.getZ(i) * LIGHT.z); col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k; }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('normal'); return g;
-}
-function merge(list) {
-  const pos = [], col = [], idx = []; let off = 0;
-  for (const g of list) {
-    pos.push(...g.attributes.position.array); col.push(...g.attributes.color.array);
-    if (g.index) for (const i of g.index.array) idx.push(i + off); else for (let i = 0; i < g.attributes.position.count; i++) idx.push(i + off);
-    off += g.attributes.position.count; g.dispose();
-  }
-  const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); m.setIndex(idx); return m;
-}
-const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(1, 12, 9), CYL = new THREE.CylinderGeometry(1, 1, 1, 12), CONE = new THREE.ConeGeometry(1, 1, 12);
-const HALF = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-const MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-export function createEvents({ scene, world, camera, player, host, life, save = null, sfx, parts, nudge, getRide, digger = null, easy = false }) {
+export function createEvents({ scene, world, camera, player, host, life, save = null, sfx, parts, nudge, getRide, digger = null, easy = false, farm = null, tp = null, prize = null, boat = null }) {
   let dead = false, E = null, nextT = rnd(150, 210), lastId = null, time0 = 0, blinkT = 0;
   const anims = new Set(), nodes = [], D = new THREE.Object3D(), v3 = new THREE.Vector3();
   const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
@@ -88,6 +70,7 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
     const s = new THREE.Sprite(m); s.scale.set(scale * emojiTex(e).image.width / 128, scale, 1); s.renderOrder = depthTest ? 4 : 6; s.frustumCulled = false; scene.add(s); sprites.add(s); return s;
   }
   const dropSprite = s => { scene.remove(s); sprites.delete(s); };
+  function retex(s, e, scale) { const k = e + 'T'; let m = spriteMats.get(k); if (!m) { m = new THREE.SpriteMaterial({ map: emojiTex(e), transparent: true, fog: false, depthTest: false, depthWrite: false }); spriteMats.set(k, m); } s.material = m; s.scale.set(scale * emojiTex(e).image.width / 128, scale, 1); } // cambia el dibujo de un sprite (siempre visible)
 
   // ---- anillos y columnas de luz instanciados (1 + 1 llamadas de dibujo para todos) ----
   const ringG = new THREE.RingGeometry(1.6, 2.5, 36); ringG.rotateX(-Math.PI / 2);
@@ -133,15 +116,15 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
   const COLS = ['#ff5a5a', '#ffd23f', '#4cc65a', '#3d8bff', '#ff7fb5', '#9a5cf0'];
 
   // ---- pantalla: aviso grande que bota, icono + puntitos de progreso, flecha ----
-  const chip = mk('div', 'position:absolute;top:120px;right:16px;z-index:7;display:none;align-items:center;gap:10px;padding:4px 18px 4px 8px;border-radius:50px;background:rgba(255,255,255,.92);border:4px solid #fff;box-shadow:0 0 0 3px #e3c996,0 6px 12px rgba(0,0,0,.25);pointer-events:none');
-  const chipIcon = mk('div', 'font-size:44px;line-height:1'), chipPips = mk('div', 'display:flex;gap:5px;flex-wrap:wrap;max-width:150px;align-items:center'), chipExtra = mk('div', 'font-size:30px;line-height:1');
+  const chip = mk('div', 'position:absolute;top:120px;right:16px;z-index:7;display:none;align-items:center;gap:10px;padding:4px 18px 4px 8px;border-radius:50px;background:linear-gradient(#1c1f33,#0d0e1a);border:2px solid #d9b45a;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 16px rgba(255,205,100,.35),0 6px 12px rgba(0,0,0,.4);pointer-events:none');
+  const chipIcon = mk('div', 'font-size:44px;line-height:1'), chipPips = mk('div', 'display:flex;gap:5px;flex-wrap:wrap;max-width:150px;align-items:center'), chipExtra = mk('div', 'font-size:30px;line-height:1;color:#ffe9a8;font-weight:700;font-family:ui-rounded,system-ui,sans-serif');
   chip.append(chipIcon, chipPips, chipExtra); chip.setAttribute('aria-hidden', 'true'); host.append(chip); nodes.push(chip);
   let chipKey = '';
   function paintChip(def, n, total, extra) {
     const k = `${def.id}|${n}|${total}|${extra}`; if (k === chipKey) return; chipKey = k;
     chipIcon.textContent = def.icon; chipPips.textContent = ''; chipExtra.textContent = extra || '';
     const sm = total > 8 ? 13 : 18;
-    for (let i = 0; i < total; i++) chipPips.append(mk('span', `width:${sm}px;height:${sm}px;border-radius:50%;background:${i < n ? def.color : '#e8e2d2'};border:2px solid ${i < n ? '#fff' : '#cfc7b0'};box-shadow:0 1px 3px rgba(0,0,0,.3)`));
+    for (let i = 0; i < total; i++) chipPips.append(mk('span', `width:${sm}px;height:${sm}px;border-radius:50%;background:${i < n ? def.color : '#2b2e45'};border:2px solid ${i < n ? '#fff6d8' : '#565b7a'};box-shadow:${i < n ? `0 0 7px ${def.color}` : 'none'}`));
   }
   const arrow = edgeArrow(host, { icon: '🎈' }); nodes.push(arrow.el);
   const arrowIcon = arrow.el.querySelector('.wv-edge-i'); let arrowE = '';
@@ -151,7 +134,7 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
     v3.set(t.x, t.y ?? GY1 + 3, t.z).project(camera); arrow.update(v3.x, v3.y, v3.z > 1);
   }
   function banner(def) {
-    const b = mk('div', `position:absolute;left:50%;top:104px;width:190px;height:190px;margin-left:-95px;border-radius:50%;background:#fff;border:9px solid ${def.color};box-shadow:0 10px 0 rgba(0,0,0,.18),0 18px 30px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:118px;line-height:1;z-index:8;pointer-events:none`, def.icon); host.append(b);
+    const b = mk('div', `position:absolute;left:50%;top:104px;width:190px;height:190px;margin-left:-95px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2a2e4c,#0e0f1a);border:7px solid ${def.color};box-shadow:0 0 0 4px #d9b45a,0 0 34px ${def.color},0 18px 30px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:118px;line-height:1;z-index:8;pointer-events:none`, def.icon); host.append(b);
     const up = (o, y, s, op) => ({ transform: `translateY(${y}px) scale(${s})`, opacity: op, offset: o });
     anim(b, [up(0, -30, 0, 0), up(.08, 0, 1.25, 1), up(.14, 0, 1, 1), up(.25, -26, 1, 1), up(.36, 0, 1, 1), up(.47, -26, 1, 1), up(.58, 0, 1, 1), up(.69, -26, 1, 1), up(.8, 0, 1, 1), up(1, -70, .2, 0)], { duration: 4600 }).finished.then(() => b.remove(), () => b.remove());
   }
@@ -712,6 +695,10 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
     return ev;
   };
 
+  // ---- V-10: eventos por zonas (zoneevents.js) ----
+  const ZE = createZoneEvents({ scene, world, camera, player, host, life, save, sfx, say, mk, anim, puff, burst, sprite, dropSprite, retex, beaconSet, instanced, put, hide, dropIM, surfY, riding, screenOf, rnd, irnd, pick, COLS, GY1, easy, getRide, farm, tp, prize, boat });
+  Object.assign(BUILD, ZE.BUILD);
+
   // ======================================================================== planificador ========================================================================
   function start(id) {
     if (E || dead) return false; const def = EVENTS.find(e => e.id === id); if (!def) return false;
@@ -720,6 +707,12 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
   }
   function stop(quiet = true) {
     if (!E) return; E.ev.cleanup(); E = null; chip.style.display = 'none'; arrow.hide(); life.hideArrow = false; nextT = rnd(180, 300); life.quietT = 0; if (!quiet) sfx('tap');
+  }
+  // Elige el siguiente: primero la rareza (60/30/10), luego entre los de esa rareza pesa más la zona donde está Ian (x6; 'any' x2; el resto x1).
+  function pickEvent(zone = zoneAt(player.x, player.z), r = Math.random()) {
+    const rar = r < .6 ? 'c' : r < .9 ? 'u' : 'r'; let pool = EVENTS.filter(e => e.id !== lastId && e.rar === rar); if (!pool.length) pool = EVENTS.filter(e => e.id !== lastId);
+    const w = e => (e.zone === zone ? 6 : e.zone === 'any' ? 2 : 1); let t = Math.random() * pool.reduce((a, e) => a + w(e), 0);
+    for (const e of pool) { t -= w(e); if (t <= 0) return e; } return pool[0];
   }
   function update(dt, time, busy) {
     time0 = time; if (busy || dead) return;
@@ -734,18 +727,18 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
     nextT -= tdt;
     if (nextT <= 0 || (life.quietT >= 240 && !life.busy)) {
       if (life.busy) { nextT = 20; return; } // con una misión en marcha, se espera
-      start(pick(EVENTS.filter(e => e.id !== lastId)).id);
+      start(pickEvent().id);
     }
   }
   const api = {
-    update, start, stop, EVENTS,
+    update, start, stop, EVENTS, pickEvent, zoneAt: () => zoneAt(player.x, player.z),
     marks: () => (E ? E.ev.marks() : []),
     get active() { return !!E; },
     get state() { return E ? { id: E.def.id, t: +E.t.toFixed(1), dur: +E.dur.toFixed(0), n: E.ev.prog().n, total: E.ev.prog().total, done: E.ev.done, carry: E.ev.carry } : null; },
     get ev() { return E?.ev || null; },
     get nextT() { return nextT; }, set nextT(v) { nextT = v; },
     dispose() {
-      dead = true; if (E) { E.ev.cleanup(); E = null; } anims.forEach(a => a.cancel()); nodes.forEach(n => n.remove()); arrow.remove();
+      dead = true; ZE.dispose(); if (E) { E.ev.cleanup(); E = null; } anims.forEach(a => a.cancel()); nodes.forEach(n => n.remove()); arrow.remove();
       for (const s of [...sprites]) dropSprite(s); for (const m of spriteMats.values()) m.dispose(); for (const t of texCache.values()) t.dispose();
       ringG.dispose(); colG.dispose(); ringM.dispose(); colM.dispose(); life.hideArrow = false;
     },

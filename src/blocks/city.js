@@ -41,7 +41,7 @@ const SNOW_Y = 46;
 const ROAD_E = { z: 148, x1: 262 };                                        // carretera de asfalto: la calle z 144..152 sigue al este hasta el cruce de las montañas
 // Caminos de tierra de 5 de ancho: el zigzag al mirador (sube) y el del túnel y el del lago (llanos). Cada punto [x, z].
 const ZIG = [[262, 148], [284, 150], [294, 172], [304, 132], [316, 162], [322, 150]];
-const TRACKS = [[[262, 148], [262, 106], [286, 100], [308, 93]], [[200, -26], [240, -24], [268, -12], [282, 6]]];
+const TRACKS = [[[220, 149], [220, 172]], [[262, 148], [262, 106], [286, 100], [308, 93]], [[200, -26], [240, -24], [268, -12], [282, 6]]];
 export const TUNNEL = { z: 92 };                                           // el túnel va de oeste a este por z 89..95 (la entrada oeste está tapada con piedra); x0/x1 se calculan al generar
 // V-8 Exploración: sitios por descubrir (ver blocks/explore.js). Todo se pinta con el generador (fuera de la ciudad, no toca estrellas ni secretos).
 export const EXPLORE = {
@@ -59,8 +59,19 @@ export const FAIR = {
   bolos: { cx: 172.5, zFoot: 31.1, zHead: 25, rowDz: .8, dx: .95, x0: 170, x1: 175 }, // pista de 5 de ancho y diez bolos en triángulo
   pesca: { cx: 184.5, cz: 26.5, r: 4.2, y: 25.8 },                           // estanque redondo con borde dorado
 };
+// V-10 Granja: prado del sureste, al sur de la carretera de las montañas (z 144..152). Valla x0..x1 / z0..z1, puerta al norte (x 218..222) con camino de tierra a la carretera.
+// Corral de los animales (pen), campos de cultivo al oeste, huerto de manzanos al este y el granero al fondo (puerta al norte). El terreno se aplana a la altura de la ciudad.
+export const FARM = {
+  x0: 206, z0: 166, x1: 234, z1: 196, x: 220, z: 181, gate: { x: 220, z: 166 },
+  pen: { x0: 217, z0: 170, x1: 226, z1: 182 }, field: { x0: 208, z0: 169, x1: 215, z1: 182 },
+  trees: [[229, 171], [232, 176], [229, 181], [232, 186]], barn: { x0: 208, z0: 185, x1: 221, z1: 194 }, silo: { x: 228, z: 191 }, farmer: { x: 218.5, z: 184.5 },
+};
+// V-10 Hospital: manzana (0,1) (antes casas), x 9..47 z 57..95. Fachada al sur con puerta en x 26..30 y cruz roja ➕. (x, z) = sitio delante de la puerta.
+export const HOSPITAL = { x: 28, z: 90, ox: 9, oz: 57 };
+// V-10 Isla del cielo: disco de hierba flotando a y=52 al norte de la ciudad (la alcanza el portal secreto del parque). (x, z) = centro, y = cara de arriba.
+export const SKY = { x: 60, z: -16, y: 52 };
 // Carteles (Noche A-3): [x, z, eje de la normal, icono]. Poste de troncos con un panel de bloques de 9x9 con un dibujo.
-export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 157, 'x', 'mount'], [256, 112, 'x', 'mount'], [188, -8, 'z', 'lake'], [-6, 92, 'x', 'tree'], [-6, 44, 'x', 'tree'], [-6, 140, 'x', 'tree'], [208, -33, 'z', 'mount'], [276, -3, 'x', 'lake'], [144, 64, 'z', 'fair']];
+export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 157, 'x', 'mount'], [256, 112, 'x', 'mount'], [188, -8, 'z', 'lake'], [-6, 92, 'x', 'tree'], [-6, 44, 'x', 'tree'], [-6, 140, 'x', 'tree'], [208, -33, 'z', 'mount'], [276, -3, 'x', 'lake'], [144, 64, 'z', 'fair'], [232, 158, 'z', 'farm']];
 // Camino de tierra de la colina (puntos de una poligonal) y cumbre
 const HILL = { x: 250, z: 56, r: 56, peak: 17 };
 // Rampas [x, z, dir, escalones, ancho] (ver ramp() dentro del generador): dos en la colina (al este) y una en el prado, al este de la ciudad.
@@ -165,6 +176,9 @@ export function createCityGen(seed = 2) {
       if (rd < 90) h = flat(h, fw(rd, 1, 6));
       if (dm < 12) h += (MIRADOR.y - h) * fw(dm, 7, 4);
     }
+    if (x > LAST && z > FARM.z0 - 14 && x < FARM.x1 + 14 && z < FARM.z1 + 14) { // V-10 granja: el prado se aplana a la altura de la ciudad
+      const fd = Math.hypot(Math.max(FARM.x0 - x, 0, x - FARM.x1), Math.max(FARM.z0 - z, 0, z - FARM.z1)); if (fd < 14) h = flat(h, fw(fd, 4, 9));
+    }
     let hillAdd = 0;
     if (hillT > 0) { hillAdd = HILL.peak * sm(hillT) + noise(x / 9, z / 9, s + 5) * 1.6 * hillT; h += hillAdd; }
     if (d > 0 && dd < 40 && (x < 4 || z < 4)) { // bosque del oeste, lago y río del norte
@@ -252,6 +266,8 @@ export function createCityGen(seed = 2) {
     if (pathD(x, z) < 6.5 || clearD(x, z) < 4 || roadD(x, z) < 6) return true;
     if (x > LAST && (trackD(x, z) < 7.5 || roadED(x, z) < 6 || Math.hypot(x - MIRADOR.x, z - MIRADOR.z) < 13)) return true;
     if (x > 300 && x < 350 && z > 84 && z < 100) return true; // el túnel y su entrada
+    if (x >= FARM.x0 - 4 && x <= FARM.x1 + 4 && z >= FARM.z0 - 4 && z <= FARM.z1 + 4) return true; // granja (V-10)
+    if (x >= SKY.x - 10 && x <= SKY.x + 10 && z >= SKY.z - 10 && z <= SKY.z + 10) return true;     // bajo la isla del cielo (V-10)
     if (x >= 272 && x <= 300 && z >= -4 && z <= 20) return true;   // cascada (V-8)
     if (x >= 330 && x <= 350 && z >= 68 && z <= 82) return true;  // entrada de la cueva (V-8)
     if (x >= 286 && x <= 324 && z >= 214 && z <= 238) return true; // esqueleto de dinosaurio (V-8)
@@ -464,6 +480,36 @@ export function createCityGen(seed = 2) {
     }
     for (const [lx, lz] of [[8, 33], [30, 33], [8, 36], [30, 36], [4, 28], [34, 28]]) { bb(lx, 25, lz, lx, 29, lz, B.OBSIDIANA); pt(lx, 30, lz, B.NEON); pt(lx, 25, lz, B.ORO); } // farolas de neón
   }
+  function hospital(ox, oz) { // V-10 hospital: edificio blanco de dos plantas con torre central, cruz roja ➕ en la fachada sur (puerta en x 26..30), ambulancia y jardín
+    const bb = (a, y0, c, b, y1, d, id) => box(ox + a, y0, oz + c, ox + b, y1, oz + d, id), pt = (lx, y, lz, id) => put(ox + lx, y, oz + lz, id);
+    bb(2, GY, 28, 36, GY, 38, B.ACERA); bb(17, GY, 28, 21, GY, 38, B.BALDOSA); bb(24, GY, 29, 35, GY, 38, B.ASFALTO); for (let lz = 30; lz <= 38; lz += 4) bb(25, GY, lz, 34, GY, lz, B.LINEA); // explanada, camino y aparcamiento
+    bb(5, GY, 12, 33, GY, 27, B.BALDOSA);                                              // suelo interior
+    const wall = (a, c, b, d, y0, y1) => bb(a, y0, c, b, y1, d, B.LANA_BLANCA);
+    wall(5, 12, 33, 12, 25, 32); wall(5, 27, 33, 27, 25, 32); wall(5, 12, 5, 27, 25, 32); wall(33, 12, 33, 27, 25, 32);      // paredes
+    bb(5, 29, 12, 33, 29, 12, B.LANA_AZUL); bb(5, 29, 27, 33, 29, 27, B.LANA_AZUL); bb(5, 29, 12, 5, 29, 27, B.LANA_AZUL); bb(33, 29, 12, 33, 29, 27, B.LANA_AZUL); // cinta azul entre plantas
+    for (let lx = 7; lx <= 31; lx += 3) { if (lx >= 15 && lx <= 23) continue; bb(lx, 26, 27, lx + 1, 27, 27, B.GLASS); bb(lx, 31, 27, lx + 1, 32, 27, B.GLASS); bb(lx, 26, 12, lx + 1, 27, 12, B.GLASS); bb(lx, 31, 12, lx + 1, 32, 12, B.GLASS); } // ventanas
+    bb(5, 33, 12, 33, 33, 27, B.PIEDRA_LADRILLO); bb(6, 33, 13, 32, 33, 26, B.LANA_BLANCA);   // azotea con borde
+    bb(13, 25, 14, 25, 38, 27, B.LANA_BLANCA); bb(14, 25, 15, 24, 38, 26, AIR); bb(13, 29, 27, 25, 29, 27, B.LANA_AZUL); // torre central hueca
+    bb(14, 39, 14, 24, 39, 27, B.PIEDRA_LADRILLO); bb(15, 39, 15, 23, 39, 26, B.LANA_BLANCA);
+    bb(14, 25, 27, 24, 28, 27, B.LANA_BLANCA); bb(17, 25, 27, 21, 28, 27, AIR); bb(16, 29, 27, 22, 29, 27, B.LANA_AZUL); // puerta ancha de 5
+    bb(16, 25, 27, 16, 27, 27, B.GLASS); bb(22, 25, 27, 22, 27, 27, B.GLASS); bb(17, 28, 27, 21, 28, 27, B.GLASS);
+    for (let y = 26; y <= 27; y++) { bb(15, y, 27, 15, y, 27, B.GLASS); bb(23, y, 27, 23, y, 27, B.GLASS); }
+    // cruz roja ➕ grande en la torre (pegada a la fachada, con luces en las esquinas) y otra en la azotea
+    const cross = (cx, cy, r, z) => { for (let d = -r; d <= r; d++) for (let e = -1; e <= 1; e++) { bb(cx + d, cy + e, z, cx + d, cy + e, z, B.LANA_ROJA); bb(cx + e, cy + d, z, cx + e, cy + d, z, B.LANA_ROJA); } };
+    bb(15, 31, 28, 23, 37, 28, B.LANA_BLANCA); cross(19, 34, 3, 28); for (const [a, c] of [[15, 31], [23, 31], [15, 37], [23, 37]]) pt(a, c, 28, B.LIGHT);
+    for (let d = -2; d <= 2; d++) for (let e = -1; e <= 1; e++) { bb(19 + d, 39, 20 + e, 19 + d, 39, 20 + e, B.LANA_ROJA); bb(19 + e, 39, 20 + d, 19 + e, 39, 20 + d, B.LANA_ROJA); }
+    bb(19, 40, 20, 19, 41, 20, B.LIGHT);
+    // dentro: camas con manta azul, luces y cinta de camino
+    for (let lx = 7; lx <= 31; lx += 4) { if (lx >= 13 && lx <= 25) continue; bb(lx, 25, 14, lx + 1, 25, 16, B.LANA_BLANCA); bb(lx, 25, 15, lx + 1, 25, 16, B.LANA_AZUL); pt(lx, 32, 20, B.LIGHT); }
+    bb(17, 25, 18, 21, 25, 18, B.LANA_ROJA); bb(14, 25, 16, 24, 25, 16, B.PLANK); pt(19, 32, 22, B.LIGHT);   // mostrador de recepción
+    // ambulancia blanca con franja roja y luz
+    bb(26, 25, 31, 28, 26, 36, B.LANA_BLANCA); bb(26, 26, 31, 28, 26, 31, B.GLASS); bb(26, 27, 33, 28, 27, 36, B.LANA_BLANCA); bb(26, 26, 33, 26, 26, 35, B.LANA_ROJA); bb(28, 26, 33, 28, 26, 35, B.LANA_ROJA); pt(27, 28, 34, B.LIGHT);
+    for (const lz of [32, 35]) for (const lx of [25, 29]) pt(lx, 25, lz, B.CARBON);
+    // setos con flores delante, farolas y árboles detrás
+    bb(3, 25, 29, 13, 25, 29, B.LEAVES); bb(3, 26, 29, 13, 26, 29, B.LEAVES); for (let lx = 4; lx <= 12; lx += 2) pt(lx, 27, 29, B.FLOWER);
+    for (const [lx, lz] of [[3, 28], [35, 28], [16, 37], [22, 37]]) { bb(lx, 25, lz, lx, 27, lz, B.LOG); pt(lx, 28, lz, B.FAROL); }
+    for (const [lx, lz] of [[8, 6], [20, 5], [31, 7], [3, 18], [36, 20]]) tree(ox + lx, GY, oz + lz, rnd(ox + lx, oz + lz, 99) < .3 ? 1 : 0, rnd(ox + lx, oz + lz, 98));
+  }
   function harbourWest(ox, oz) { // lonja del puerto: casa grande de ladrillo con cajas de pescado
     house(ox + 5, oz + 3, 17, 9, 1, B.BRICK, B.TEJADO);
     box(ox + 12, GY, oz + 13, ox + 13, GY, oz + 13, B.ACERA);
@@ -532,7 +578,7 @@ export function createCityGen(seed = 2) {
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
     const t = j * 4 + i;
     if (t === 1) blk(i, j, shop); else if (t === 2) blk(i, j, fire); else if (t === 5) blk(i, j, park); else if (t === 6) blk(i, j, plaza);
-    else if (t === 9) blk(i, j, gas); else if (t === 10) { /* parcela de Ian: ver abajo */ } else if (t === 3) blk(i, j, fair); else if (t === 13) blk(i, j, harbourWest); else if (t === 14) blk(i, j, harbourEast);
+    else if (t === 4) blk(i, j, hospital); else if (t === 9) blk(i, j, gas); else if (t === 10) { /* parcela de Ian: ver abajo */ } else if (t === 3) blk(i, j, fair); else if (t === 13) blk(i, j, harbourWest); else if (t === 14) blk(i, j, harbourEast);
     else blk(i, j, (ox, oz) => houseBlock(ox, oz, 3, t * 5));
   }
   // manzana (2,2): parcela de Ian + casas en el lado este y en el sur
@@ -768,12 +814,75 @@ export function createCityGen(seed = 2) {
   add(-114, -55, -106, -50, () => { // canal: la barra de arena entre el río y el mar queda abierta al agua (la barca llega al mar y a la isla)
     for (let x = -113; x <= -107; x++) for (let z = -54; z <= -51; z++) { if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue; box(x, GY, z, x, GY + 3, z, AIR); put(x, 23, z, B.WATER); put(x, 22, z, B.WATER); } }, true);
 
+  // ---- V-10 granja: valla con puerta, campos con espantapájaros, corral con abrevadero, huerto de manzanos, granero rojo con heno y silo ----
+  function farm() {
+    const { x0, z0, x1, z1 } = FARM, g0 = 218, g1 = 222, F = (a, y, c, b, e, d, id) => box(a, y, c, b, e, d, id);
+    F(x0 - 2, GY + 1, z0 - 2, x1 + 2, 56, z1 + 2, AIR); F(x0, GY, z0, x1, GY, z1, B.GRASS);
+    for (let x = x0; x <= x1; x++) for (const z of [z0, z1]) put(x, 25, z, B.PLANK);
+    for (let z = z0; z <= z1; z++) for (const x of [x0, x1]) put(x, 25, z, B.PLANK);
+    for (let x = x0; x <= x1; x += 4) for (const z of [z0, z1]) F(x, 25, z, x, 26, z, B.LOG);
+    for (let z = z0; z <= z1; z += 4) for (const x of [x0, x1]) F(x, 25, z, x, 26, z, B.LOG);
+    F(g0, 25, z0, g1, 26, z0, AIR);                                                                   // puerta de 5 hacia el camino
+    for (const x of [g0 - 1, g1 + 1]) { F(x, 25, z0, x, 27, z0, B.LOG); put(x, 28, z0, B.FAROL); }
+    F(g0 + 1, GY, z0 + 1, g1 - 1, GY, z0 + 5, B.DIRT);                                                // camino hasta el corral
+    // campos: surcos de tierra con cultivos en filas (matorral, flor, setita) y calabazas; espantapájaros
+    const fl = FARM.field; F(fl.x0, GY, fl.z0, fl.x1, GY, fl.z1, B.DIRT);
+    for (let x = fl.x0 + 1; x <= fl.x1; x += 2) for (let z = fl.z0 + 1; z <= fl.z1 - 1; z++) { const r = hash(x, z, s + 91); if (r < .1) put(x, 25, z, B.LANA_NARANJA); else if (r < .93) put(x, 25, z, ((x - fl.x0) >> 1) % 3 === 0 ? B.MATORRAL : ((x - fl.x0) >> 1) % 3 === 1 ? B.FLOWER2 : B.SETITA); }
+    F(212, 25, 176, 212, 28, 176, B.LOG); F(211, 28, 176, 213, 28, 176, B.PLANK); put(212, 29, 176, B.LANA_NARANJA); put(212, 30, 176, B.CARBON); put(211, 29, 176, B.LANA_ROJA);
+    // corral: abrevadero, fardos y comedero
+    const pn = FARM.pen; F(221, 25, 177, 224, 25, 178, B.PLANK); F(222, GY, 177, 223, GY, 178, B.WATER); F(222, 25, 177, 223, 25, 178, AIR);
+    F(pn.x0, 25, pn.z0, pn.x0 + 1, 25, pn.z0, B.LANA_AMARILLA); put(pn.x0, 26, pn.z0, B.LANA_AMARILLA);
+    // huerto: manzanos con manzanas rojas (bolas de hojas con puntos de lana roja)
+    for (const [tx, tz] of FARM.trees) {
+      F(tx, 25, tz, tx, 28, tz, B.LOG); ball(tx, 29, tz, 2.5, 1, B.LEAVES);
+      for (let k = 0; k < 8; k++) { const a = k * 0.785 + hash(tx, tz, s + 92) * 3, rr = k % 2 ? 2.6 : 2.2; put(tx + Math.round(Math.cos(a) * rr), 28 + (k % 3), tz + Math.round(Math.sin(a) * rr), B.LANA_ROJA); }
+    }
+    // granero: paredes rojas con marco blanco, tejado oscuro a dos aguas, puerta grande al norte, heno dentro y ventana del pajar
+    const b = FARM.barn, bx0 = b.x0, bx1 = b.x1, bz0 = b.z0, bz1 = b.z1, dc = (bx0 + bx1) >> 1;
+    F(bx0, GY, bz0, bx1, GY, bz1, B.PLANK);
+    F(bx0, 25, bz0, bx1, 29, bz0, B.LANA_ROJA); F(bx0, 25, bz1, bx1, 29, bz1, B.LANA_ROJA); F(bx0, 25, bz0, bx0, 29, bz1, B.LANA_ROJA); F(bx1, 25, bz0, bx1, 29, bz1, B.LANA_ROJA);
+    for (const [cx, cz] of [[bx0, bz0], [bx1, bz0], [bx0, bz1], [bx1, bz1]]) F(cx, 25, cz, cx, 29, cz, B.LANA_BLANCA);
+    F(dc - 3, 25, bz0, dc + 3, 29, bz0, B.LANA_BLANCA); F(dc - 2, 25, bz0, dc + 2, 28, bz0, AIR);   // marco y puerta abierta
+    for (let k = 0; k < 6; k++) { F(bx0 - 1, 30 + k, bz0 - 1 + k, bx1 + 1, 30 + k, bz0 - 1 + k, B.CARBON); F(bx0 - 1, 30 + k, bz1 + 1 - k, bx1 + 1, 30 + k, bz1 + 1 - k, B.CARBON); F(bx0, 30 + k, bz0 + k, bx0, 30 + k, bz1 - k, B.LANA_ROJA); F(bx1, 30 + k, bz0 + k, bx1, 30 + k, bz1 - k, B.LANA_ROJA); }
+    F(bx0 - 1, 35, bz0 + 4, bx1 + 1, 35, bz0 + 5, B.LANA_BLANCA);
+    put(dc, 32, bz0, B.LANA_AMARILLA); put(dc + 1, 32, bz0, B.LANA_AMARILLA); put(dc, 33, bz0, B.LANA_AMARILLA); put(dc + 1, 33, bz0, B.LANA_AMARILLA); // ventana del pajar
+    for (let hx = bx0 + 2; hx <= bx0 + 8; hx += 2) { F(hx, 25, bz1 - 2, hx + 1, 26, bz1 - 1, B.LANA_AMARILLA); } F(bx1 - 3, 25, bz0 + 3, bx1 - 2, 26, bz0 + 4, B.LANA_AMARILLA); put(dc, 28, bz0 + 5, B.LIGHT);
+    for (const [hx, hz] of [[bx1 + 2, bz0 + 1], [bx1 + 2, bz0 + 3], [bx1 + 3, bz0 + 2]]) { F(hx, 25, hz, hx, 25, hz, B.LANA_AMARILLA); } F(bx1 + 2, 26, bz0 + 2, bx1 + 2, 26, bz0 + 2, B.LANA_AMARILLA); // montón de fardos
+    // silo: cilindro de metal con bandas rojas y cúpula
+    const sx = FARM.silo.x, sz = FARM.silo.z;
+    for (let y = 25; y <= 38; y++) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const d = Math.hypot(dx, dz); if (d > 2.7) continue; if (d > 1.7 || y === 25) put(sx + dx, y, sz + dz, y % 5 === 0 ? B.LANA_ROJA : B.METAL); }
+    for (let k = 0; k < 3; k++) for (let dz = -2 + k; dz <= 2 - k; dz++) for (let dx = -2 + k; dx <= 2 - k; dx++) if (Math.hypot(dx, dz) <= 2.7 - k * .6) put(sx + dx, 39 + k, sz + dz, B.LANA_ROJA);
+    put(sx, 42, sz, B.LIGHT);
+    flowers(x0, z0, x1, z1, .05, 93);
+  }
+  add(FARM.x0 - 3, FARM.z0 - 3, FARM.x1 + 4, FARM.z1 + 4, farm, true);
+
+  function skyIsland() { // V-10 isla del cielo: disco de hierba flotando con roca y cristales colgando, un pedestal de oro, un árbol y flores
+    const { x: IX, z: IZ, y: IY } = SKY;
+    for (let dz = -9; dz <= 9; dz++) for (let dx = -9; dx <= 9; dx++) {
+      const x = IX + dx, z = IZ + dz; if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue;
+      const d = Math.hypot(dx, dz), r = 7.2 + (noise(x / 3, z / 3, s + 95) - .5) * 2; if (d > r) continue;
+      const depth = Math.floor((r - d) * 1.1) + 1, hy = IY - Math.min(7, depth);
+      box(x, hy, z, x, IY - 1, z, d > r - 1.5 ? B.STONE : B.DIRT); if (hy < IY - 2) put(x, hy, z, B.STONE);
+      put(x, IY, z, B.GRASS);
+      if (d > 3.5 && hash(x, z, s + 96) < .12) put(x, IY + 1, z, B.FLOWER2); else if (d > 3.5 && hash(x, z, s + 97) < .08) put(x, IY + 1, z, B.FLOWER);
+      if (d > r - 1.2 && hash(x, z, s + 98) < .35) put(x, hy - 1, z, hash(x, z, s + 99) < .5 ? B.CRYSTAL : B.NEON); // cristales colgando
+    }
+    if (IX + 9 >= X0 && IX - 9 <= X0 + 15 && IZ + 9 >= Z0 && IZ - 9 <= Z0 + 15) {
+      box(IX - 2, IY, IZ - 2, IX + 2, IY, IZ + 2, B.OBSIDIANA); box(IX - 1, IY, IZ - 1, IX + 1, IY, IZ + 1, B.ORO);
+      for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { box(IX + dx, IY + 1, IZ + dz, IX + dx, IY + 2, IZ + dz, B.OBSIDIANA); put(IX + dx, IY + 3, IZ + dz, B.LIGHT); }
+      box(IX - 6, IY + 1, IZ + 3, IX - 6, IY + 6, IZ + 3, B.LOG); ball(IX - 6, IY + 7, IZ + 3, 2.6, 1.3, B.LEAVES);
+    }
+  }
+  add(SKY.x - 10, SKY.z - 10, SKY.x + 10, SKY.z + 10, skyIsland, true);
+
   // ---- carteles (A-3): poste de troncos y un panel de 9x9 bloques con un dibujo (sin texto) ----
   const ICONS = {
     tree:  ['...G...', '..GGG..', '.GGGGG.', '..GGG..', '.GGGGG.', '...T...', '...T...'],
     lake:  ['.......', '..BBB..', '.BBWBB.', 'BBBBBBB', '.BBBWB.', '..BBB..', '.......'],
     mount: ['...W...', '..WWW..', '..SWS..', '.SSSSS.', '.SSSSS.', 'SSSSSSS', 'SSSSSSS'],
     fair:  ['..KKK..', '.K.O.K.', 'K..O..K', 'KOOOOOK', 'K..O..K', '.K.O.K.', '..KKK..'],
+    farm:  ['...R...', '..RRR..', '.RRRRR.', 'RRRRRRR', 'RWRRRWR', 'RWRTRWR', 'RRRTRRR'],
     home:  ['...R...', '..RRR..', '.RRRRR.', 'RRRRRRR', '.WBWBW.', '.WWTWW.', '.WWTWW.'],
   };
   const ICOLOR = { '.': B.LANA_AMARILLA, G: B.LANA_VERDE, T: B.LOG, B: B.LANA_AZUL, W: B.LANA_BLANCA, S: B.STONE, R: B.LANA_ROJA, K: B.OBSIDIANA, O: B.ORO };
