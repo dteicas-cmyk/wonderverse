@@ -10,6 +10,7 @@ import { hash, noise, sm, clamp } from './noise.js';
 
 export const CITY = { size: 201, pitch: 48, street: 9, gy: 24 };
 export const GARAGE = { x0: 121, z0: 108, x1: 128, z1: 114, x: 124.5, z: 111.5, yaw: Math.PI }; // garaje de la parcela (la moto aparece dentro, mirando a la parcela)
+export const GARAGE2 = { x0: 113, z0: 108, x1: 121, z1: 114, kart: { x: 116.4, z: 111.4 }, bike: { x: 119.1, z: 111.6 } }; // segundo garaje (V-11 p.3), pegado al primero (comparten la pared x 121): kart y bici
 export const PLOT = { x0: 107, z0: 107, x1: 130, z1: 130 }; // parcela de Ian (24x24, incluidos los extremos)
 // Helipuertos (Noche C-4): centro (x, z) del círculo, y = bloque donde se pinta (el helicóptero se posa en y+1), r = radio. Parcela de Ian y tres tejados planos.
 export const HELIPADS = { plot: { x: 117, z: 125, y: 24, r: 4 }, shop: { x: 70, z: 33, y: 28, r: 3 }, fire: { x: 124, z: 30, y: 31, r: 4 }, gas: { x: 74, z: 138, y: 28, r: 3 } };
@@ -75,6 +76,12 @@ export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 1
 // Camino de tierra de la colina (puntos de una poligonal) y cumbre
 const HILL = { x: 250, z: 56, r: 56, peak: 17 };
 // Rampas [x, z, dir, escalones, ancho] (ver ramp() dentro del generador): dos en la colina (al este) y una en el prado, al este de la ciudad.
+// V-11 parte 3: parque de bici/skate en la manzana (3,1) (x 153..191, z 57..95, antes casas). Cemento oscuro con neón; puertas al sur (x 166..178) y al oeste (z 70..82).
+// Anillo de tierra de 5 de ancho (sentido de las agujas del reloj) con 4 rampas, pirámide en el centro y badenes en la entrada. Coordenadas locales (lx, lz) 0..38 dentro de la manzana.
+// Rampa: [lx, lz, dir (0 este, 1 oeste, 2 sur, 3 norte), n escalones de 2 de largo (altura n), ancho]. 'lip' = borde (lx o lz) de donde salen volando.
+export const BIKEPARK = { x0: 153, z0: 57, x1: 191, z1: 95, x: 172.5, z: 90.5, gate: { x: 172.5, z: 97 }, gateW: { x: 150.5, z: 76.5 }, check: { x: 172, y: 27, z: 76 }, // check: bloque de la cima de la pirámide (si falta, el parque no está)
+  ring: { o0: 5, o1: 33, i0: 10, i1: 28 }, pyr: { x0: 13, x1: 25, z0: 13, z1: 25 },
+  ramps: [{ lx: 14, lz: 7, dir: 0, n: 2, w: 3, lip: 18 }, { lx: 31, lz: 12, dir: 2, n: 3, w: 3, lip: 18 }, { lx: 27, lz: 31, dir: 1, n: 2, w: 3, lip: 24 }, { lx: 7, lz: 27, dir: 3, n: 3, w: 3, lip: 22 }] };
 const RAMPS = [[238, 56, 1, 3, 5], [228, 76, 2, 3, 5], [218, 130, 0, 3, 5], [244, 172, 0, 3, 5], [272, 190, 0, 4, 5]]; // las dos últimas (A-3): prado del sureste, al lado de la carretera de las montañas
 const PATH = [[201, 52], [212, 52], [222, 44], [232, 38], [246, 40], [256, 48], [262, 58], [256, 66], [248, 62], [250, 56]];
 
@@ -413,17 +420,56 @@ export function createCityGen(seed = 2) {
     box(105, GY, 119, x0 + 5, GY, 120, B.ACERA); // camino de la acera a la puerta
     box(106, 25, 125, 106, 25, 125, B.LOG); box(106, 26, 125, 106, 26, 126, B.LANA_AZUL); put(106, 27, 126, B.LANA_ROJA); put(106, 27, 125, B.LANA_BLANCA); // buzón
     for (let x = 121; x <= 128; x++) for (let z = 108; z <= 114; z++) put(x, GY, z, ((x === 121 || x === 128 || z === 108 || z === 114) && ((x + z) & 1) === 0) ? B.LANA_AMARILLA : B.STONE); // sitio del garaje
-    garage();
+    for (let x = GARAGE2.x0; x < GARAGE2.x1; x++) for (let z = 108; z <= 114; z++) put(x, GY, z, ((x === GARAGE2.x0 || z === 108 || z === 114) && ((x + z) & 1) === 0) ? B.LANA_AMARILLA : B.STONE); // sitio del segundo garaje
+    garage(GARAGE); garage(GARAGE2);
     helipad(HELIPADS.plot); // helipuerto de Ian: el helicóptero aparece aquí
   }
-  function garage() { // garaje (Noche C-2): x 121..128, z 108..114; paredes y tejado de ladrillo, abierto por el sur hacia la parcela
+  function garage(GARAGE) { // garaje (Noche C-2): x 121..128, z 108..114 (y el segundo, V-11 p.3: x 113..121); paredes y tejado de ladrillo, abierto por el sur hacia la parcela
     box(GARAGE.x0, 25, GARAGE.z0, GARAGE.x1, 27, GARAGE.z0, B.BRICK); // pared del fondo
     box(GARAGE.x0, 25, GARAGE.z0, GARAGE.x0, 27, GARAGE.z1, B.BRICK); box(GARAGE.x1, 25, GARAGE.z0, GARAGE.x1, 27, GARAGE.z1, B.BRICK); // paredes de los lados
     box(GARAGE.x0 + 1, 26, GARAGE.z0, GARAGE.x1 - 1, 26, GARAGE.z0, B.GLASS); // ventana larga al fondo
     box(GARAGE.x0, 25, GARAGE.z1, GARAGE.x0, 27, GARAGE.z1, B.LOG); box(GARAGE.x1, 25, GARAGE.z1, GARAGE.x1, 27, GARAGE.z1, B.LOG); // pilares de la entrada
     box(GARAGE.x0 + 1, 27, GARAGE.z1, GARAGE.x1 - 1, 27, GARAGE.z1, B.LANA_BLANCA); // dintel: la puerta queda de 6 de ancho y 2 de alto
     box(GARAGE.x0 - 1, 28, GARAGE.z0, GARAGE.x1 + 1, 28, GARAGE.z1 + 1, B.TEJADO); box(GARAGE.x0 + 1, 29, GARAGE.z0, GARAGE.x1 - 1, 29, GARAGE.z1, B.TEJADO); // tejado
-    put(124, 28, 111, B.LIGHT); put(125, 28, 111, B.LIGHT); // luz del techo
+    const cx = (GARAGE.x0 + GARAGE.x1) >> 1; put(cx, 28, 111, B.LIGHT); put(cx + 1, 28, 111, B.LIGHT); // luz del techo
+  }
+  function bikepark(ox, oz) { // V-11 parte 3: parque de bici (lx, lz = coordenadas dentro de la manzana, 0..38)
+    const bb = (a, y0, c, b, y1, d, id) => box(ox + a, y0, oz + c, ox + b, y1, oz + d, id), pt = (lx, y, lz, id) => put(ox + lx, y, oz + lz, id), P = BIKEPARK, { o0, o1, i0, i1 } = P.ring;
+    bb(0, GY, 0, 38, GY, 38, B.STONE);                                                     // cemento
+    for (let lz = 1; lz < 38; lz++) for (let lx = 1; lx < 38; lx++) if (((lx >> 1) + (lz >> 1)) % 5 === 0) pt(lx, GY, lz, B.CARBON); // losas oscuras sueltas
+    bb(o0, GY, o0, o1, GY, o1, B.DIRT); bb(i0, GY, i0, i1, GY, i1, B.STONE);              // anillo de tierra (el interior vuelve a ser cemento)
+    bb(i0, GY, i0, i1, GY, i0, B.CARBON); bb(i0, GY, i1, i1, GY, i1, B.CARBON); bb(i0, GY, i0, i0, GY, i1, B.CARBON); bb(i1, GY, i0, i1, GY, i1, B.CARBON); // borde oscuro del anillo
+    for (let lz = 31; lz <= 37; lz++) { pt(14, GY, lz, B.NEON); pt(24, GY, lz, B.NEON); } // avenida de entrada con tiras de neón
+    for (let lx = 1; lx <= 5; lx++) { pt(lx, GY, 12, B.NEON); pt(lx, GY, 26, B.NEON); }   // y la del oeste
+    // muro con tira de neón y pilares de metal con luz; puertas al sur y al oeste
+    for (let k = 0; k <= 38; k++) for (const [lx, lz] of [[k, 0], [k, 38], [0, k], [38, k]]) {
+      if ((lz === 38 && lx >= 13 && lx <= 25) || (lx === 0 && lz >= 13 && lz <= 25)) continue;
+      bb(lx, 25, lz, lx, 26, lz, B.OBSIDIANA); pt(lx, 27, lz, B.NEON);
+      if (k % 6 === 0) { bb(lx, 25, lz, lx, 28, lz, B.METAL); pt(lx, 29, lz, B.LIGHT); }
+    }
+    const arch = alongX => { // arcos de las puertas: pilares de metal, viga de neón arriba
+      const Bx = (u0, y0, v0, u1, y1, v1, id) => (alongX ? bb(u0, y0, v0, u1, y1, v1, id) : bb(38 - v1, y0, u0, 38 - v0, y1, u1, id));
+      for (const [u0, u1] of [[12, 13], [25, 26]]) { Bx(u0, 25, 37, u1, 31, 38, B.METAL); Bx(u0, 32, 37, u1, 32, 38, B.NEON); }
+      Bx(12, 33, 37, 26, 33, 38, B.METAL); Bx(13, 34, 38, 25, 34, 38, B.NEON); Bx(13, 32, 38, 25, 32, 38, B.NEON);
+    };
+    arch(true); arch(false);
+    // rampas de salida (escalones de 2 de largo, altura n): tablón con borde de neón en el filo
+    const kicker = ({ lx, lz, dir, n, w }) => {
+      const ax = dir < 2 ? (dir ? -1 : 1) : 0, az = dir < 2 ? 0 : (dir === 2 ? 1 : -1), hw = w >> 1;
+      for (let a = 0; a < 2 * n; a++) for (let c = -hw; c <= hw; c++) {
+        const x = lx + ax * a + (az ? c : 0), z = lz + az * a + (ax ? c : 0), top = GY + 1 + (a >> 1);
+        bb(x, GY + 1, z, x, top - 1, z, B.CARBON); pt(x, top, z, a === 2 * n - 1 ? B.NEON : B.PLANK);
+      }
+    };
+    for (const r of P.ramps) kicker(r);
+    // pirámide del centro: tres capas de tablón (13x13, 9x9, 5x5) y la cima con una luz
+    for (const [a, b, h] of [[P.pyr.x0, P.pyr.x1, 1], [P.pyr.x0 + 2, P.pyr.x1 - 2, 2], [P.pyr.x0 + 4, P.pyr.x1 - 4, 3]]) for (let y = 0; y < h; y++) bb(a, GY + 1 + y, a, b, GY + 1 + y, b, y === h - 1 ? B.PLANK : B.CARBON);
+    bb(P.pyr.x0 + 4, GY + 3, P.pyr.x0 + 4, P.pyr.x1 - 4, GY + 3, P.pyr.x0 + 4, B.NEON); bb(P.pyr.x0 + 4, GY + 3, P.pyr.x1 - 4, P.pyr.x1 - 4, GY + 3, P.pyr.x1 - 4, B.NEON); bb(P.pyr.x0 + 4, GY + 3, P.pyr.x0 + 4, P.pyr.x0 + 4, GY + 3, P.pyr.x1 - 4, B.NEON); bb(P.pyr.x1 - 4, GY + 3, P.pyr.x0 + 4, P.pyr.x1 - 4, GY + 3, P.pyr.x1 - 4, B.NEON);
+    bb(19, GY + 3, 19, 19, GY + 3, 19, B.PLANK); pt(19, GY + 3, 19, B.PLANK);
+    // badenes de la avenida de entrada (1 bloque, 3 de ancho)
+    for (const lz of [35, 36]) bb(18, 25, lz, 20, 25, lz, lz === 35 ? B.PLANK : B.NEON);
+    // luces de los cuatro rincones del anillo
+    for (const [lx, lz] of [[3, 3], [35, 3], [3, 35], [35, 35]]) { bb(lx, 25, lz, lx, 28, lz, B.METAL); pt(lx, 29, lz, B.LIGHT); }
   }
   function fair(ox, oz) { // V-9 Feria (lx, lz = coordenadas dentro de la manzana, 0..38)
     const bb = (a, y0, c, b, y1, d, id) => box(ox + a, y0, oz + c, ox + b, y1, oz + d, id);
@@ -578,7 +624,7 @@ export function createCityGen(seed = 2) {
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
     const t = j * 4 + i;
     if (t === 1) blk(i, j, shop); else if (t === 2) blk(i, j, fire); else if (t === 5) blk(i, j, park); else if (t === 6) blk(i, j, plaza);
-    else if (t === 4) blk(i, j, hospital); else if (t === 9) blk(i, j, gas); else if (t === 10) { /* parcela de Ian: ver abajo */ } else if (t === 3) blk(i, j, fair); else if (t === 13) blk(i, j, harbourWest); else if (t === 14) blk(i, j, harbourEast);
+    else if (t === 4) blk(i, j, hospital); else if (t === 9) blk(i, j, gas); else if (t === 10) { /* parcela de Ian: ver abajo */ } else if (t === 3) blk(i, j, fair); else if (t === 7) blk(i, j, bikepark); else if (t === 13) blk(i, j, harbourWest); else if (t === 14) blk(i, j, harbourEast);
     else blk(i, j, (ox, oz) => houseBlock(ox, oz, 3, t * 5));
   }
   // manzana (2,2): parcela de Ian + casas en el lado este y en el sur

@@ -10,13 +10,14 @@ import { part, merge, BOX, CONE, MAT } from './vox.js';
 import { edgeArrow } from '../core/ui.js';
 import { SITES as SITES1, pizza, socorrista, jardinero } from './oficiosgames.js';
 import { SITES2, bus, tren, pesca, FISH, shelterParts, placed } from './oficiosgames2.js';
+import { SITES3, kart, bici } from './oficiosgames3.js';
 
-export const SITES = { ...SITES1, ...SITES2 };
+export const SITES = { ...SITES1, ...SITES2, ...SITES3 };
 export { FISH };
 const FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif', NUMF = '-apple-system,"Segoe UI",system-ui,Roboto,sans-serif';
-const MAKERS = { pizza, socorrista, jardinero, bus, tren, pesca };
-const ORDER = ['pizza', 'socorrista', 'jardinero', 'bus', 'tren', 'pesca'], KEYS = [...ORDER, 'pesca2'], ICON = { pizza: '🍕', socorrista: '🛟', jardinero: '🌻', bus: '🚌', tren: '🚂', pesca: '🎣' };
-const HINT = { pizza: ['🍕', '🏍️'], socorrista: ['🆘', '🛟'], jardinero: ['🥀', '💧'], bus: ['🚌', '🚏'], tren: ['🚂', '📸'], pesca: ['🎣', '🐟'] };
+const MAKERS = { pizza, socorrista, jardinero, bus, tren, pesca, kart, bici };
+const ORDER = ['pizza', 'socorrista', 'jardinero', 'bus', 'tren', 'pesca', 'kart', 'bici'], KEYS = [...ORDER, 'pesca2'], ICON = { pizza: '🍕', socorrista: '🛟', jardinero: '🌻', bus: '🚌', tren: '🚂', pesca: '🎣', kart: '🏎️', bici: '🚲' };
+const HINT = { pizza: ['🍕', '🏍️'], socorrista: ['🆘', '🛟'], jardinero: ['🥀', '💧'], bus: ['🚌', '🚏'], tren: ['🚂', '📸'], pesca: ['🎣', '🐟'], kart: ['🏎️', '🏁'], bici: ['🚲', '⭐'] };
 const PAD_R = 3.2, DWELL = 2.5, MAXLV = 12, REST = 2.2;
 const clampLv = v => Math.max(1, Math.min(MAXLV, Math.floor(Number(v)) || 1));
 
@@ -135,7 +136,7 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
   };
   const ctx = {
     player, camera, world, sfx, parts, host, mk, screenOf, puff, burst, glowTex, col, getRide: () => getRide?.() || null, vmat: MAT, easy,
-    root: null, level: 1, help: false, site: null, veh, save, panel,
+    root: null, level: 1, help: false, site: null, veh, save, panel, putMap,
     catchFish(idx) { const id = FISH[idx].id, n = Math.floor(Number(save.get().life?.fish?.[id])) || 0; putMap('fish', id, n + 1); if (n === 0) { try { prize?.('fish', 'fish:' + idx); onFish?.(); } catch { /* sin premio */ } } return n === 0; }, // pez nuevo → bloque de premio
     sprite: (e, size, parent) => sprite(e, size, parent || ctx.root),
     glow: (x, y, z, c2, size, op, parent) => glow(x, y, z, c2, size, op, parent || ctx.root, ctxRes),
@@ -152,11 +153,11 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
     pay(n, x, y, z, icon) { life.give(n, 0); sfx('coin'); sfx('ok'); puff(x, y, z, icon); if (G) G.coins += n; },
     routeTo(x, z, icon) { const r = route(); if (r) { try { r.set({ id: 'oficio', icon, x, z, r: 2.6 }); } catch { /* sin ruta, queda la baliza */ } } },
     routeClear() { const r = route(); if (r?.dest?.id === 'oficio') r.clear(true); },
-    roundWon() { // turno completo: sube de nivel, monedas (+⭐ si es récord) y sigue solo con un turno más difícil
-      if (!G || G.done) return; G.done = true; G.rest = REST; abandon[G.id] = 0; helpNext[G.id] = false; G.help = false;
-      const lv = G.level, record = lv > getBest(G.id), coins = 6 + 2 * lv; if (record) setBest(G.id, lv);
-      life.give(coins, record ? 1 : 0); life.celebrate(coins, record ? 1 : 0); addWin(G.id); G.coins += coins;
-      G.level = Math.min(MAXLV, lv + 1); setLv(G.id, G.level); lvlPop(record ? '🏆' : '⬆️', G.level);
+    roundWon(o = {}) { // turno completo: sube de nivel (si o.up !== false), monedas (+⭐ si es récord) y sigue solo con un turno más difícil. o: { coins, up, rest, record }
+      if (!G || G.done) return; G.done = true; G.rest = o.rest || REST; abandon[G.id] = 0; helpNext[G.id] = false; G.help = false;
+      const up = o.up !== false, lv = G.level, record = up && (o.record ?? true) && lv > getBest(G.id), coins = o.coins ?? 6 + 2 * lv; if (record) setBest(G.id, lv);
+      life.give(coins, record ? 1 : 0); life.celebrate(coins, record ? 1 : 0); if (up) addWin(G.id); G.coins += coins;
+      if (up) { G.level = Math.min(MAXLV, lv + 1); setLv(G.id, G.level); lvlPop(record ? '🏆' : '⬆️', G.level); }
       if (record) { sfx('fanfare'); puff(player.x, player.y + 2.5, player.z, '🏆'); }
     },
   };
@@ -186,10 +187,11 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
     disposeGame(); G = null; chip.style.display = 'none'; exitB.style.display = 'none'; lvPop?.remove(); lvPop = null; life.blocked = false; life.hideArrow = false; life.quietT = 0; if (!quiet) sfx('tap');
   }
 
+  const siteOk = i => { const s = SITES[STARTS[i].key]; if (!s.exists) return true; return world.loaded(Math.floor(s.x), Math.floor(s.z)) && s.exists(world); }; // algún sitio (parque de bici) solo existe si el trozo no se modificó
   function update(dt, time, busy) {
     if (dead) return; 
     for (let i = 0; i < marks.length; i++) { // marcas: se ven desde ~150 bloques y laten; mientras se juega, la suya se esconde
-      const m = marks[i], d = Math.hypot(player.x - m.st.x, player.z - m.st.z); m.g.visible = d < 150 && !(G && G.i === i); if (!m.g.visible) continue;
+      const m = marks[i], d = Math.hypot(player.x - m.st.x, player.z - m.st.z); m.g.visible = d < 150 && !(G && G.i === i) && siteOk(i); if (!m.g.visible) continue;
       const p = .75 + .25 * Math.sin(time * 3 + i * 2); m.r1.material.opacity = p; m.r1.scale.setScalar(1 + .06 * Math.sin(time * 3 + i)); m.sp.position.y = m.st.y + 5.2 + .25 * Math.sin(time * 2 + i);
     }
     deco.visible = Math.hypot(player.x - 95, player.z - 105) < 140;
@@ -206,7 +208,7 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
     let cand = -1, cd = 1e9;
     for (let i = 0; i < STARTS.length; i++) {
       const st = STARTS[i], d = Math.hypot(player.x - st.x, player.z - st.z); if (d > PAD_R + 2.5) armed[i] = true;
-      if (d < PAD_R && Math.abs(player.y - st.y) < 4 && armed[i] && d < cd) { cd = d; cand = i; }
+      if (d < PAD_R && Math.abs(player.y - st.y) < 4 && armed[i] && d < cd && siteOk(i)) { cd = d; cand = i; }
     }
     if (cand >= 0) {
       const st = STARTS[cand];

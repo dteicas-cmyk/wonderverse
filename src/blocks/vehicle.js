@@ -14,8 +14,9 @@ export function createVehicle(world, cfg) {
   const jump = cfg.launchK > 0, G = 22;
   const m = {
     root, x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, onGround: false, stepOff: 0, lean: 0, ev: 0, // ev: 1 = choque suave, 2 = frenó en la orilla, 3 = aterrizaje (se pone a 0 al leerlo)
-    cool: 0, yawRate: 0, spin: 0, easy, surface: 0, sus: 0, susV: 0, climbT: 0, climb: 0, air: 0, steerVis: 0, lastAir: 0, maxAir: 0,
-    place(x, y, z, yaw) { m.x = x; m.y = y; m.z = z; m.yaw = yaw; m.speed = 0; m.vy = 0; m.stepOff = 0; m.lean = 0; m.yawRate = 0; m.onGround = false; m.sus = m.susV = m.climbT = m.air = 0; m._pose(); },
+    cool: 0, yawRate: 0, spin: 0, slip: 0, spinV: 0, easy, surface: 0, sus: 0, susV: 0, climbT: 0, climb: 0, air: 0, steerVis: 0, lastAir: 0, maxAir: 0,
+    place(x, y, z, yaw) { m.x = x; m.y = y; m.z = z; m.yaw = yaw; m.speed = 0; m.vy = 0; m.stepOff = 0; m.lean = 0; m.yawRate = 0; m.onGround = false; m.sus = m.susV = m.climbT = m.air = 0; m.slip = m.spinV = 0; m._pose(); },
+    hop(vy) { if (!m.onGround || m.vy > 0) return false; m.vy = vy; m.onGround = false; m.y += .02; return true; }, // bote (bici): solo desde el suelo
     hit(x, y, z) {
       const x0 = Math.floor(x - HW + EPS), x1 = Math.floor(x + HW - EPS), z0 = Math.floor(z - HW + EPS), z1 = Math.floor(z + HW - EPS);
       for (let j = Math.floor(y + EPS); j <= Math.floor(y + HT - EPS); j++) for (let k = z0; k <= z1; k++) for (let i = x0; i <= x1; i++) if (world.solidAt(i, j, k)) return true;
@@ -85,17 +86,18 @@ export function createVehicle(world, cfg) {
       const lim = calm ? cfg.leanCalm : cfg.leanMax;
       m.lean += (clamp(m.yawRate * m.speed * cfg.leanK, -lim, lim) - m.lean) * Math.min(1, dt * 8);
       m.spin -= m.speed * dt / R; // las ruedas giran con la marcha
+      if (cfg.slide) m.slip += (clamp(m.yawRate * cfg.slide * Math.min(1, Math.abs(m.speed) / cfg.vRef), -.4, .4) - m.slip) * Math.min(1, dt * 7); // derrape visual: el coche gira un poco más que su rumbo
       m._pose();
     },
     _pose() {
-      root.position.set(m.x, m.y + m.stepOff, m.z); root.rotation.y = m.yaw; lean.rotation.z = m.lean; lean.position.y = m.sus;
+      root.position.set(m.x, m.y + m.stepOff, m.z); root.rotation.y = m.yaw; lean.rotation.z = m.lean; lean.rotation.y = m.slip + m.spinV; lean.position.y = m.sus;
       for (const w of wheels) w.rotation.x = m.spin;
       for (const s of steerers) s.rotation.y = m.steerVis * .42;
       blob.position.y = .03 - m.stepOff;
     },
     // Dónde se sienta el personaje (en el mundo). side: + derecha, - izquierda.
     seat(out, side = 0) {
-      const s = Math.sin(m.yaw), c = Math.cos(m.yaw), sd = cfg.seatSide * side;
+      const ye = m.yaw + m.slip + m.spinV, s = Math.sin(ye), c = Math.cos(ye), sd = cfg.seatSide * side;
       out.x = m.x + s * cfg.seatBack + c * sd; out.y = m.y + m.stepOff + m.sus + cfg.seatUp; out.z = m.z + c * cfg.seatBack - s * sd; return out;
     },
     dispose() { model.dispose(); },
