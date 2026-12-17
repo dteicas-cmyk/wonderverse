@@ -1,10 +1,11 @@
 // Edición del mundo: rayo por vóxeles (Amanatides-Woo), reglas de poner/quitar, diferencias con la isla generada y partículas.
 import * as THREE from '../vendor/three/three.module.js';
-import { B, BLOCKS, SOLID } from './world.js';
+import { B, BLOCKS, SOLID, H } from './world.js';
+import { COLORS as HOGAR_COLORS, doorInfo, doorId, ITEM_OF, rotFromYaw } from './hogar.js';
 
 export const REACH = 5;
 // Colores de cada bloque para iconos y partículas.
-export const BLOCK_COLOR = { 1: 0x6cbf4a, 2: 0x8a5a36, 3: 0x8d9196, 4: 0x7a5230, 5: 0x4c9a3a, 6: 0xe8d493, 7: 0x57a9df, 8: 0xc8934f, 9: 0xb5533c, 10: 0xbfe6f2, 11: 0xe8548a, 12: 0xffe27a, 13: 0xf3c63c, 14: 0xff8fb8, 15: 0xd8312f, 16: 0xf0e6ff, 17: 0xa066ff, 18: 0xd24b3a, 19: 0x4fc3b5, 20: 0xffd75a, 53: 0x4a4f5a, 54: 0xf4f4ee, 55: 0xd2d5da, 56: 0x241a36, 57: 0x3ef2ff, 58: 0xff7a1a, 59: 0x9aa3ae, 60: 0x8a9199 };
+export const BLOCK_COLOR = { 1: 0x6cbf4a, 2: 0x8a5a36, 3: 0x8d9196, 4: 0x7a5230, 5: 0x4c9a3a, 6: 0xe8d493, 7: 0x57a9df, 8: 0xc8934f, 9: 0xb5533c, 10: 0xbfe6f2, 11: 0xe8548a, 12: 0xffe27a, 13: 0xf3c63c, 14: 0xff8fb8, 15: 0xd8312f, 16: 0xf0e6ff, 17: 0xa066ff, 18: 0xd24b3a, 19: 0x4fc3b5, 20: 0xffd75a, 53: 0x4a4f5a, 54: 0xf4f4ee, 55: 0xd2d5da, 56: 0x241a36, 57: 0x3ef2ff, 58: 0xff7a1a, 59: 0x9aa3ae, 60: 0x8a9199, ...HOGAR_COLORS };
 
 // Primer bloque apuntable (ni aire ni agua) en el rayo. out = { x, y, z, nx, ny, nz } (n = normal de la cara tocada; 0,0,0 si el ojo está dentro).
 export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out, water = false) {
@@ -57,8 +58,11 @@ export class Edits {
     const w = this.world;
     if (!w.inside(x, y, z) || !w.loaded(x, z)) return false;
     const c = w.get(x, y, z);
-    if (c !== B.AIR && c !== B.WATER && BLOCKS[c].solid) return false;
+    if (c !== B.AIR && c !== B.WATER && (BLOCKS[c].solid || BLOCKS[c].home)) return false; // los muebles y las puertas no se pisan al poner
     if (c === id) return false;
+    if (ITEM_OF(id)?.kind === 'door') { // la puerta mide 2: arriba tiene que haber aire (y sitio para Ian)
+      if (y + 1 >= H || w.get(x, y + 1, z) !== B.AIR || inPlayer(x, y + 1, z, p)) return false;
+    }
     if (BLOCKS[id].kind === 'cross' && !SOLID[w.get(x, y - 1, z)]) return false; // las flores necesitan suelo
     return !(BLOCKS[id].solid && inPlayer(x, y, z, p));
   }
@@ -73,12 +77,32 @@ export class Edits {
     }
     return r || pill();
   }
+  // Pone una pieza de la casa (id de la barra) ya con su giro (0..3, o hacia donde mira yaw); las puertas ponen sus dos mitades. Otros ids: tal cual.
+  put(x, y, z, id, yaw = 0, isRot = false) {
+    const it = ITEM_OF(id);
+    if (!it || id !== it.base) { this.setCell(x, y, z, id); return id; }
+    const rot = isRot ? yaw & 3 : rotFromYaw(yaw);
+    if (it.kind === 'door') { this.setCell(x, y, z, doorId(it, 0, 0, rot)); this.setCell(x, y + 1, z, doorId(it, 0, 1, rot)); } else this.setCell(x, y, z, it.base + rot);
+    return it.kind === 'door' ? doorId(it, 0, 0, rot) : it.base + rot;
+  }
+  // Abre o cierra la puerta que ocupa la celda (cualquiera de sus dos mitades). Devuelve true (abierta) / false (cerrada) o null si no es puerta o Ian está en el hueco al cerrar. Va dentro de begin/commit.
+  toggleDoor(x, y, z, p) {
+    const w = this.world, d = doorInfo(w.get(x, y, z)); if (!d) return null;
+    const y0 = d.top ? y - 1 : y, a = doorInfo(w.get(x, y0, z)), b = doorInfo(w.get(x, y0 + 1, z));
+    if (!a || !b || a.it !== d.it || a.top || !b.top) return null;
+    const open = d.open ? 0 : 1;
+    if (!open && p && (inPlayer(x, y0, z, p) || inPlayer(x, y0 + 1, z, p))) return null; // cerrar sobre Ian no se puede
+    this.setCell(x, y0, z, doorId(d.it, open, 0, a.rot)); this.setCell(x, y0 + 1, z, doorId(d.it, open, 1, b.rot));
+    return !!open;
+  }
   canRemove(x, y, z) { return y > 1 && this.world.get(x, y, z) !== B.AIR; } // las dos capas más bajas quedan siempre
   // Quita el bloque; bajo el nivel del mar junto a agua se llena de agua. Devuelve el id quitado.
   remove(x, y, z) {
     const w = this.world, id = w.get(x, y, z);
     const wet = y < w.sea && (w.get(x + 1, y, z) === B.WATER || w.get(x - 1, y, z) === B.WATER || w.get(x, y, z + 1) === B.WATER || w.get(x, y, z - 1) === B.WATER || w.get(x, y + 1, z) === B.WATER);
     this.setCell(x, y, z, wet && id !== B.WATER ? B.WATER : B.AIR); // el agua picada deja hueco
+    const dr = doorInfo(id); // una puerta se quita entera
+    if (dr) { const py = dr.top ? y - 1 : y + 1, o = doorInfo(w.get(x, py, z)); if (o && o.it === dr.it && o.top !== dr.top) this.setCell(x, py, z, B.AIR); }
     if (BLOCKS[w.get(x, y + 1, z)]?.kind === 'cross') this.setCell(x, y + 1, z, B.AIR); // la flor de encima no se queda flotando
     return id;
   }

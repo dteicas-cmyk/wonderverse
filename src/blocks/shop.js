@@ -41,7 +41,7 @@ export function figureSVG(o = {}, w = 120) {
   return s + (H[hat] || '') + '</svg>';
 }
 
-export function createShop({ host, save, life, avatar, avUI, companion, sfx, guide }) {
+export function createShop({ host, save, life, avatar, avUI, companion, sfx, guide, atlas, makeIcon, onBuy }) { // makeIcon(atlas, id) dibuja el icono de una pieza de la casa; onBuy(item) la pasa a la barra
   const readLife = () => { const l = save.get().life; return l && typeof l === 'object' ? l : {}; };
   const owned = () => { const o = readLife().owned; return Array.isArray(o) ? o.filter(x => ITEM[x]) : []; };
   const worn = () => { const a = save.get().avatar || {}; return { hat: a.hatX || '', cape: a.cape || '', suit: a.suit || '', pet: a.pet || '', shirt: Number.isInteger(a.shirt) ? a.shirt : 5 }; };
@@ -61,7 +61,7 @@ export function createShop({ host, save, life, avatar, avUI, companion, sfx, gui
   function buy(id) { // false si no existe, ya es tuyo o no alcanza; true si lo compra y lo pone
     const it = ITEM[id]; if (!it || owned().includes(id)) return false;
     if (!life?.spend(it.price)) return false;
-    save.update(s => { const l = s.life; if (!Array.isArray(l.owned)) l.owned = []; l.owned.push(id); s.avatar[FIELD[it.cat]] = id; }); save.saveNow?.(); applyLook(); return true;
+    save.update(s => { const l = s.life; if (!Array.isArray(l.owned)) l.owned = []; l.owned.push(id); if (FIELD[it.cat]) s.avatar[FIELD[it.cat]] = id; }); save.saveNow?.(); applyLook(); onBuy?.(it); return true;
   }
   function flyCoins(from) { // monedas que salen del objeto hacia el contador
     if (!shell || !coinN) return; const a = from.getBoundingClientRect(), b = coinN.getBoundingClientRect(), h = host.getBoundingClientRect();
@@ -78,7 +78,7 @@ export function createShop({ host, save, life, avatar, avUI, companion, sfx, gui
   }
 
   const petCard = it => `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:84px;line-height:1;background:radial-gradient(circle at 50% 70%,rgba(120,80,255,.45),transparent 65%);filter:drop-shadow(0 6px 8px rgba(0,0,0,.5))">${it.icon}</div>`;
-  const preview = it => it.cat === 'pet' ? petCard(it) : figureSVG({ shirt: SHIRTS[worn().shirt] ?? 0x3d8bff, [it.cat]: it.id }, it.cat === 'hat' ? 168 : 112).replace('viewBox="0 0 100 112"', it.cat === 'hat' ? 'viewBox="14 -4 72 62"' : 'viewBox="0 0 100 112"');
+  const preview = it => it.cat === 'home' ? '' : it.cat === 'pet' ? petCard(it) : figureSVG({ shirt: SHIRTS[worn().shirt] ?? 0x3d8bff, [it.cat]: it.id }, it.cat === 'hat' ? 168 : 112).replace('viewBox="0 0 100 112"', it.cat === 'hat' ? 'viewBox="14 -4 72 62"' : 'viewBox="0 0 100 112"');
   function paintMirror() {
     if (!mirror) return; const w = worn(); mirror.innerHTML = ''; const fig = el('position:relative;display:flex;align-items:flex-end;justify-content:center;gap:6px');
     fig.append(el('', figureSVG({ shirt: SHIRTS[w.shirt] ?? 0x3d8bff, hat: w.hat, cape: w.cape, suit: w.suit }, 150)));
@@ -92,13 +92,15 @@ export function createShop({ host, save, life, avatar, avUI, companion, sfx, gui
       const c = el(`position:relative;width:176px;height:222px;flex:none;box-sizing:border-box;border-radius:24px;border:4px solid ${edge};background:linear-gradient(160deg,#1a1d4a,#0a0c24);box-shadow:0 0 ${on ? 22 : rare || own ? 14 : 0}px ${edge},inset 0 0 18px rgba(0,0,0,.45);cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 6px 8px;overflow:visible;user-select:none;-webkit-user-select:none`);
       c.setAttribute('role', 'button');
       const pv = el('flex:1;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:16px;pointer-events:none', preview(it));
-      const price = el(`display:flex;gap:6px;align-items:center;padding:2px 16px;border-radius:30px;background:${own ? 'transparent' : 'linear-gradient(#262a66,#0e1030)'};border:${own ? '0' : '3px solid #e0a41a'};font:900 34px/1.25 system-ui,sans-serif;color:#ffd978;text-shadow:0 0 8px rgba(255,200,60,.5);pointer-events:none;min-height:44px;box-sizing:border-box;white-space:nowrap`, own ? (on ? '' : '👆') : '🪙 ' + it.price);
+      const price = el(`display:flex;gap:6px;align-items:center;padding:2px 16px;border-radius:30px;background:${own ? 'transparent' : 'linear-gradient(#262a66,#0e1030)'};border:${own ? '0' : '3px solid #e0a41a'};font:900 34px/1.25 system-ui,sans-serif;color:#ffd978;text-shadow:0 0 8px rgba(255,200,60,.5);pointer-events:none;min-height:44px;box-sizing:border-box;white-space:nowrap`, own ? (it.cat === 'home' ? '✅' : on ? '' : '👆') : '🪙 ' + it.price);
+      if (it.cat === 'home' && makeIcon) { const ic = makeIcon(atlas.image, it.base); ic.style.cssText = 'width:132px;height:132px;image-rendering:pixelated;filter:drop-shadow(0 6px 8px rgba(0,0,0,.55))'; pv.append(ic); }
       c.append(pv, price); c._price = price;
       if (on) c.append(el('position:absolute;right:-12px;top:-14px;font-size:50px;line-height:1;filter:drop-shadow(0 0 8px #3dff7a);pointer-events:none', '✅'));
       press(c, () => tapItem(it, c)); grid.append(c); cards[it.id] = c;
     }
   }
   function tapItem(it, c) {
+    if (owned().includes(it.id) && it.cat === 'home') { sfx?.('tap'); anim(c, [{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 260 }); return; } // ya la tienes: está en la barra de bloques
     if (owned().includes(it.id)) { const on = equip(it.id); sfx?.(on ? 'ok' : 'tap'); paintCards(); paintMirror(); const n = cards[it.id]; if (on && n) { anim(n, [{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }], { duration: 300 }); sparkle(n, '#3dff7a'); } return; }
     const have = life?.coins | 0;
     if (have < it.price) { // faltan monedas: se menea suave y sale cuántas faltan (nada se pierde)

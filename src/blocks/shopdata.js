@@ -1,7 +1,8 @@
+import { BY_SHOP } from './hogar.js';
 // Tienda 🛒 (V-7): tabla de objetos. cat: hat | cape | suit | pet. price en 🪙. Los colores son números 0xRRGGBB (los usa avatar.js y los dibujos de shop.js).
 // Se guarda: save.life.owned = [ids] y lo puesto en save.avatar { hatX, cape, suit, pet } (hat/shirt siguen siendo los gratis de siempre).
-export const CATS = [['hat', '🪖'], ['cape', '🦸'], ['suit', '👕'], ['pet', '🐾']];
-export const FIELD = { hat: 'hatX', cape: 'cape', suit: 'suit', pet: 'pet' };
+export const CATS = [['hat', '🪖'], ['cape', '🦸'], ['suit', '👕'], ['pet', '🐾'], ['home', '🛋️']];
+export const FIELD = { hat: 'hatX', cape: 'cape', suit: 'suit', pet: 'pet' }; // 'home' (V-12: cristales de colores y muebles) no se pone en el muñeco: al comprar pasa a la barra de bloques
 export const ITEMS = [
   { id: 'h-hard', cat: 'hat', price: 15, icon: '👷' }, { id: 'h-shades', cat: 'hat', price: 20, icon: '🕶️' }, { id: 'h-ninja', cat: 'hat', price: 30, icon: '🥷' },
   { id: 'h-fire', cat: 'hat', price: 35, icon: '🧑‍🚒' }, { id: 'h-space', cat: 'hat', price: 60, icon: '🧑‍🚀' }, { id: 'h-crown', cat: 'hat', price: 100, icon: '👑' },
@@ -10,6 +11,8 @@ export const ITEMS = [
   { id: 's-ninja', cat: 'suit', price: 90, icon: '🥷' }, { id: 's-astro', cat: 'suit', price: 110, icon: '🚀' },
   { id: 'p-dog', cat: 'pet', price: 50, icon: '🐶' }, { id: 'p-fox', cat: 'pet', price: 70, icon: '🦊' }, { id: 'p-drone', cat: 'pet', price: 90, icon: '🤖' }, { id: 'p-dragon', cat: 'pet', price: 150, icon: '🐲' },
 ];
+// Casa (V-12): id 'm-<pieza>' y base = id de bloque que aparece en la barra al comprar (ver hogar.js, que tiene los precios)
+ITEMS.push(...Object.entries(BY_SHOP).map(([id, it]) => ({ id, cat: 'home', price: it.price, icon: '🛋️', base: it.base })));
 export const ITEM = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 // Trajes: camiseta, pantalón, brazo (por defecto la camiseta), guante (por defecto la piel), mochila, zapatos, franja de detalle.
 export const SUITS = {

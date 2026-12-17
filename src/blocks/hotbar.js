@@ -1,6 +1,7 @@
 // Barra de bloques (abajo, centro) y botones de deshacer/rehacer. Solo iconos; cubitos dibujados con las texturas reales del atlas.
 import { BLOCKS } from './world.js';
 import { TS, N } from './textures.js';
+import { iconBoxes } from './hogar.js';
 
 const CSS = `
 .wv-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:grid;grid-template-columns:repeat(var(--c,6),80px);gap:8px;padding:14px 14px 10px;border-radius:30px;background:rgba(30,50,80,.38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none}
@@ -22,11 +23,37 @@ const CSS = `
 @keyframes wvnope{20%{transform:translateX(-9px)}45%{transform:translateX(8px)}70%{transform:translateX(-5px)}}
 `;
 
+// Icono de una pieza con forma (puerta, cristal, mueble): sus cajas en vista isométrica con las baldosas reales del atlas (mismo recorte que en el mundo).
+// Pantalla del cubo de arriba: S(x,y,z) = (32 + 22(x-z), 8 + 12(x+z) + 24(1-y)); se ven la cara de arriba, la del frente (+z, izquierda, .8) y la de +x (derecha, .65).
+const SC = (x, y, z) => [32 + 22 * (x - z), 8 + 12 * (x + z) + 24 * (1 - y)];
+function modelIcon(atlas, id) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const tmp = document.createElement('canvas'); tmp.width = tmp.height = 128;
+  const c = cv.getContext('2d'), t = tmp.getContext('2d'); c.imageSmoothingEnabled = t.imageSmoothingEnabled = false;
+  const boxes = iconBoxes(id).slice().sort((p, q) => (p.b[0] + p.b[1] + p.b[2]) - (q.b[0] + q.b[1] + q.b[2]));
+  const face = (tile, sx, sy, sw, sh, [ox, oy], [ux, uy], [vx, vy], k) => {
+    if (sw <= 0 || sh <= 0) return;
+    const tx = (tile % N) * TS, ty = ((tile / N) | 0) * TS;
+    t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, 128, 128); t.globalCompositeOperation = 'source-over';
+    t.setTransform(2 * ux / sw, 2 * uy / sw, 2 * vx / sh, 2 * vy / sh, 2 * ox, 2 * oy); t.drawImage(atlas, tx + sx, ty + sy, sw, sh, 0, 0, sw, sh);
+    if (k < 1) { t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'source-atop'; t.fillStyle = `rgba(0,0,0,${1 - k})`; t.fillRect(0, 0, 128, 128); }
+    c.drawImage(tmp, 0, 0);
+  };
+  for (const { b: [x0, y0, z0, x1, y1, z1], t: tl, v } of boxes) {
+    const T = i => (typeof tl === 'number' ? tl : tl[i]), vy0 = v ? v[0] : y0, vy1 = v ? v[1] : y1, sy = (1 - vy1) * TS, sh = (vy1 - vy0) * TS;
+    face(T(2), x0 * TS, z0 * TS, (x1 - x0) * TS, (z1 - z0) * TS, SC(x0, y1, z0), [(x1 - x0) * 22, (x1 - x0) * 12], [-(z1 - z0) * 22, (z1 - z0) * 12], 1);
+    face(T(4), x0 * TS, sy, (x1 - x0) * TS, sh, SC(x0, y1, z1), [(x1 - x0) * 22, (x1 - x0) * 12], [0, (y1 - y0) * 24], .8);
+    face(T(0), (1 - z1) * TS, sy, (z1 - z0) * TS, sh, SC(x1, y1, z1), [(z1 - z0) * 22, -(z1 - z0) * 12], [0, (y1 - y0) * 24], .65);
+  }
+  return cv;
+}
+
 // Dibuja un cubito isométrico: arriba (brillo 1), izquierda (.8), derecha (.65). Flores: el dibujito suelto.
 export function icon(atlas, id) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.scale(2, 2);
   const b = BLOCKS[id], tile = t => [(t % N) * TS, ((t / N) | 0) * TS];
+  if (b.kind === 'model') return modelIcon(atlas, id);
   if (b.kind === 'cross') { const [sx, sy] = tile(b.tiles[0]); c.drawImage(atlas, sx, sy, TS, TS, 6, 6, 52, 52); return cv; }
   const face = (t, k, [ox, oy], [ax, ay], [bx, by], poly) => {
     const [sx, sy] = tile(t); c.save(); c.transform(ax / TS, ay / TS, bx / TS, by / TS, ox, oy);
@@ -64,7 +91,10 @@ export function createHotbar(host, atlasTex, ids, onPick, onTool) {
   bar.append(pgL, ...(toolSlot ? [toolSlot] : []), pgR); for (const id of ids) addSlot(id); many();
   host.append(bar);
   return {
-    select(id) { toolSlot?.classList.remove('on'); for (const [k, s] of slots) s.classList.toggle('on', k === id); }, // un solo hueco encendido
+    select(id) { // un solo hueco encendido; si queda fuera de la fila (muchos bloques), la fila se desliza hasta él
+      toolSlot?.classList.remove('on'); for (const [k, s] of slots) s.classList.toggle('on', k === id);
+      const s = slots.get(id); if (s && bar.scrollWidth > bar.clientWidth + 2 && (s.offsetLeft < bar.scrollLeft + 90 || s.offsetLeft + 80 > bar.scrollLeft + bar.clientWidth - 90)) bar.scrollLeft = s.offsetLeft - bar.clientWidth / 2 + 40;
+    },
     selectTool() { for (const s of slots.values()) s.classList.remove('on'); toolSlot?.classList.add('on'); },
     slot: id => slots.get(id), // el botón de un bloque (para que el premio vuele hasta él)
     glowTool(on) { toolSlot?.classList.toggle('hint', !!on); },

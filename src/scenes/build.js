@@ -13,7 +13,7 @@ import { ChunkView } from '../blocks/mesher.js';
 import { Player } from '../blocks/player.js';
 import { Controls } from '../blocks/controls.js';
 import { Edits, Particles, raycast, REACH, BLOCK_COLOR } from '../blocks/edit.js';
-import { createHotbar, createUndo } from '../blocks/hotbar.js';
+import { createHotbar, createUndo, icon as blockIcon } from '../blocks/hotbar.js';
 import { createCollect } from '../blocks/collect.js';
 import { createJobs } from '../blocks/jobsui.js';
 import { createBots } from '../blocks/bots.js';
@@ -33,7 +33,8 @@ import { createBoat } from '../blocks/boat.js';
 import { createMap } from '../blocks/map.js';
 import { createLife, PLACES } from '../blocks/life.js';
 import { createRouteView } from '../blocks/route.js';
-import { BOAT, CABIN, LOGPILE, MIRADOR, BRIDGE, FAIR, FARM, BIKEPARK } from '../blocks/city.js';
+import { BOAT, CABIN, LOGPILE, MIRADOR, BRIDGE, FAIR, FARM, BIKEPARK, PLOT } from '../blocks/city.js';
+import { FREE as HOGAR_FREE, BY_SHOP as HOGAR_SHOP, NAME as HOGAR_NAME, baseOf, ITEM_OF, doorInfo } from '../blocks/hogar.js'; // la casa (V-12): puertas, cristales y muebles
 import { createEvents } from '../blocks/events.js';
 import { createFarm } from '../blocks/farm.js';
 import { createStars } from '../blocks/stars.js';
@@ -72,7 +73,8 @@ export function mount(root, params = {}) {
   const worldId = garden ? 'home' : WORLDS[params.world] ? params.world : WORLDS[save.get().build?.world] ? save.get().build.world : 'city', def = WORLDS[worldId];
   if (!garden && save.get().build?.world !== worldId) save.update(s => { s.build.world = worldId; });
   const HORIZON = def.sky.horizon, ZENITH = def.sky.zenith, R = def.radius;
-  BAR = [...BASE_BAR, ...(save.get().unlocked || []).filter(id => VOICE[id] && !BASE_BAR.includes(id))];
+  const ownedHome = () => { const o = save.get().life?.owned; return Array.isArray(o) ? o.filter(x => HOGAR_SHOP[x]).map(x => HOGAR_SHOP[x].base) : []; }; // muebles y cristales de color comprados en la tienda 🛋️
+  BAR = [...BASE_BAR, ...(save.get().unlocked || []).filter(id => VOICE[id] && !BASE_BAR.includes(id)), ...HOGAR_FREE, ...ownedHome()];
   root.style.cssText = `position:absolute;inset:0;overflow:hidden;background:${hex(HORIZON)};touch-action:none`;
   const host = el('div', { style: 'position:absolute;inset:0;touch-action:none' });
   // Cortina: tapa la pantalla mientras se cargan los trozos cercanos y al volver del agua.
@@ -356,7 +358,7 @@ export function mount(root, params = {}) {
     ranks = life ? createRanks({ host, save, life, secrets, sfx, guide, busy: () => curtain }) : null;
     album = life ? createAlbum({ host, save, secrets, stars, explore, sfx, guide, life, atlas, prizeOf: key => prizes?.prizeOf(key), ranks }) : null;
     if (ranks) ranks.onChange = () => { if (album?.isOpen) album.paint(); };
-    shop = life ? createShop({ host, save, life, avatar, avUI, companion, sfx, guide }) : null;
+    shop = life ? createShop({ host, save, life, avatar, avUI, companion, sfx, guide, atlas, makeIcon: blockIcon, onBuy: it => { if (!it.base) return; hotbarRef?.add(it.base); keepTool = true; setSelected(it.base); keepTool = false; } }) : null;
     if (secrets) secrets.onChange = () => album?.check();
     if (guide) guide.setProgress(() => { const c = secrets.counts, sn = save.get().life?.seen || {}; return { stars: stars.count >= stars.total, ducks: c.ducks >= secrets.total.ducks, stickers: c.stickers >= secrets.total.stickers, eggs: c.eggs >= secrets.total.eggs, treasures: c.treasures >= secrets.total.treasures, album: !!sn.album }; });
     let coins0 = life ? life.coins : 0; // primeras monedas de la vida de la partida: la guía lo celebra una vez (si ya había monedas, no)
@@ -393,7 +395,7 @@ export function mount(root, params = {}) {
     }
     let tool = 'put', keepTool = false; // herramienta de la barra: 'put' (poner el bloque elegido) o 'pick' (pico: quitar)
     const setTool = t => { tool = t === 'pick' ? 'pick' : 'put'; if (tool === 'pick') { sfx('tap'); hotbar.selectTool(); } else hotbar.select(selected); };
-    const hotbar = garden ? { select() {}, selectTool() {}, glowTool() {}, dispose() {} } : createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id], { key: 'hot', gap: 900, soft: true }); }, () => setTool('pick'));
+    const hotbar = garden ? { select() {}, selectTool() {}, glowTool() {}, dispose() {} } : createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id] ?? HOGAR_NAME[id], { key: 'hot', gap: 900, soft: true }); }, () => setTool('pick'));
     hotbarRef = hotbar;
     const undoUI = garden ? { refresh() {}, nope() {}, dispose() {} } : createUndo(host, () => history(false), () => history(true));
     const refreshUndo = () => undoUI.refresh(edits.undos.length > 0, edits.redos.length > 0);
@@ -414,15 +416,34 @@ export function mount(root, params = {}) {
       if (!ok || !edits.canRemove(h.x, h.y, h.z)) return false;
       edits.begin(); const id = edits.remove(h.x, h.y, h.z); edits.commit(); refreshUndo();
       parts.burst(h.x, h.y, h.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing(); life?.noteEdit();
-      keepTool = true; setSelected(id); keepTool = false; // lo quitado es lo próximo que se pone (si está en la barra), pero no cambia de herramienta
+      keepTool = true; setSelected(baseOf(id)); keepTool = false; // lo quitado es lo próximo que se pone (si está en la barra), pero no cambia de herramienta
       jobs.onRemove(); finds?.onRemove(id); builds?.onPlace(); secrets?.onRemove(h.x, h.y, h.z); explore?.onRemove(h.x, h.y, h.z); return true;
     }
     function doPlace(h = hit, ok = has, finger = false) {
       if (garden || riding) return false;
+      if (ok && doorInfo(world.get(h.x, h.y, h.z))) return toggleDoorAt(h.x, h.y, h.z); // tocar una puerta la abre o la cierra (no se pone nada)
       const c = edits.placeCell(h, ok, player, selected);
       if (!c) return false;
       if (finger && Math.abs(c[0] - h.x) + Math.abs(c[1] - h.y) + Math.abs(c[2] - h.z) > 2) return false; // con el dedo solo junto al bloque tocado
-      edits.begin(); edits.setCell(c[0], c[1], c[2], selected); edits.commit(); refreshUndo(); sfx('place'); avatar.swing(); jobs.onPlace(c, selected); life?.noteEdit(); builds?.onPlace(); return true;
+      edits.begin(); edits.put(c[0], c[1], c[2], selected, player.yaw); edits.commit(); refreshUndo(); sfx('place'); avatar.swing(); jobs.onPlace(c, selected); life?.noteEdit(); builds?.onPlace(); if (ITEM_OF(selected)) checkHouse(); return true;
+    }
+    // Puertas (V-12): abrir/cerrar sin pasar por el historial (deshacer sigue deshaciendo lo que se puso o quitó); cerrar sobre Ian no se puede.
+    function toggleDoorAt(x, y, z) {
+      const open = edits.toggleDoor(x, y, z, player);
+      if (open == null) { sfx('try'); return false; }
+      sfx(open ? 'dooropen' : 'doorclose'); avatar.swing(); return true;
+    }
+    // Casa terminada (V-12): cama + puerta + ventana o lámpara dentro de la parcela, una vez en la vida: insignia 🏡 y fiesta de rangos.
+    function checkHouse() {
+      if (!city || save.get().life?.casaHecha) return false;
+      let bed = false, door = false, light = false;
+      for (let y = 24; y < 40 && !(bed && door && light); y++) for (let z = PLOT.z0; z <= PLOT.z1; z++) for (let x = PLOT.x0; x <= PLOT.x1; x++) {
+        const it = ITEM_OF(world.get(x, y, z)); if (!it) continue;
+        if (it.k === 'cama') bed = true; else if (it.kind === 'door') door = true; else if (it.kind === 'pane' || it.k === 'lampara') light = true;
+      }
+      if (!(bed && door && light)) return false;
+      save.update(s => { const l = s.life && typeof s.life === 'object' ? s.life : (s.life = { v: 1 }); l.casaHecha = 1; }); save.saveNow?.();
+      life?.give(15, 0); life?.celebrate(); ranks?.check(); return true;
     }
     const doGrab = () => { if (col.grab()) return true; grabBtn.classList.remove('wv-nope'); void grabBtn.offsetWidth; grabBtn.classList.add('wv-nope'); sfx('try'); return false; };
     press(grabBtn, doGrab);
@@ -479,7 +500,8 @@ export function mount(root, params = {}) {
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
     window.__wvDebug = { worldId, farm: farm && { ...farm.debug, point: { x: FARM.gate.x, z: FARM.gate.z + 8 }, go() { window.__wvDebug.teleport(FARM.gate.x, FARM.gate.z + 8, Math.PI); } }, fair: fair && fair.debug, oficios: oficios && oficios.debug, explore: explore && explore.debug, shop: shop && { open: () => shop.open(), close: () => shop.close(), buy: id => shop.buy(id), equip: id => shop.equip(id), tap: id => shop.tap(id), giveCoins: n => life.give(n, 0), get coins() { return life.coins; }, get owned() { return shop.owned(); }, get worn() { return shop.worn(); }, get isOpen() { return shop.isOpen; }, set tab(k) { shop.tab = k; }, btn: shop.btn }, ranks: ranks && { get points() { return ranks.points; }, get rank() { return ranks.rank; }, award: id => ranks.award(id), check: () => ranks.check(), get earned() { return ranks.earned; }, get counts() { return ranks.counts; }, get queued() { return ranks.queued; } }, companion, digger: diggerApi, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, map: mapUI, mapBtn, route: route && { get dest() { return route.dest; }, get points() { return route.points; }, get samples() { return route.samples; }, info: route.info, set: (x, z, icon = '📍') => route.set({ id: 'pin', icon, x, z }), clear: () => route.clear() }, vehicleObjs: vehicles, player, toPlot, moto, jeep, kart, bike, mountKart: () => mountV(kartO), mountBike: () => mountV(bikeO), kartBtn: kartO?.btn, bikeBtn: bikeO?.btn, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get viewMode() { return viewMode; }, get tool() { return tool; }, setTool, tapAt, get flashing() { return flashT > 0; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, secrets, guide, album, prizes, BAR, setSelected, doPlace, doRemove, history,
-      placeAt(x, y, z, id) { ensureAt(x, z); edits.begin(); edits.setCell(x, y, z, id); edits.commit(); jobs.onPlace([x, y, z], id); },
+      placeAt(x, y, z, id, rot) { ensureAt(x, z); edits.begin(); if (rot == null) edits.setCell(x, y, z, id); else edits.put(x, y, z, id, rot, true); edits.commit(); jobs.onPlace([x, y, z], id); }, // rot 0..3: pieza de la casa con su giro (frente: 0 sur, 1 este, 2 norte, 3 oeste)
+      toggleDoor(x, y, z) { ensureAt(x, z); return edits.toggleDoor(x, y, z, player); }, checkHouse, hotbar: () => hotbarRef, bar: () => BAR.slice(),
       removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); secrets?.onRemove(x, y, z); explore?.onRemove(x, y, z); },
       setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
       teleport(x, z, yaw) { world.ensureAround(x, z, 1); const y = surface(world, Math.floor(x), Math.floor(z)); player.x = Math.floor(x) + .5; player.z = Math.floor(z) + .5; player.y = (y < 0 ? world.sea : y + 1) + .01; player.vy = 0; if (yaw != null) player.yaw = yaw; persist(true); } };

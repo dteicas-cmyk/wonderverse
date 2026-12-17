@@ -1,6 +1,7 @@
-// Atlas de texturas dibujado por código: 4x16 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
+// Atlas de texturas dibujado por código: 4x24 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
 import * as THREE from '../vendor/three/three.module.js';
-export const TS = 16, N = 4, NR = 20; // N columnas, NR filas (80 tiles; los últimos 5 de la V-7: premios)
+import { PAINT_HOGAR } from './hogartex.js';
+export const TS = 16, N = 4, NR = 24; // N columnas, NR filas (80 tiles; los últimos 5 de la V-7: premios)
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -195,6 +196,8 @@ PAINT.push(
   // 67 ladrillo de piedra: bloques grises grandes con juntas oscuras
   (p, base, r) => { for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const row = y >> 3, off = row % 2 ? 4 : 0, j = y % 8 === 7 || (x + off) % 8 === 7; p(x, y, base(j ? 0x5a5f66 : y % 8 === 0 ? 0xa9b0b8 : 0x8a9199, 6)); } for (let i = 0; i < 8; i++) p(r() * TS | 0, r() * TS | 0, base(0x6f757c, 6)); },
 );
+
+PAINT.push(...PAINT_HOGAR); // 68..93: puertas, cristales y muebles de la casa (V-12)
 
 export function createAtlas() {
   const cv = document.createElement('canvas');

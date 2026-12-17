@@ -1,6 +1,7 @@
 // Datos del mundo de bloques, por trozos de 16x16 columnas y 64 de alto (ver docs/MUNDO.md).
 // Cada trozo se genera al momento desde la semilla del mundo y encima se ponen los cambios del jugador (edits).
 // Solo están en memoria los trozos cerca del jugador; los cambios se guardan aparte (blocks/store.js).
+import { blockDefs } from './hogar.js';
 export const CS = 16, H = 64, CH = CS * CS * H; // CH = celdas de un trozo; índice local: lx + 16*lz + 256*y
 export const SEA = 22; // nivel del mar del mundo de casa: el agua llega hasta y = SEA-1
 export const LIMIT = 30000; // nunca se generan trozos más allá (el mundo de casa acaba antes en mar abierto)
@@ -74,6 +75,7 @@ export const BLOCKS = [
   { name: 'metal', solid: true, kind: 'opaque', tiles: [66, 66, 66] },
   { name: 'ladrillo de piedra', solid: true, kind: 'opaque', tiles: [67, 67, 67] },
 ];
+BLOCKS.push(...blockDefs()); // 61+: puertas, cristales y muebles de la casa (V-12, ver hogar.js); kind 'model' = cajas dibujadas por el mallado
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));
 

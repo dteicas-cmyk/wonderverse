@@ -69,6 +69,38 @@ const BO = new Buf(), BT = new Buf();
 const QP = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], UV = [0, 0, 0, 0], AO = [0, 0, 0, 0], C = [0, 0, 0, 0];
 const CROSS_UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
+// Bloques con forma (V-12, puertas, cristales y muebles de hogar.js): cada caja saca sus 6 caras (+x,-x,+y,-y,+z,-z) con la baldosa recortada
+// según la posición dentro de la celda (como un trozo de bloque). Se giran 0..3 cuartos de vuelta alrededor del centro de la celda; el frente local es +z.
+const ROT = [(x, z) => [x, z], (x, z) => [z, -x], (x, z) => [-x, -z], (x, z) => [-z, x]];
+const FUV = [(x, y, z) => [1 - z, y], (x, y, z) => [z, y], (x, y, z) => [x, 1 - z], (x, y, z) => [x, z], (x, y, z) => [x, y], (x, y, z) => [1 - x, y]]; // u,v de baldosa por cara, sin espejos vistas desde fuera
+const LQ = [0, 0, 0], NB = [0, 0, 0];
+function emitModel(def, buf, pad, pi, wx, y, wz) {
+  const rot = def.rot, R = ROT[rot];
+  for (const bx of def.boxes) {
+    const b = bx.b, t = bx.t, one = typeof t === 'number';
+    for (let i = 0; i < 6; i++) {
+      if (bx.skip && i < 2) continue;
+      const f = FACES[i], a = f.a, lim = f.s > 0 ? b[a + 3] : b[a];
+      if (f.s > 0 ? lim >= 1 : lim <= 0) { // cara pegada al borde de la celda: si el vecino (ya girado) es opaco, no se ve
+        NB[0] = NB[1] = NB[2] = 0; NB[a] = f.s;
+        const [rx, rz] = R(NB[0], NB[2]);
+        if (OPAQUE[pad[pi + rx + NB[1] * PL + rz * PW]]) continue;
+      }
+      const tile = one ? t : t[i];
+      for (let k = 0; k < 4; k++) {
+        const [pu, pv] = f.c[k];
+        LQ[a] = lim; LQ[f.u] = pu ? b[f.u + 3] : b[f.u]; LQ[f.v] = pv ? b[f.v + 3] : b[f.v];
+        const [rx, rz] = R(LQ[0] - .5, LQ[2] - .5), [tu, tv] = FUV[i](LQ[0], LQ[1], LQ[2]);
+        QP[k][0] = wx + .5 + rx; QP[k][1] = y + LQ[1]; QP[k][2] = wz + .5 + rz;
+        UV[k] = tileUV(tile, tu, tv);
+        C[k] = bx.g ? 1 : (a === 1 ? (f.s < 0 ? .5 : 1) : AXL[(rot & 1) ? 2 - a : a]) * .96;
+      }
+      buf.quad(QP, C, UV, AO0);
+    }
+  }
+}
+const AO0 = [0, 0, 0, 0];
+
 // Devuelve { o, t }: geometrías opaca (incluye plantas) y transparente del trozo (cx, cz). Necesita los vecinos cargados (para el borde).
 export function buildChunk(world, cx, cz) {
   fillPad(world, cx, cz);
@@ -80,6 +112,7 @@ export function buildChunk(world, cx, cz) {
     const pi = P(x, y, z), id = pad[pi];
     if (!id) continue;
     const def = BLOCKS[id], bright = def.emit ? 1 : 0, wx = x0 + x, wz = z0 + z;
+    if (def.kind === 'model') { emitModel(def, def.trans ? BT : BO, pad, pi, wx, y, wz); continue; }
     if (def.kind === 'cross') { // dos planos cruzados, visibles por los dos lados
       const h = .85, uvs = CROSS_UV.map(([tx, ty]) => tileUV(def.tiles[1], tx, ty * h));
       for (const [ax, az, bx, bz] of [[.12, .12, .88, .88], [.88, .12, .12, .88]]) for (const flip of [0, 1]) {
