@@ -8,20 +8,23 @@ import * as THREE from '../vendor/three/three.module.js';
 import { BLOCKS } from './world.js';
 import { part, merge, BOX, CONE, MAT } from './vox.js';
 import { edgeArrow } from '../core/ui.js';
-import { SITES, pizza, socorrista, jardinero } from './oficiosgames.js';
+import { SITES as SITES1, pizza, socorrista, jardinero } from './oficiosgames.js';
+import { SITES2, bus, tren, pesca, FISH, shelterParts, placed } from './oficiosgames2.js';
 
-export { SITES };
+export const SITES = { ...SITES1, ...SITES2 };
+export { FISH };
 const FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif', NUMF = '-apple-system,"Segoe UI",system-ui,Roboto,sans-serif';
-const MAKERS = { pizza, socorrista, jardinero };
-const ORDER = ['pizza', 'socorrista', 'jardinero'], ICON = { pizza: '🍕', socorrista: '🛟', jardinero: '🌻' };
+const MAKERS = { pizza, socorrista, jardinero, bus, tren, pesca };
+const ORDER = ['pizza', 'socorrista', 'jardinero', 'bus', 'tren', 'pesca'], KEYS = [...ORDER, 'pesca2'], ICON = { pizza: '🍕', socorrista: '🛟', jardinero: '🌻', bus: '🚌', tren: '🚂', pesca: '🎣' };
+const HINT = { pizza: ['🍕', '🏍️'], socorrista: ['🆘', '🛟'], jardinero: ['🥀', '💧'], bus: ['🚌', '🚏'], tren: ['🚂', '📸'], pesca: ['🎣', '🐟'] };
 const PAD_R = 3.2, DWELL = 2.5, MAXLV = 12, REST = 2.2;
 const clampLv = v => Math.max(1, Math.min(MAXLV, Math.floor(Number(v)) || 1));
 
-export function createOficios({ scene, world, camera, player, host, life, save, sfx, parts, getRide, events, guide, tp, route = () => null, easy = false }) {
+export function createOficios({ scene, world, camera, player, host, life, save, sfx, parts, getRide, events, guide, tp, route = () => null, easy = false, veh = {}, prize = null, onFish = null }) {
   const group = new THREE.Group(); scene.add(group);
-  const STARTS = ORDER.map(id => { const s = SITES[id]; return { id, icon: ICON[id], x: s.x, y: s.y, z: s.z, r: PAD_R, by: s.y + 3.4, w: s.w }; });
-  let bz = 0, dead = false, G = null, lvPop = null, dwell = 0, shownI = -1, nearHint = [false, false, false], ctxRes = [], root = null;
-  const armed = STARTS.map(() => true), abandon = { pizza: 0, socorrista: 0, jardinero: 0 }, helpNext = { pizza: false, socorrista: false, jardinero: false };
+  const STARTS = KEYS.map(key => { const s = SITES[key], id = s.job || key; return { key, id, icon: ICON[id], x: s.x, y: s.y, z: s.z, r: PAD_R, by: s.y + 3.4, w: s.w }; });
+  let bz = 0, dead = false, G = null, lvPop = null, dwell = 0, shownI = -1, nearHint = KEYS.map(() => false), ctxRes = [], root = null;
+  const armed = STARTS.map(() => true), abandon = Object.fromEntries(ORDER.map(k => [k, 0])), helpNext = Object.fromEntries(ORDER.map(k => [k, false]));
   const v3 = new THREE.Vector3(), nodes = [], disposables = [], texCache = new Map(), mats = new Map();
   const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
 
@@ -73,6 +76,8 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
       part(BOX, 0, 4.4, 1.34, 0x38b8ff, { sx: 1.5, sy: .8, sz: .08 }), part(BOX, 0, 1.3, 1.6, 0xf4f1ea, { sx: .2, sy: 2.6, sz: .12, rx: -.35 }), part(BOX, 0, 1.3, 1.1, 0xf4f1ea, { sx: 1, sy: .12, sz: .12 }));
     const tm = new THREE.Mesh(merge(tp2), MAT); tm.position.set(T.x, 24, T.z); deco.add(tm); disposables.push(tm.geometry);
     const ts = sprite('🛟', 1.5, deco); ts.position.set(T.x, 28.4, T.z + 1.5);
+    const bd = SITES.bus, td = SITES.tren;
+    for (const [s0, len, ang] of [[bd, 3.8, Math.PI], [td, 8.4, Math.PI]]) { const g = placed(shelterParts(len, 0xe0a41a), s0.x, 25, s0.z, ang), m2 = new THREE.Mesh(g, MAT); deco.add(m2); disposables.push(g); } // marquesina del depósito de autobuses y andén del tren (mirando a la calzada)
   })();
   const marks = STARTS.map((st, i) => { // anillo dorado que late + columna de luz suave + icono (se ven de lejos)
     const g = new THREE.Group(), am = () => new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
@@ -115,6 +120,7 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
   const exitB = mk('button', 'position:absolute;top:340px;right:24px;z-index:7;display:none;width:88px;height:88px;border-radius:50%;border:4px solid #e0a41a;padding:0;background:linear-gradient(#26223a,#0f0e1a);box-shadow:0 5px 0 #6b4a0e,0 8px 14px rgba(0,0,0,.35);cursor:pointer;touch-action:none;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent', '<span style="font-size:50px;line-height:1;pointer-events:none">❌</span>');
   exitB.setAttribute('aria-label', 'Salir'); host.append(exitB); nodes.push(exitB);
   exitB.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); end(false); sfx('tap'); });
+  const panel = mk('div', 'position:absolute;top:150px;right:268px;z-index:7;display:none;align-items:center;gap:8px;padding:6px 14px;border-radius:40px;background:linear-gradient(#26223a,#0f0e1a);border:4px solid #e0a41a;box-shadow:0 0 14px rgba(255,200,60,.45),0 6px 12px rgba(0,0,0,.35);pointer-events:none'); panel.setAttribute('aria-hidden', 'true'); host.append(panel); nodes.push(panel); // asientos del autobús (puntos con el destino)
   let chipKey = '';
   function paintChip(p) {
     const k = `${G.id}|${p.n}|${p.total}|${G.level}|${p.left}|${getBest(G.id)}`; if (k === chipKey) return; chipKey = k;
@@ -129,7 +135,8 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
   };
   const ctx = {
     player, camera, world, sfx, parts, host, mk, screenOf, puff, burst, glowTex, col, getRide: () => getRide?.() || null, vmat: MAT, easy,
-    root: null, level: 1, help: false,
+    root: null, level: 1, help: false, site: null, veh, save, panel,
+    catchFish(idx) { const id = FISH[idx].id, n = Math.floor(Number(save.get().life?.fish?.[id])) || 0; putMap('fish', id, n + 1); if (n === 0) { try { prize?.('fish', 'fish:' + idx); onFish?.(); } catch { /* sin premio */ } } return n === 0; }, // pez nuevo → bloque de premio
     sprite: (e, size, parent) => sprite(e, size, parent || ctx.root),
     glow: (x, y, z, c2, size, op, parent) => glow(x, y, z, c2, size, op, parent || ctx.root, ctxRes),
     own(o) { ctxRes.push(o); return o; },
@@ -158,16 +165,16 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
     if (root) { scene.remove(root); root = null; ctx.root = null; } for (const r of ctxRes) { try { r.dispose?.(); } catch { /* ya liberado */ } } ctxRes = [];
   }
   function make() {
-    root = new THREE.Group(); scene.add(root); ctx.root = root; ctx.level = G.level; ctx.help = G.help; G.game = MAKERS[G.id](ctx); if (G.game.debug) G.game.debug.upd = G.game.update;
+    root = new THREE.Group(); scene.add(root); ctx.root = root; ctx.level = G.level; ctx.help = G.help; ctx.site = SITES[STARTS[G.i].key]; G.game = MAKERS[G.id](ctx); if (G.game.debug) G.game.debug.upd = G.game.update;
   }
   function start(i) {
-    if (typeof i === 'string') i = ORDER.indexOf(i);
+    if (typeof i === 'string') i = STARTS.findIndex(s => s.key === i || s.id === i);
     if (G || dead || i < 0 || i >= STARTS.length) return false; const st = STARTS[i];
     if (events?.active) events.stop(true); life.blocked = true; life.hideArrow = true; guide?.hide?.();
     const lv = easy ? Math.min(3, getLv(st.id)) : getLv(st.id);
     G = { id: st.id, icon: st.icon, i, game: null, done: false, coins: 0, t: 0, level: lv, help: helpNext[st.id], rest: 0 }; make();
     armed[i] = false; dwell = 0; chipKey = ''; bub.style.display = 'none'; shownI = -1; chip.style.display = 'flex'; exitB.style.display = 'flex'; sfx('event');
-    guide?.first('oficio:' + st.id, 'tu-puedes', st.id === 'pizza' ? ['🍕', '🏍️'] : st.id === 'socorrista' ? ['🆘', '🛟'] : ['🥀', '💧']);
+    guide?.first('oficio:' + st.id, 'tu-puedes', HINT[st.id]);
     paintChip(G.game.prog()); return true;
   }
   function restart() { disposeGame(); make(); G.done = false; G.rest = 0; chipKey = ''; paintChip(G.game.prog()); sfx('event'); }
@@ -209,13 +216,13 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
     } else { dwell = 0; if (shownI >= 0) { shownI = -1; bub.style.display = 'none'; } }
   }
 
-  const idx = id => (typeof id === 'number' ? id : ORDER.indexOf(id));
+  const idx = id => (typeof id === 'number' ? id : STARTS.findIndex(s => s.key === id || s.id === id));
   const dbg = {
     STARTS, group, ctx, marks,
     get state() { return { active: G ? { id: G.id, i: G.i, done: G.done, coins: G.coins, level: G.level, help: G.help, ...G.game.prog() } : null, lv: Object.fromEntries(ORDER.map(t => [t, getLv(t)])), best: Object.fromEntries(ORDER.map(t => [t, getBest(t)])), wins: Object.fromEntries(ORDER.map(t => [t, getWins(t)])), shown: shownI, abandon: { ...abandon }, helpNext: { ...helpNext } }; },
     get game() { return G ? G.game.debug : null; },
     get bubble() { return bub; }, exitBtn: exitB, chip,
-    start: id => start(idx(id)), stop: () => end(true), tapBubble: () => bub.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })),
+    start: id => start(idx(id)), get panel() { return panel; }, stop: () => end(true), tapBubble: () => bub.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })),
     teleport(id) { const st = STARTS[idx(id)]; if (st) tp?.(st.x, st.z, 0); },
     autoStep() { if (!G || G.done) return false; return G.game.debug.autoStep(); },
     get level() { return G ? G.level : null; },

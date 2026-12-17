@@ -13,6 +13,7 @@ export const PRIZE_LISTS = {
   eggs: [B.MAGMA, B.NEON, B.CRYSTAL, B.PEARL, B.ROSA, B.GEMA],
   treasures: [B.ORO, B.GEMA, B.ROSA, B.HIERRO, B.CARBON],
   places: [B.OBSIDIANA, B.METAL, B.MAGMA, B.NEON, B.PIEDRA_LADRILLO], // lugares descubiertos (V-8): materiales oscuros
+  fish: [B.CONCHA, B.PEARL, B.HIELO, B.CRYSTAL, B.NEON, B.GEMA, B.ORO, B.MAGMA], // peces nuevos (V-11): materiales marinos y de tesoro
 };
 const SPARK = ['✨', '⭐', '💥', '✨'], SHOW_MS = 2400;
 
