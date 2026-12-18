@@ -18,6 +18,7 @@ const CSS = `
 .wv-slot.tool{background:rgba(214,98,48,.78)}
 .wv-slot.tool svg{width:56px;height:56px;pointer-events:none}
 .wv-slot.tool.on{background:rgba(238,112,56,.95)}
+.wv-slot.tool.dia{box-shadow:0 0 0 3px #47e0ff,0 0 16px 4px rgba(71,224,255,.7)}
 .wv-slot{position:relative}
 .wv-cnt{position:absolute;right:-5px;bottom:-5px;min-width:32px;height:32px;padding:0 5px;box-sizing:border-box;border-radius:16px;background:#ffd978;color:#2a1d00;border:3px solid #fff;font:900 20px/26px -apple-system,system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 2px 5px rgba(0,0,0,.4)}
 .wv-slot.dim canvas{filter:grayscale(1);opacity:.5}.wv-slot.dim .wv-cnt{background:#cfd3d9;color:#555}
@@ -100,6 +101,9 @@ const isolate = n => { for (const ev of ['touchstart', 'mousedown']) n.addEventL
 
 // Pico (eliminar): primera casilla de la barra, a la izquierda de los bloques.
 const PICK = '<svg viewBox="0 0 64 64"><path d="M14 54 40 28" stroke="#8a5a2b" stroke-width="7" stroke-linecap="round"/><path d="M12 26C20 10 44 8 56 20 46 16 38 18 32 24 28 28 24 24 12 26Z" fill="#aab4c0" stroke="#5d6772" stroke-width="3" stroke-linejoin="round"/><path d="M20 21C28 15 40 14 48 19" stroke="#e8eef4" stroke-width="3" stroke-linecap="round" fill="none"/></svg>';
+// Pico de diamante (tanda 4): mismo dibujo, cabeza cian con brillo; sale en la barra en cuanto se fabrica (mine.save.pick).
+const PICK_D = '<svg viewBox="0 0 64 64"><path d="M14 54 40 28" stroke="#8a5a2b" stroke-width="7" stroke-linecap="round"/><path d="M12 26C20 10 44 8 56 20 46 16 38 18 32 24 28 28 24 24 12 26Z" fill="#2fe0ff" stroke="#0b7c9c" stroke-width="3" stroke-linejoin="round"/><path d="M20 21C28 15 40 14 48 19" stroke="#e8ffff" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M50 6l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff"/></svg>';
+export function pickIcon(kind, px = 56) { const d = document.createElement('div'); d.innerHTML = kind === 'diamond' ? PICK_D : PICK; const sv = d.firstChild; sv.style.cssText = `width:${px}px;height:${px}px;display:block;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))`; return sv; }
 
 export function createHotbar(host, atlasTex, ids, onPick, onTool) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
@@ -124,6 +128,7 @@ export function createHotbar(host, atlasTex, ids, onPick, onTool) {
       toolSlot?.classList.remove('on'); for (const [k, s] of slots) s.classList.toggle('on', k === id);
       const s = slots.get(id); if (s && bar.scrollWidth > bar.clientWidth + 2 && (s.offsetLeft < bar.scrollLeft + 90 || s.offsetLeft + 80 > bar.scrollLeft + bar.clientWidth - 90)) bar.scrollLeft = s.offsetLeft - bar.clientWidth / 2 + 40;
     },
+    setPick(kind) { if (toolSlot) { toolSlot.innerHTML = kind === 'diamond' ? PICK_D : PICK; toolSlot.classList.toggle('dia', kind === 'diamond'); } }, // el pico de la barra: de piedra o de diamante
     selectTool() { for (const s of slots.values()) s.classList.remove('on'); toolSlot?.classList.add('on'); },
     slot: id => slots.get(id), // el botón de un bloque (para que el premio vuele hasta él)
     glowTool(on) { toolSlot?.classList.toggle('hint', !!on); },

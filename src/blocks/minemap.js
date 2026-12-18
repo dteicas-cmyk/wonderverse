@@ -5,11 +5,12 @@
 // Zoom ➕/➖ y arrastrar. Sin texto.
 import { B, CH, CS, ckey } from './world.js';
 import { Y2, SHAFT } from './minegen2.js';
+import { Y3, FLOOR3 } from './minegen3.js';
 import { STATION, TRACK } from './minegen.js';
 
 export const MAP_N = 176; // 11 trozos de 16: de 0 a 175
 const FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif', mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
-const C = { rock: [11, 13, 20], open: [122, 140, 168], hall: [196, 154, 94], water: [58, 130, 216], gem: [182, 112, 255] };
+const C = { rock: [11, 13, 20], open: [122, 140, 168], hall: [196, 154, 94], water: [58, 130, 216], gem: [182, 112, 255], lava: [255, 112, 24], dia: [64, 230, 255], open3: [122, 108, 120], vault: [210, 190, 230] };
 const Y1 = 41;
 
 export function createMineMap({ host, world, save, sfx, getState, floorOpen, onPick, onClear, onOpen, onClose, zoom = .72 }) {
@@ -28,7 +29,7 @@ export function createMineMap({ host, world, save, sfx, getState, floorOpen, onP
   // ---- el plano de un piso (una vez) ----
   function paintFloors() {
     const tmp = new Uint8Array(CH), t0 = performance.now(), px = {}, id = {};
-    for (const f of [1, 2]) { const c = document.createElement('canvas'); c.width = c.height = MAP_N; cvs[f] = c; id[f] = c.getContext('2d').createImageData(MAP_N, MAP_N); px[f] = id[f].data; }
+    for (const f of [1, 2, 3]) { const c = document.createElement('canvas'); c.width = c.height = MAP_N; cvs[f] = c; id[f] = c.getContext('2d').createImageData(MAP_N, MAP_N); px[f] = id[f].data; }
     const put = (f, x, z, c) => { const i = (z * MAP_N + x) * 4; px[f][i] = c[0]; px[f][i + 1] = c[1]; px[f][i + 2] = c[2]; px[f][i + 3] = 255; };
     const at = (d, lx, lz, y) => d[lx | (lz << 4) | (y << 8)];
     for (let cz = 0; cz < MAP_N / CS; cz++) for (let cx = 0; cx < MAP_N / CS; cx++) {
@@ -42,9 +43,13 @@ export function createMineMap({ host, world, save, sfx, getState, floorOpen, onP
         let c2 = C.rock; const o2 = at(d, lx, lz, Y2 + 1) === 0 || at(d, lx, lz, Y2 + 1) === B.WATER;
         if (at(d, lx, lz, Y2 - 1) === B.WATER) c2 = C.water; else if (o2) { c2 = at(d, lx, lz, Y2 - 1) === B.PLANK ? C.hall : C.open; for (let y = Y2; y < Y2 + 4; y++) { const b = at(d, lx, lz, y); if (b === B.CRISTAL_MORADO || b === B.AMATISTA) { c2 = C.gem; break; } } }
         put(2, x, z, c2);
+        // piso 3: lava en y 3 (canal), suelo abierto en y 5, sala de tablones, gemas a la vista (diamante y piedra de luna brillan en el mapa)
+        let c3 = C.rock; const o3 = at(d, lx, lz, Y3) === 0 || at(d, lx, lz, Y3 + 1) === 0 && at(d, lx, lz, Y3) !== B.GEODA;
+        if (at(d, lx, lz, Y3 - 2) === B.LAVA) c3 = C.lava; else if (o3) { c3 = at(d, lx, lz, FLOOR3) === B.PLANK ? C.hall : at(d, lx, lz, FLOOR3) === B.OBSIDIANA && x > 140 ? C.vault : C.open3; for (let y = Y3; y < Y3 + 3; y++) { const b = at(d, lx, lz, y); if (b === B.DIAMANTE || b === B.PIEDRA_LUNA) { c3 = C.dia; break; } } }
+        put(3, x, z, c3);
       }
     }
-    for (const f of [1, 2]) cvs[f].getContext('2d').putImageData(id[f], 0, 0);
+    for (const f of [1, 2, 3]) cvs[f].getContext('2d').putImageData(id[f], 0, 0);
     return performance.now() - t0;
   }
 
@@ -60,7 +65,7 @@ export function createMineMap({ host, world, save, sfx, getState, floorOpen, onP
     shell.tabs = mk('div', 'position:absolute;display:flex;gap:14px;align-items:center'); shell.append(shell.tabs);
     for (const f of [1, 2, 3]) {
       const t = mk('button', `position:relative;width:92px;height:92px;${ROUND};border:6px solid #e0a41a;font:900 58px/1 -apple-system,system-ui,sans-serif;color:#ffe9a8;background:radial-gradient(#4b4668,#1a1830);box-shadow:0 6px 0 #6b4a0e`, String(f));
-      t.dataset.f = f; t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (f === 3 || !floorOpen(f)) { sfx('try'); t.classList.remove('wv-nope'); void t.offsetWidth; t.classList.add('wv-nope'); return; } sfx('tap'); setFloor(f); }); shell.tabs.append(t);
+      t.dataset.f = f; t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!floorOpen(f)) { sfx('try'); t.classList.remove('wv-nope'); void t.offsetWidth; t.classList.add('wv-nope'); return; } sfx('tap'); setFloor(f); }); shell.tabs.append(t);
     }
     const zc = mk('div', 'position:absolute;display:flex;gap:14px'); shell.zc = zc;
     for (const [ch, k] of [['➖', 1 / 2.2], ['➕', 2.2]]) { const z = mk('button', `width:84px;height:84px;${ROUND};border:5px solid #fff;font-size:46px;background:linear-gradient(#cfe9ff,#7db8f0);box-shadow:0 6px 0 #4a82c0`, ch); z.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sfx('tap'); zoomTo(Z * k); }); zc.append(z); }
@@ -87,9 +92,9 @@ export function createMineMap({ host, world, save, sfx, getState, floorOpen, onP
   function zoomTo(nz) { const cx = wx(S / 2), cz = wz(S / 2); Z = nz; TX = S / 2 - cx / MAP_N * S * Z; TY = S / 2 - cz / MAP_N * S * Z; applyView(); }
   function centerOn(x, z) { TX = S / 2 - x / MAP_N * S * Z; TY = S / 2 - z / MAP_N * S * Z; applyView(); }
 
-  function setFloor(f) { view = f; inner.textContent = ''; const c = cvs[f]; c.style.cssText = 'display:block;width:100%;height:100%;image-rendering:pixelated'; inner.append(c); drawIcons(); paintTabs(); const st = getState(); const p = st.floor === f ? st.player : f === 2 ? { x: 80, z: 84 } : { x: 80, z: 80 }; Z = Math.max(Z, 1); centerOn(p.x, p.z); }
+  function setFloor(f) { view = f; inner.textContent = ''; const c = cvs[f]; c.style.cssText = 'display:block;width:100%;height:100%;image-rendering:pixelated'; inner.append(c); drawIcons(); paintTabs(); const st = getState(); const p = st.floor === f ? st.player : f === 1 ? { x: 80, z: 80 } : { x: 80, z: 84 }; Z = Math.max(Z, 1); centerOn(p.x, p.z); }
   function paintTabs() {
-    for (const t of shell.tabs.children) { const f = +t.dataset.f, ok = f !== 3 && floorOpen(f), here = f === view; t.style.borderColor = here ? '#47e0ff' : ok ? '#e0a41a' : '#4a4f5a'; t.style.color = ok ? '#ffe9a8' : '#7b8190'; t.style.filter = ok ? '' : 'grayscale(1) brightness(.8)'; t.style.boxShadow = here ? '0 6px 0 #0b6a80,0 0 22px rgba(71,224,255,.8)' : ok ? '0 6px 0 #6b4a0e' : '0 6px 0 #2a2d34'; t.innerHTML = ok ? String(f) : `${f}<span style="position:absolute;right:-8px;bottom:-8px;font-size:38px;line-height:1;font-family:${FONT}">🔒</span>`; }
+    for (const t of shell.tabs.children) { const f = +t.dataset.f, ok = floorOpen(f), here = f === view; t.style.borderColor = here ? '#47e0ff' : ok ? '#e0a41a' : '#4a4f5a'; t.style.color = ok ? '#ffe9a8' : '#7b8190'; t.style.filter = ok ? '' : 'grayscale(1) brightness(.8)'; t.style.boxShadow = here ? '0 6px 0 #0b6a80,0 0 22px rgba(71,224,255,.8)' : ok ? '0 6px 0 #6b4a0e' : '0 6px 0 #2a2d34'; t.innerHTML = ok ? String(f) : `${f}<span style="position:absolute;right:-8px;bottom:-8px;font-size:38px;line-height:1;font-family:${FONT}">🔒</span>`; }
   }
   function drawIcons() {
     icons.textContent = ''; items = []; meEl = pinEl = null; const st = getState();
@@ -99,7 +104,8 @@ export function createMineMap({ host, world, save, sfx, getState, floorOpen, onP
     if (view === 1) {
       put(ic('⛏️', 46, '#ffcf4d'), STATION.cx - 1, STATION.cz - 2.5); put(ic('👷', 36), STATION.miner.x - .5, STATION.miner.z + 1.5); put(ic('🛠️', 36), STATION.mesa.x + 2.5, STATION.mesa.z + 1.4);
       put(ic('⬇️', 40, '#47e0ff'), 82.5, 67.5, -90); put(ic('🛗', 38, '#47e0ff'), ex.x - 1, ex.z + 2.2);
-    } else { put(ic('🛗', 42, '#47e0ff'), ex.x, ex.z); put(ic('⬆️', 38, '#47e0ff'), 85.5, 61.5, -90); if (st.lake) put(ic('💧', 54, '#3a82d8'), st.lake.cx, st.lake.cz); }
+    } else if (view === 2) { put(ic('🛗', 42, '#47e0ff'), ex.x, ex.z); put(ic('⬆️', 38, '#47e0ff'), 85.5, 61.5, -90); put(ic('⬇️', 38, '#ff9a2e'), 68.5, 78.5, -90); if (st.lake) put(ic('💧', 54, '#3a82d8'), st.lake.cx, st.lake.cz); }
+    else { put(ic('🛗', 42, '#47e0ff'), ex.x, ex.z); put(ic('⬆️', 38, '#ff9a2e'), 68.5, 77.5, -90); if (st.vault) put(ic('💎', 50, '#40e6ff'), st.vault.cx + .5, st.vault.cz + .5); if (st.heart) put(ic('🔥', 54, '#ff7018'), st.heart.cx, st.heart.cz); }
     for (const c of save.get().mine?.carts || []) if (c.w === 'mine' && (c.y >= 30 ? 1 : 2) === view) put(ic('🛒', 32, '#c9a24a'), c.x + .5, c.z + .5);
     if (st.marker && st.marker.floor === view) { pinEl = mk('div', `position:absolute;left:0;top:0;font-size:64px;line-height:1;font-family:${FONT};filter:drop-shadow(0 4px 4px rgba(0,0,0,.6));z-index:3`, '📍'); anim(pinEl, [{ filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.6)) brightness(1)' }, { filter: 'drop-shadow(0 4px 4px rgba(0,0,0,.6)) brightness(1.6)' }], { duration: 700, iterations: Infinity, direction: 'alternate' }); put(pinEl, st.marker.x, st.marker.z, -100); }
     if (st.floor === view) { // Ian: aro verde con flecha hacia donde mira (x a la derecha, z hacia abajo)

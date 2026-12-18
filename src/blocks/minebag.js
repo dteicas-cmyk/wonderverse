@@ -4,10 +4,10 @@
 import { B } from './world.js';
 import { icon } from './hotbar.js';
 
-// Las 8 casillas de la colección: las 6 primeras existen hoy (amatista y rubí desde la tanda 3); las otras 2 son del piso 3 (siempre silueta con 🔒).
+// Las 8 casillas de la colección (amatista y rubí desde la tanda 3; diamante y piedra de luna, del piso 3 desde la tanda 4).
 export const KINDS = [
   { key: 'carbon', id: B.CARBON }, { key: 'hierro', id: B.HIERRO }, { key: 'cobre', id: B.COBRE }, { key: 'esmeralda', id: B.ESMERALDA },
-  { key: 'amatista', id: B.AMATISTA }, { key: 'rubi', id: B.RUBI }, { key: 'diamante', emoji: '💎' }, { key: 'luna', emoji: '🌙' },
+  { key: 'amatista', id: B.AMATISTA }, { key: 'rubi', id: B.RUBI }, { key: 'diamante', id: B.DIAMANTE }, { key: 'luna', id: B.PIEDRA_LUNA },
 ];
 export const KEY_OF = Object.fromEntries(KINDS.filter(k => k.id != null).map(k => [k.id, k.key])); // id de bloque → clave de mineral
 export const ID_OF = Object.fromEntries(KINDS.filter(k => k.id != null).map(k => [k.key, k.id]));

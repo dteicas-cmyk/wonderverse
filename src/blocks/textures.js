@@ -1,7 +1,7 @@
 // Atlas de texturas dibujado por código: 4x24 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
 import * as THREE from '../vendor/three/three.module.js';
 import { PAINT_HOGAR } from './hogartex.js';
-export const TS = 16, N = 4, NR = 25; // N columnas, NR filas (100 tiles; 96-99 = piso 2 de la mina)
+export const TS = 16, N = 4, NR = 27; // N columnas, NR filas (108 tiles; 96-99 = piso 2 de la mina, 100-106 = piso 3 y bloques de lujo)
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -252,6 +252,59 @@ PAINT.push(
       p(cx + x, cy + y, base(d > rr - 1 ? 0x282430 : d < rr * .45 ? 0x6b6277 : 0x544c60, 5));
     }
     for (let i = 0; i < 6; i++) p(r() * TS | 0, r() * TS | 0, base(0x8a5cc8, 8)); // motas moradas: promete cristal dentro
+  },
+);
+
+// ---- Mina, piso 3 (tanda 4): basalto (100), lava (101), diamante (102), piedra de luna (103), suelo de diamante (104), lámpara lunar (105), rubí pulido (106) ----
+PAINT.push(
+  // 100 basalto: roca oscura azulada con vetitas claras y alguna chispa cálida
+  (p, base, r) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x2c303c, 8));
+    for (let i = 0; i < 5; i++) { let x = r() * TS | 0, y = r() * TS | 0; for (let k = 0; k < 4; k++) { p(x, y, base(0x40465a, 5)); if (r() < .5) x++; else y++; } }
+    for (let i = 0; i < 6; i++) p(r() * TS | 0, r() * TS | 0, base(0x1c1f28, 5));
+    for (let i = 0; i < 2; i++) p(r() * TS | 0, r() * TS | 0, base(0x9a4a22, 10));
+  },
+  // 101 lava: naranja vivo con remolinos amarillos y costras oscuras (semitransparente solo un poco)
+  (p, base, r) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+      const w = Math.sin(x * .7 + Math.sin(y * .5) * 2) + Math.sin(y * .8 - x * .3), c = w > 1.1 ? 0xffd23a : w > .3 ? 0xff8a1c : w > -.6 ? 0xff5a10 : 0xd23a08;
+      p(x, y, [...base(c, 10), 238]);
+    }
+    for (let i = 0; i < 5; i++) p(r() * TS | 0, r() * TS | 0, [...base(0xfff0a0, 6), 240]);
+  },
+  // 102 diamante: gemas cian con brillo sobre roca oscura (el bloque emite luz)
+  gems([[4, 4, 3], [11, 5, 2], [6, 11, 3], [13, 12, 2]], 0x0b7c9c, 0x2fe0ff, 0xdcffff),
+  // 103 piedra de luna: bultos redondos blanco azulados, muy claros (el bloque emite luz)
+  (p, base, r) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x3a4254, 6));
+    for (const [cx, cy, rr] of [[5, 5, 4.4], [11, 10, 4.8], [11, 3, 2.4], [3, 12, 2.6]]) for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
+      const d = Math.hypot(x, y); if (d > rr) continue;
+      p(cx + x, cy + y, base(d > rr - 1 ? 0x8fb4e8 : d < rr * .4 ? 0xffffff : 0xd8ecff, 4));
+    }
+    for (const [x, y] of [[4, 4], [10, 9], [3, 11]]) p(x, y, [255, 255, 255]);
+  },
+  // 104 suelo de diamante: baldosas cian pulidas con bisel y destello
+  (p, base) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+      const lx = x % 8, ly = y % 8, edge = lx === 0 || ly === 0, lit = lx === 1 || ly === 1, dark = lx === 7 || ly === 7;
+      p(x, y, base(edge ? 0x0c5f78 : lit ? 0xb8fbff : dark ? 0x2aa8c8 : 0x58dcf0, 4));
+    }
+    for (const [x, y] of [[3, 3], [4, 3], [3, 4], [11, 11], [12, 11], [11, 12]]) p(x, y, [255, 255, 255]);
+  },
+  // 105 lámpara lunar: núcleo casi blanco con marco azul grisáceo (el bloque emite luz)
+  (p, base) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+      const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)), cross = (x === 7 || x === 8 || y === 7 || y === 8) && d > 2;
+      p(x, y, base(d > 6.5 ? 0x6f86b0 : cross ? 0xa9bfe6 : d > 5 ? 0xdbe8ff : 0xffffff, 3));
+    }
+  },
+  // 106 rubí pulido: ladrillos de gema roja con bisel claro (el bloque emite luz suave)
+  (p, base) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+      const row = y >> 2, ox = row % 2 ? 4 : 0, lx = (x + ox) % 8, ly = y % 4, edge = lx === 0 || ly === 3, lit = ly === 0 && lx > 0;
+      p(x, y, base(edge ? 0x6a0a1c : lit ? 0xff9aa8 : lx === 1 ? 0xf0455c : 0xd4203c, 5));
+    }
+    for (const [x, y] of [[3, 1], [11, 5], [6, 9], [14, 13]]) p(x, y, [255, 230, 235]);
   },
 );
 

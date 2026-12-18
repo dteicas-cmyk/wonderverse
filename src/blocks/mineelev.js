@@ -6,10 +6,11 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { Builder } from '../race/geo.js';
 import { SHAFT } from './minegen2.js';
+import { Y3 } from './minegen3.js';
 
 const FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif', DUR = 3.2, CAB = 1.2; // medio lado de la jaula
-export const floorOf = y => (y >= 30 ? 1 : 2); // piso 1: suelo en y 41; piso 2: suelo en y 21 (la rampa pasa por medio)
-export const dockY = f => (f === 1 ? SHAFT.top : SHAFT.bottom);
+export const floorOf = y => (y >= 30 ? 1 : y >= 12.5 ? 2 : 3); // piso 1: suelo en y 41; piso 2: suelo en y 21; piso 3: suelo en y 5 (las rampas pasan por medio)
+export const dockY = f => (f === 1 ? SHAFT.top : f === 2 ? SHAFT.bottom : Y3);
 const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
 const ease = u => u * u * (3 - 2 * u);
 
@@ -41,7 +42,7 @@ export function createElevator({ scene, world, camera, player, host, avatar, sav
 
   // ---- el tapón del agujero del suelo del piso 1 (físico, sin bloques): solo con Ian en el piso 1 ----
   const baseSolid = world.solidAt.bind(world);
-  world.solidAt = (x, y, z) => (y === SHAFT.lidY && x >= SHAFT.x0 && x <= SHAFT.x1 && z >= SHAFT.z0 && z <= SHAFT.z1 && floorOf(player.y) === 1 && !lifting) || baseSolid(x, y, z);
+  world.solidAt = (x, y, z) => (x >= SHAFT.x0 && x <= SHAFT.x1 && z >= SHAFT.z0 && z <= SHAFT.z1 && !lifting && ((y === SHAFT.lidY && floorOf(player.y) === 1) || (y === SHAFT.bottom - 1 && floorOf(player.y) === 2))) || baseSolid(x, y, z); // piso 2: también se tapa el suelo que el hueco le quita a la sala
 
   // ---- el panelito de botones ----
   const panel = mk('div', `position:absolute;left:116px;top:214px;z-index:7;display:none;flex-direction:column;gap:12px;align-items:center;padding:14px 12px;border-radius:44px;background:linear-gradient(#2b2745,#0f0e1a);border:5px solid #e0a41a;box-shadow:0 0 18px rgba(255,200,60,.5),0 10px 18px rgba(0,0,0,.4);touch-action:none;zoom:${zoom}`);
@@ -58,7 +59,7 @@ export function createElevator({ scene, world, camera, player, host, avatar, sav
     panel.append(btn); btns.set(k, { btn, lock });
   }
   host.append(panel); nodes.push(panel);
-  const open = k => k === 'sun' || (k !== 3 && floorOpen(k)); // el 3 todavía no existe
+  const open = k => k === 'sun' || floorOpen(k);
   function paint() {
     const cur = floorOf(player.y);
     for (const [k, { btn, lock }] of btns) {

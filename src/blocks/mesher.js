@@ -128,7 +128,7 @@ export function buildChunk(world, cx, cz) {
     }
     const m = def.kind === 'trans' ? BT : BO, opaque = def.kind === 'opaque';
     if (opaque && OPAQUE[pad[pi + 1]] && OPAQUE[pad[pi - 1]] && OPAQUE[pad[pi + PL]] && OPAQUE[pad[pi - PL]] && OPAQUE[pad[pi + PW]] && OPAQUE[pad[pi - PW]]) continue; // enterrado
-    const top = id === B.WATER && pad[pi + PL] !== B.WATER ? .88 : 1;
+    const top = (id === B.WATER || id === B.LAVA) && pad[pi + PL] !== id ? .88 : 1;
     const wp = [wx, y, wz];
     for (const f of FACES) {
       const ni = pi + f.s * STEP[f.a], nid = pad[ni];

@@ -77,6 +77,7 @@ export function sfx(name) {
   if (name === 'pop') return pop();
   if (name === 'place') return place();
   if (name === 'break') return brk();
+  if (name === 'tss') return tss();
   if (RACE[name]) return synth(RACE[name]);
   if (!ctx) return;
   const vol = save.get().settings.volume * 0.25;
@@ -124,6 +125,17 @@ function brk() {
   o.type = 'sine'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
   g2.gain.setValueAtTime(vol * .8, t); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
   o.connect(g2).connect(ctx.destination); o.start(t); o.stop(t + 0.15);
+}
+
+// "tss": soplido corto de vapor (lava que se enfría), suave y agudo; nunca asusta.
+function tss() {
+  if (!ctx) return;
+  const vol = save.get().settings.volume * 0.22, t = ctx.currentTime;
+  if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  n.buffer = noiseBuf; f.type = 'highpass'; f.frequency.setValueAtTime(2600, t); f.frequency.linearRampToValueAtTime(4200, t + 0.2);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+  n.connect(f).connect(g).connect(ctx.destination); n.start(t); n.stop(t + 0.2);
 }
 
 // Sonidos de las carreras, generados por código: [tipo, f inicial, f final, duración, volumen, retardo]. Suaves y agradables.

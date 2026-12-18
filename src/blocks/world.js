@@ -89,6 +89,14 @@ B.AMATISTA = BLOCKS.length; BLOCKS.push({ name: 'amatista', solid: true, kind: '
 B.RUBI = BLOCKS.length; BLOCKS.push({ name: 'rubi', solid: true, kind: 'opaque', emit: true, tiles: [97, 97, 97] });
 B.CRISTAL_MORADO = BLOCKS.length; BLOCKS.push({ name: 'cristal morado', solid: true, kind: 'opaque', emit: true, tiles: [98, 98, 98] }); // bloque de lujo (la mesa lo fabrica con amatista)
 B.GEODA = BLOCKS.length; BLOCKS.push({ name: 'geoda', solid: true, kind: 'opaque', tiles: [99, 99, 99] });
+// Piso 3 de la mina, "el corazón de lava" (tanda 4): ids 166-172, tiles 100-106 (el atlas pasa a 4x27). La lava NO es sólida y NUNCA hace daño (mine.js empuja a Ian hacia atrás).
+B.BASALTO = BLOCKS.length; BLOCKS.push({ name: 'basalto', solid: true, kind: 'opaque', tiles: [100, 100, 100] });
+B.LAVA = BLOCKS.length; BLOCKS.push({ name: 'lava', solid: false, kind: 'trans', emit: true, tiles: [101, 101, 101] });
+B.DIAMANTE = BLOCKS.length; BLOCKS.push({ name: 'diamante', solid: true, kind: 'opaque', emit: true, tiles: [102, 102, 102] });
+B.PIEDRA_LUNA = BLOCKS.length; BLOCKS.push({ name: 'piedra de luna', solid: true, kind: 'opaque', emit: true, tiles: [103, 103, 103] });
+B.SUELO_DIAMANTE = BLOCKS.length; BLOCKS.push({ name: 'suelo de diamante', solid: true, kind: 'opaque', tiles: [104, 104, 104] }); // bloques de lujo (la mesa los fabrica)
+B.LAMPARA_LUNAR = BLOCKS.length; BLOCKS.push({ name: 'lampara lunar', solid: true, kind: 'opaque', emit: true, tiles: [105, 105, 105] });
+B.RUBI_PULIDO = BLOCKS.length; BLOCKS.push({ name: 'rubi pulido', solid: true, kind: 'opaque', emit: true, tiles: [106, 106, 106] });
 export const IS_RAIL = Uint8Array.from(BLOCKS, b => +(b.kind === 'rail')); // para el rayo, el mallado y poner bloques
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));

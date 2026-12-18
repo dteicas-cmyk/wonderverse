@@ -15,11 +15,12 @@ import { createMesa, RECIPES, PRICES } from './mesa.js';
 import { lineGeometry, straightLine } from './railnet.js';
 import { Builder } from '../race/geo.js';
 import { createAvatar } from './avatar.js';
-import { icon } from './hotbar.js';
-import { createBag, KEY_OF, ID_OF, KINDS } from './minebag.js';
+import { icon, pickIcon } from './hotbar.js';
+import { createBag, KEY_OF, ID_OF, KINDS, seenCount } from './minebag.js';
 import { createElevator, floorOf, dockY } from './mineelev.js';
 import { createMineMap } from './minemap.js';
 import { SHAFT } from './minegen2.js';
+import { Y3 } from './minegen3.js';
 import { edgeArrow } from '../core/ui.js';
 import { hash } from './noise.js';
 
@@ -32,14 +33,16 @@ export const JOBS = [
   { need: 'esmeralda', n: 1, reward: { coins: 30, big: true } },
   { need: 'amatista', n: 4, reward: { coins: 25 }, floor: 2 }, // tanda 3: solo se piden cuando ya se ha estado en el piso 2
   { need: 'rubi', n: 1, reward: { coins: 40, big: true }, floor: 2 },
+  { need: 'diamante', n: 2, reward: { coins: 60 }, floor: 3 }, // tanda 4: solo cuando ya se ha estado en el piso 3
+  { need: 'luna', n: 1, reward: { coins: 100, big: true }, floor: 3 },
 ];
-export const FOG_FAR = 16, FOG_FAR_HELMET = 28, FOG_NEAR = 3; // la mina es más oscura que en la tanda 1 (20 / 34); con el casco se ve más lejos
+export const FOG_FAR = 16, FOG_FAR_HELMET = 28, FOG_NEAR = 3, FOG_HOT = 8, HORIZON_HEX = 0x0d0f14, HOT_HEX = 0x4a1a08; // en el piso 3 la niebla se vuelve cálida y se ve FOG_HOT más lejos (la lava se ve de lejos) // la mina es más oscura que en la tanda 1 (20 / 34); con el casco se ve más lejos
 const START_S = 4.5, NEAR_MINER = 2.5, FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
 const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
 
 export function createMine({ scene, world, camera, player, host, avatar, save, sfx, parts, atlas, hotbar, guide, ui, net, rr, items, placeRail, zoom = .72 }) {
   const R = MINE.ride, S = STATION, v3 = new THREE.Vector3(), timers = new Set(), nodes = [], objs = [], anims = new Set();
-  let dead = false, mode = 'idle', time = 0, leaving = false, mapShown = true;
+  let dead = false, mode = 'idle', time = 0, leaving = false, mapShown = true, hotT = 0; // hotT: 0..1, cuánto del piso 3 (niebla cálida) se ve ahora
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) fn(); }, ms); timers.add(t); return t; };
   const M = () => save.get().mine, upd = fn => { save.update(s => fn(s.mine)); };
   const anim = (n, kf, o) => { try { const a = n.animate(kf, { fill: 'forwards', ...o }); anims.add(a); const d = () => anims.delete(a); a.finished.then(d, d); return a; } catch { return null; } };
@@ -76,7 +79,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
   const mS = { x: S.miner.x, y: S.miner.y, z: S.miner.z, speed: 0, mx: 0, mz: 0, camYaw: 0, onGround: true, vy: 0, wet: false, groundY: S.miner.y, face: Math.atan2(S.spawn.x - S.miner.x, S.spawn.z - S.miner.z) + Math.PI, wave: false };
   let waveT = 0, hop = 0, busy = false, wasNear = false, nearT = 0, fAng = mS.face;
   const hasFloor = n => M().floors.includes(n);
-  const task = () => { const a = hasFloor(2) ? JOBS : JOBS.filter(j => !j.floor); return a[M().job % a.length]; };
+  const task = () => { const a = JOBS.filter(j => !j.floor || hasFloor(j.floor)); return a[M().job % a.length]; };
   // Bocadillo de la tarea (como los de los vecinos de la ciudad): icono del mineral + puntitos que se llenan.
   const bub = mk('div', 'position:fixed;display:none;flex-direction:column;gap:6px;padding:8px 18px 10px', ''); bub.className = 'wv-bubble'; bub.setAttribute('aria-hidden', 'true'); document.body.append(bub); nodes.push(bub);
   const bIcon = mk('div', 'display:flex;justify-content:center;height:68px'), bDots = mk('div', 'display:flex;gap:7px;justify-content:center'), bArrow = mk('div', `position:absolute;left:50%;top:-78px;font-size:60px;line-height:1;font-family:${FONT};filter:drop-shadow(0 4px 4px rgba(0,0,0,.35));display:none`, '⬇️');
@@ -120,13 +123,14 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     const hp = S.miner; for (const c of [0xffd23f, 0xff7fb5, 0x4cc65a, 0x3d8bff, 0xff7a1a]) parts.burst(Math.floor(hp.x), Math.floor(hp.y + 2), Math.floor(hp.z), c);
     later(() => { busy = false; shownKey = ''; }, 3200);
   }
-  function setHelmet(on) { ui.fog(on ? FOG_FAR_HELMET : FOG_FAR); if (on) avatar.setLook({ ...save.get().avatar, hatX: 'h-hard' }); } // el casco: se ve más lejos y se lleva puesto en la mina
+  const fogFar = () => (M().helmet ? FOG_FAR_HELMET : FOG_FAR) + FOG_HOT * hotT;
+  function setHelmet(on) { ui.fog(fogFar()); if (on) avatar.setLook({ ...save.get().avatar, hatX: 'h-hard' }); } // el casco: se ve más lejos y se lleva puesto en la mina
 
   // ---- la mesa de fabricar (mesa.js): burbuja 🛠️ cerca, ⬇️ la primera vez tras el casco, y al fabricar las primeras vías aparece la vía rota ----
   const tSpot = { x: S.mesa.x + 1, y: S.miner.y + 1, z: S.mesa.z + 1 }; // el centro de arriba de la mesa (2x2)
   const mesa = createMesa({ host, atlas, save, sfx, bag, items, spot: tSpot, zoom, screenOf, reserve: k => { const t = task(); return t.need === k ? t.n : 0; },
-    owned: id => (save.get().unlocked || []).includes(id), unlock: id => unlockBlock(id),
-    onCraft: r => { if (r.out.item === 'rail' && M().gap === 0) { upd(m => { m.gap = 1; }); syncGhosts(); guide?.tell('hueco', ['🛤️', '👆', '🎁']); } } });
+    owned: id => (save.get().unlocked || []).includes(id), unlock: id => unlockBlock(id), tool: k => givePick(k),
+    onCraft: r => { if (r.out.pick) celebratePick(); if (r.out.item === 'rail' && M().gap === 0) { upd(m => { m.gap = 1; }); syncGhosts(); guide?.tell('hueco', ['🛤️', '👆', '🎁']); } } });
   function updMesa(busyUI) {
     const idle = mode === 'idle' && !busyUI, d = Math.hypot(player.x - tSpot.x, player.z - tSpot.z), vis = Math.abs(player.y - S.miner.y) < 3;
     mesa.update(!idle || busy || bag.isOpen || leaving, d < 3.4 && vis, !!M().helmet && !M().tbl && d < 40 && vis);
@@ -249,20 +253,22 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
   }
 
   // ---- tanda 3: pisos, ascensor, mapa, rampa y geodas ----
-  const F2 = world.gen.f2, RAMP = F2.ramp, floorOpen = n => n === 1 || hasFloor(n);
+  const F2 = world.gen.f2, F3 = world.gen.f3, RAMP = F2.ramp, RAMP3 = F3.ramp, floorOpen = n => n === 1 || hasFloor(n);
   const elev = createElevator({ scene, world, camera, player, host, avatar, save, sfx, ui, zoom, floorOpen, onSun: () => { if (mode === 'idle' && !leaving) leave(); } });
   let marker = null; // el 📍 del mapa (solo mientras se juega: no se guarda)
-  const map = createMineMap({ host, world, save, sfx, zoom, floorOpen, getState: () => ({ floor: floorOf(player.y), player: { x: player.x, z: player.z, yaw: player.yaw }, marker, lake: F2.lake }),
+  const map = createMineMap({ host, world, save, sfx, zoom, floorOpen, getState: () => ({ floor: floorOf(player.y), player: { x: player.x, z: player.z, yaw: player.yaw }, marker, lake: F2.lake, vault: F3.vault, heart: F3.caverns[0] }),
     onPick: m => { marker = m; }, onClear: () => { marker = null; pinArrow.hide(); liftArrow.hide(); pinDom.style.display = 'none'; } });
   nodes.push(map.btn);
   const pinArrow = edgeArrow(host, { icon: '📍' }), liftArrow = edgeArrow(host, { icon: '🛗' }); nodes.push(pinArrow.el, liftArrow.el);
   const bob = (txt, css) => { const n = mk('div', `position:absolute;left:0;top:0;z-index:6;display:none;line-height:1;pointer-events:none;font-family:${FONT};filter:drop-shadow(0 4px 4px rgba(0,0,0,.5));zoom:${zoom};${css}`, txt); host.append(n); nodes.push(n); anim(n, [{ transform: 'translate(-50%,-100%)' }, { transform: 'translate(-50%,-72%)' }], { duration: 650, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }); return n; };
   const pinDom = bob('📍', 'font-size:72px'), hintDom = bob('⬇️', 'font-size:92px;filter:drop-shadow(0 0 12px #47e0ff) drop-shadow(0 0 26px #47e0ff)');
-  let zm2 = 0; const placeDom = (el, p) => { if (!zm2) zm2 = parseFloat(getComputedStyle(el).zoom) || 1; el.style.left = p.x / zm2 + 'px'; el.style.top = p.y / zm2 + 'px'; el.style.display = 'block'; };
+  let zm2 = 0, hintHot = false; const placeDom = (el, p) => { if (!zm2) zm2 = parseFloat(getComputedStyle(el).zoom) || 1; el.style.left = p.x / zm2 + 'px'; el.style.top = p.y / zm2 + 'px'; el.style.display = 'block'; };
   const sees = (x, y, z) => { const ex = player.x, ey = player.eyeY, ez = player.z; for (let i = 1; i < 12; i++) { const u = i / 12; if (world.solidAt(Math.floor(ex + (x - ex) * u), Math.floor(ey + (y - ey) * u), Math.floor(ez + (z - ez) * u))) return false; } return true; };
   function updGuides(busyUI) { // ⬇️ junto a la rampa (tras el casco, hasta bajar una vez) y la flecha/📍 del mapa
     const f = floorOf(player.y), idle = !busyUI && mode === 'idle' && !map.isOpen && !bag.isOpen && !mesa.isOpen;
-    let hp = null; if (idle && M().helmet && !hasFloor(2) && f === 1 && Math.hypot(player.x - RAMP.entry.x, player.z - RAMP.entry.z) < 40 && sees(RAMP.entry.x, 43.5, RAMP.entry.z)) hp = screenOf(RAMP.entry.x, 44.2, RAMP.entry.z);
+    let hp = null, hot = false; if (idle && M().helmet && !hasFloor(2) && f === 1 && Math.hypot(player.x - RAMP.entry.x, player.z - RAMP.entry.z) < 40 && sees(RAMP.entry.x, 43.5, RAMP.entry.z)) hp = screenOf(RAMP.entry.x, 44.2, RAMP.entry.z);
+    else if (idle && hasFloor(2) && !hasFloor(3) && f === 2 && Math.hypot(player.x - RAMP3.entry.x, player.z - RAMP3.entry.z) < 40 && sees(RAMP3.entry.x, 23.6, RAMP3.entry.z)) { hot = true; hp = screenOf(RAMP3.entry.x, 24.2, RAMP3.entry.z); } // tanda 4: ⬇️ naranja junto a la rampa al piso 3
+    if (hot !== hintHot) { hintHot = hot; hintDom.style.filter = hot ? 'drop-shadow(0 0 12px #ff8a1c) drop-shadow(0 0 26px #ff5a10)' : 'drop-shadow(0 0 12px #47e0ff) drop-shadow(0 0 26px #47e0ff)'; }
     if (hp) placeDom(hintDom, hp); else hintDom.style.display = 'none';
     if (!marker || !idle) { pinArrow.hide(); liftArrow.hide(); pinDom.style.display = 'none'; return; }
     const same = marker.floor === f, tx = same ? marker.x : SHAFT.cx, tz = same ? marker.z : SHAFT.cz, ty = dockY(same ? f : f) + 1.9, arrow = same ? pinArrow : liftArrow;
@@ -285,7 +291,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
   function addMineral(key, n, p) { // minerales que llegan solos a la mochila (geodas): vuelan uno a uno hasta el 🎒
     const id = ID_OF[key], firstTime = !M().seen[key];
     upd(m => { m.bag[key] = Math.min(99999, (m.bag[key] | 0) + n); m.seen[key] = true; });
-    if (firstTime) { unlockBlock(id); later(() => bag.first(key), 900); }
+    if (firstTime) { unlockBlock(id); later(() => bag.first(key), 900); checkAllSeen(2200); }
     for (let i = 0; i < n; i++) later(() => bag.gain(key, p?.x, p?.y), i * 220);
   }
   // Geoda: al picar el primer bloque de su cáscara salta toda la cáscara y deja ver el cristal; da +2 amatista (y a veces +1 rubí) una sola vez por geoda.
@@ -312,10 +318,83 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     const key = KEY_OF[id]; if (!key || mode !== 'idle' || !natural(x, y, z, id)) return false;
     const ck = x + ',' + y + ',' + z; if (mined.has(ck)) return false; mined.add(ck);
     const firstTime = !M().seen[key];
-    upd(m => { m.bag[key] = Math.min(99999, (m.bag[key] | 0) + 1); m.seen[key] = true; });
-    if (firstTime) { save.update(s => { if (!s.unlocked.includes(id)) s.unlocked.push(id); }); hotbar.add(id); later(() => bag.first(key), 650); }
+    const n = M().pick === 'diamond' ? 2 : 1; // el pico de diamante: el doble de cada mineral
+    upd(m => { m.bag[key] = Math.min(99999, (m.bag[key] | 0) + n); m.seen[key] = true; });
+    if (firstTime) { save.update(s => { if (!s.unlocked.includes(id)) s.unlocked.push(id); }); hotbar.add(id); later(() => bag.first(key), 650); checkAllSeen(3300); }
     const p = screenOf(x + .5, y + .5, z + .5); bag.gain(key, p?.x, p?.y);
+    if (n > 1) later(() => bag.gain(key, p?.x, p?.y), 160);
     return true;
+  }
+
+
+  // ---- tanda 4: piso 3 (el corazón de lava) ----
+  function arriveFloor3() { // la primera vez que se baja del todo al piso 3 a pie: fiesta y se abre el botón 3 del ascensor
+    upd(m => { if (!m.floors.includes(3)) m.floors.push(3); m.floors.sort((a, b) => a - b); }); save.saveNow?.();
+    sfx('fanfare'); later(() => sfx('party'), 450);
+    const big = icon(atlas.image, B.DIAMANTE); big.style.cssText = 'width:190px;height:190px;image-rendering:pixelated';
+    bag.card(['🔥', big, mk('div', 'font:900 170px/1 -apple-system,system-ui,sans-serif;color:#fff;-webkit-text-stroke:9px #b8420a;paint-order:stroke fill', '3')], { ms: 3400, size: 150 }); bag.sparks();
+    later(() => bag.sparks(host.clientWidth * .3, host.clientHeight * .5, 52, 10), 300); later(() => bag.sparks(host.clientWidth * .7, host.clientHeight * .5, 52, 10), 500);
+    later(() => guide?.first('lava', 'primera-lava', ['🔥', '➡️', '🦘']), 3700); // la lava solo empuja hacia atrás
+  }
+  // La lava NUNCA hace daño: si Ian la toca (o se cae dentro), un saltito suave lo devuelve al último sitio seguro cercano, con un "tss" y vapor. No se pierde nada.
+  const lavaSafe = { x: 0, y: 0, z: 0, ok: false }, lavaSoft = { x: 0, y: 0, z: 0, ok: false }, lav = { cool: 0, hits: 0, bubT: 0, last: null };
+  const lavaAround = (x, y, z, r = 1) => { const fx = Math.floor(x), fy = Math.floor(y + .01), fz = Math.floor(z); for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) for (let dy = -2; dy <= 0; dy++) if (world.get(fx + dx, fy + dy, fz + dz) === B.LAVA) return true; return false; };
+  const steam = (x, y, z) => { for (const c of [0xf2f2f6, 0xffffff, 0xffb86a]) parts.burst(Math.floor(x), Math.floor(y) + 1, Math.floor(z), c); };
+  function bounceLava() {
+    lav.cool = 1.3; lav.hits++;
+    const from = { x: player.x, y: player.y, z: player.z };
+    const near = (q, d) => q.ok && Math.abs(q.y - player.y) < 7 && Math.hypot(q.x - player.x, q.z - player.z) < d && !player.hit(q.x, q.y, q.z) && world.solidAt(Math.floor(q.x), Math.floor(q.y + .01) - 1, Math.floor(q.z));
+    const t = near(lavaSafe, 16) ? lavaSafe : near(lavaSoft, 30) ? lavaSoft : near(lavaSafe, 45) ? lavaSafe : null; // el sitio firme más cercano (con 2 bloques de margen), si no, el último junto al borde, si no, la sala de llegada
+    const to = t || F3.hall.spawn; world.ensureAround(to.x, to.z, 1);
+    steam(from.x, from.y, from.z); sfx('tss');
+    Object.assign(player, { x: to.x, y: to.y, z: to.z, vy: 7.2, stepOff: 0, onGround: false }); steam(to.x, to.y, to.z);
+    bag.card(['🔥', '😅'], { ms: 1300, size: 96 });
+    lav.last = { from, to: { x: to.x, y: to.y, z: to.z }, safe: !!t, dist: +Math.hypot(to.x - from.x, to.z - from.z).toFixed(1) };
+  }
+  // resplandor naranja sobre la lava cercana (sprites aditivos, como los de los faroles) y alguna burbujita que salta
+  const lg = [], lgMat = new THREE.SpriteMaterial({ map: gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .5, color: 0xff6a1a });
+  for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(lgMat); sp.scale.set(10, 10, 1); sp.visible = false; sp.renderOrder = 3; sp.frustumCulled = false; add(sp); lg.push(sp); }
+  let lgT = 0; const fogCol = new THREE.Color(), hotCol = new THREE.Color(HOT_HEX); let fogHot = false;
+  function updFloor3(dt, busyX) {
+    const on = player.y < 14.5 || hotT > .004;
+    // niebla cálida con la profundidad
+    const target = Math.max(0, Math.min(1, (14 - player.y) / 5)); hotT += (target - hotT) * Math.min(1, dt * 3); if (Math.abs(target - hotT) < .002) hotT = target;
+    if (hotT > 0) { fogHot = true; scene.fog.color.copy(fogCol.set(HORIZON_HEX).lerp(hotCol, hotT)); ui.fog(fogFar()); } else if (fogHot) { fogHot = false; scene.fog.color.setHex(HORIZON_HEX); ui.fog(fogFar()); }
+    if (!on) { for (const sp of lg) sp.visible = false; return; }
+    lav.cool -= dt; lgT -= dt;
+    if (lgT <= 0) { lgT = .4; const near = []; for (const g of F3.glow) { const d = (g[0] - player.x) ** 2 + (g[2] - player.z) ** 2; if (d < 1100) near.push([d, g]); } near.sort((a, b) => a[0] - b[0]);
+      for (let i = 0; i < lg.length; i++) { const e = near[i]; if (!e) { lg[i].visible = false; continue; } lg[i].visible = true; lg[i].position.set(e[1][0], 4.6, e[1][2]); } }
+    lgMat.opacity = .42 + .08 * Math.sin(time * 3.1);
+    if (busyX) return;
+    lav.bubT -= dt; if (lav.bubT <= 0 && hotT > .5) { lav.bubT = 1.5; const g = F3.glow.filter(q => Math.hypot(q[0] - player.x, q[2] - player.z) < 14); if (g.length) { const q = g[(Math.random() * g.length) | 0]; parts.burst(Math.floor(q[0]), 3, Math.floor(q[2]), Math.random() < .5 ? 0xff9a2e : 0xffd23f); } }
+    if (player.onGround && !lavaAround(player.x, player.y, player.z, 1)) { // sitio seguro: en el suelo y sin canal de lava pegado (soft) / ni a 2 bloques (strict)
+      lavaSoft.x = player.x; lavaSoft.y = player.y; lavaSoft.z = player.z; lavaSoft.ok = true;
+      if (!lavaAround(player.x, player.y, player.z, 2)) { lavaSafe.x = player.x; lavaSafe.y = player.y; lavaSafe.z = player.z; lavaSafe.ok = true; }
+    }
+    if (lav.cool <= 0 && world.get(Math.floor(player.x), Math.floor(player.y + .25), Math.floor(player.z)) === B.LAVA) bounceLava();
+    if (hotT > .9 && mode === 'idle' && Math.hypot(player.x - (F3.vaultTunnel.band.x0 + F3.vaultTunnel.band.x1 + 1) / 2, player.z - 96.5) < 9) guide?.first('puente', 'primer-puente', ['🧱', '➡️', '💎']); // un puente de cualquier bloque lleva a los diamantes
+  }
+  function givePick(k) { upd(m => { m.pick = k; }); hotbar.setPick?.(k); }
+  function celebratePick() { // el pico de diamante: premio grande
+    mesa.close(); sfx('fanfare'); later(() => sfx('party'), 450);
+    bag.card([pickIcon('diamond', 230), mk('div', 'font:900 150px/1 -apple-system,system-ui,sans-serif;color:#fff;-webkit-text-stroke:9px #0b7c9c;paint-order:stroke fill', '×2')], { ms: 3400, size: 150 }); bag.sparks();
+    later(() => bag.sparks(host.clientWidth * .3, host.clientHeight * .5, 52, 10), 300); later(() => bag.sparks(host.clientWidth * .7, host.clientHeight * .5, 52, 10), 500);
+    for (const c of [0x2fe0ff, 0xffffff, 0xb8f6ff]) parts.burst(Math.floor(player.x), Math.floor(player.y + 1), Math.floor(player.z), c);
+    guide?.tell('pico-diamante', ['⛏️', '💎', '2️⃣']);
+  }
+  // La colección completa (las 8 clases vistas): una sola vez, fiesta grande con los 8 dibujos, confeti y Menta.
+  function checkAllSeen(ms = 0) {
+    if (M().allSeen || seenCount(save) < KINDS.length) return;
+    upd(m => { m.allSeen = true; }); save.saveNow?.();
+    later(() => {
+      sfx('fanfare'); later(() => sfx('party'), 400); later(() => sfx('party'), 1200);
+      const g = mk('div', 'display:grid;grid-template-columns:repeat(4,auto);gap:12px;padding:18px 24px;border-radius:40px;background:rgba(14,16,24,.88);border:6px solid #ffd978;box-shadow:0 0 40px rgba(255,200,60,.8)');
+      for (const k of KINDS) { const c = icon(atlas.image, k.id); c.style.cssText = 'width:112px;height:112px;image-rendering:pixelated;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))'; g.append(c); }
+      bag.card(['🎉', g, '🏆'], { ms: 5200, size: 120 });
+      for (let i = 0; i < 4; i++) later(() => { bag.sparks(host.clientWidth * (.2 + .2 * i), host.clientHeight * .45, 56, 12); sfx('star'); }, 200 + i * 450);
+      for (const c of [0xffd23f, 0xff7fb5, 0x4cc65a, 0x3d8bff, 0xff7a1a, 0x2fe0ff]) parts.burst(Math.floor(player.x), Math.floor(player.y + 1), Math.floor(player.z), c);
+      guide?.tell('coleccion-completa', ['🏆', '🎉', '⛏️']);
+    }, ms);
   }
 
   // ---- bucle ----
@@ -333,7 +412,8 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     if (mode !== 'fade') updReturn(dt, cb);
     updMiner(dt, cb); updMesa(cb); updGift(cb || mode !== 'idle' || floorOf(player.y) !== 1, t);
     const mapOn = !busyX; if (mapOn !== mapShown) { mapShown = mapOn; map.show(mapOn); } if (busyX && map.isOpen) map.close();
-    if (!busyX) { if (!hasFloor(2) && player.y < 22.3) arriveFloor2(); updGuides(false); } else updGuides(true);
+    if (!busyX) { if (!hasFloor(2) && player.y < 22.3 && player.y > 12.5) arriveFloor2(); if (!hasFloor(3) && player.y < 14 && player.y > 2) arriveFloor3(); updGuides(false); } else updGuides(true);
+    updFloor3(dt, busyX || bag.isOpen || mesa.isOpen || map.isOpen);
     retCart.visible = true; if (mode === 'idle') cart.rotation.z *= .9;
   }
   const seatS = { x: 0, y: 0, z: 0, speed: 0, mx: 0, mz: 0, camYaw: 0, onGround: true, vy: 0, wet: false, groundY: 0, sit: true, face: 0 };
@@ -345,6 +425,17 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
 
   // ---- pruebas (window.__wvDebug.mine) ----
   const place = (x, y, z, yaw) => { world.ensureAround(x, z, 1); Object.assign(player, { x, y, z, vy: 0, stepOff: 0 }); if (yaw != null) player.yaw = yaw; };
+  function lavaShore() { // un sitio seco a 2 bloques de la lava del corazón (mirándola) y esa celda de lava: { x, y, z, yaw, lx, lz }
+    const c = F3.caverns[0];
+    for (let r = 4; r < 18; r++) for (let a = 0; a < 40; a++) {
+      const lx = Math.floor(c.cx + Math.cos(a / 40 * 6.283) * r), lz = Math.floor(c.cz + Math.sin(a / 40 * 6.283) * r * .88); if (!F3.lavaAt(lx, lz)) continue;
+      for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const sx = lx + dx * 2, sz = lz + dz * 2; world.ensureAround(sx, sz, 1); if (F3.lavaAt(sx, sz)) continue;
+        if (world.get(sx, Y3, sz) === B.AIR && world.get(sx, Y3 + 1, sz) === B.AIR && world.solidAt(sx, Y3 - 1, sz) && !F3.lavaAt(lx + dx, lz + dz)) return { x: sx + .5, y: Y3 + .01, z: sz + .5, yaw: Math.atan2(dx, dz), lx, lz, dx, dz };
+      }
+    }
+    return null;
+  }
   const debug = {
     get state() { return { mode, ride: rd && { t: +rd.t.toFixed(2), first: rd.first, el: +rd.el.toFixed(1), time: +R.time.toFixed(1) }, mine: JSON.parse(JSON.stringify(M())), busy, leaving }; },
     get bag() { return { ...M().bag }; }, get seen() { return { ...M().seen }; }, get job() { return M().job; }, get task() { return task(); }, get helmet() { return !!M().helmet; },
@@ -355,7 +446,14 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
       if (where === 'station') place(sp.x, sp.y, sp.z); else if (where === 'table') place(S.mesa.x - .5, S.miner.y + .01, S.mesa.z + .5); else if (where === 'gap') place(TRACK.x + 1.8, S.miner.y + .01, 76, 0); else if (where === 'miner') place(S.miner.x - 1.2, S.miner.y + .01, S.miner.z - 1.2); else if (where === 'cart') place(S.ret.cart, retY + .01, S.ret.z + 1.2); else if (where === 'start') place(R.x[0], R.y[0], R.z[0]);
       else if (where === 'floor2') place(F2.hall.spawn.x, F2.hall.spawn.y, F2.hall.spawn.z, F2.hall.spawn.yaw); else if (where === 'elevator') place(SHAFT.cx, SHAFT.top + .01, SHAFT.cz, -Math.PI / 2);
       else if (where === 'lake') { const q = F2.lake.shore; place(q.x, q.y, q.z, q.yaw); player.pitch = -.15; } else if (where === 'ramp') place(81.5, 41.01, 67.5, -Math.PI / 2); else if (where === 'rampbottom') place(RAMP.exit.x, RAMP.exit.y, RAMP.exit.z, 0);
+      else if (where === 'floor3') place(F3.hall.spawn.x, F3.hall.spawn.y, F3.hall.spawn.z, F3.hall.spawn.yaw); else if (where === 'ramp3') place(RAMP3.entry.x, RAMP3.entry.y, RAMP3.entry.z, 0); else if (where === 'rampbottom3') place(RAMP3.exit.x, RAMP3.exit.y, RAMP3.exit.z, Math.PI);
+      else if (where === 'vault') { const v = F3.vault; place(v.spot.x, v.spot.y, v.spot.z, -Math.PI / 2); player.pitch = -.05; } else if (where === 'bridge') { const q = F3.spot; place(q.x, q.y, q.z, -Math.PI / 2); player.pitch = -.2; }
+      else if (where === 'lava') { const q = lavaShore(); if (q) { place(q.x, q.y, q.z, q.yaw); player.pitch = -.3; } }
       else if (where === 'crystal') { const c = F2.clusters.reduce((a, b) => (Math.hypot(a.x - 77, a.z - 84) < Math.hypot(b.x - 77, b.z - 84) ? a : b)), q = F2.caverns[c.cav], dx = q.cx - c.x, dz = q.cz - c.z, l = Math.hypot(dx, dz) || 1, x = c.x + .5 + dx / l * 4.5, z = c.z + .5 + dz / l * 4.5; place(x, 22.01, z, Math.atan2(-(c.x + .5 - x), -(c.z + .5 - z))); player.pitch = -.05; } },
+    // tanda 4
+    get pl() { return { x: player.x, y: player.y, z: player.z, vy: player.vy, onGround: player.onGround, yaw: player.yaw, pitch: player.pitch, hit: player.hit(player.x, player.y, player.z) }; },
+    touchLava() { const c = lavaShore(); if (!c) return null; const before = { x: player.x, y: player.y, z: player.z }; place(c.lx + .5, 3.0, c.lz + .5); lav.cool = 0; return before; }, get lavaInfo() { return { hits: lav.hits, last: lav.last, safe: lavaSafe.ok ? { ...lavaSafe } : null, soft: lavaSoft.ok ? { ...lavaSoft } : null, hotT }; }, lavaSafe, F3,
+    bridge() { const B0 = F3.vaultTunnel; for (let x = B0.band.x0; x <= B0.band.x1; x++) { world.ensureAround(x, 96, 1); world.set(x, 4, 96, B.PLANK); } }, lavaShore, arrive3: () => arriveFloor3(), checkAllSeen, givePick, celebratePick, setJob(n) { upd(m => { m.job = n; }); bag.sync(); },  setSeen(keys) { upd(m => { for (const k of keys) m.seen[k] = true; }); },
     bagUI: bag, ride: R, station: S, JOBS, mkRide: () => { if (mode === 'idle') begin(); }, get cartPos() { return { x: cart.position.x, y: cart.position.y, z: cart.position.z }; },
     leave,
     // tanda 2

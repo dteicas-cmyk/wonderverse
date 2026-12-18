@@ -5,6 +5,7 @@
 import { B, H, CS } from './world.js';
 import { hash, noise, sm, clamp } from './noise.js';
 import { createFloor2, FLOOR2, Y2 } from './minegen2.js';
+import { createFloor3, FLOOR3, Y3 } from './minegen3.js';
 
 export const FLOOR = 40, Y0 = FLOOR + 1; // primer bloque de aire del piso 1
 export const GRID = [32, 48, 64, 80, 96, 112, 128, 144]; // líneas de pasillos (en x y en z), cada 16 bloques
@@ -159,14 +160,19 @@ export function createMineGen(seed = 3) {
   const F2 = createFloor2(s, { air, solid, lamp });
   for (const c of F2.caverns) { const r = Math.ceil(Math.max(c.rx, c.rz) * 1.5) + 3; push(carve, Math.floor(c.cx) - r, Math.floor(c.cz) - r, Math.floor(c.cx) + r, Math.floor(c.cz) + r, c); }
 
+  // ---- piso 3 (tanda 4): corazón de lava, sala de llegada, rampa y cámara del tesoro (minegen3.js) ----
+  const F3 = createFloor3(s, { air, solid, lamp });
+  for (const c of F3.caverns) { const r = Math.ceil(Math.max(c.rx, c.rz)) + 3; push(carve, Math.floor(c.cx) - r, Math.floor(c.cz) - r, Math.floor(c.cx) + r, Math.floor(c.cz) + r, c); }
+
   // ---- minerales: vetas de 2-5 bloques en celdas de 8x8x8 (por toda la roca) ----
   const VEIN = [[B.CARBON, .62, 31], [B.HIERRO, .56, 32], [B.COBRE, .38, 33], [B.ESMERALDA, .07, 34]]; // [id, probabilidad por celda, semilla]
   const VEIN2 = [[B.CARBON, .2, 31], [B.HIERRO, .22, 32], [B.COBRE, .18, 33], [B.ESMERALDA, .05, 34], [B.AMATISTA, .5, 35], [B.RUBI, .07, 36]]; // piso 2 (celdas de y < 32): amatista bastante, rubí raro, lo de arriba poco
+  const VEIN3 = [[B.DIAMANTE, .06, 37], [B.RUBI, .1, 36], [B.AMATISTA, .16, 35], [B.MAGMA, .16, 38], [B.HIERRO, .05, 32], [B.CARBON, .06, 31]]; // piso 3 (celdas de y < 16)
   const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   function veins(data, cx, cz) {
     for (let cy = 0; cy < 8; cy++) for (let qz = 0; qz < 2; qz++) for (let qx = 0; qx < 2; qx++) {
       const gx = (cx << 1) + qx, gz = (cz << 1) + qz;
-      for (const [id, p, k] of cy < 4 ? VEIN2 : VEIN) {
+      for (const [id, p, k] of cy < 2 ? VEIN3 : cy < 4 ? VEIN2 : VEIN) {
         const h0 = hash(gx + cy * 131, gz - cy * 77, s * 7 + k); if (h0 > p) continue;
         let x = 2 + ((h0 * 977) % 1) * 4 | 0, y = 2 + (hash(gx, gz + cy, s + k + 5) * 4 | 0), z = 2 + (hash(gx + cy, gz, s + k + 9) * 4 | 0);
         const n = 2 + (hash(gx * 3, gz * 5 + cy, s + k + 13) * 4 | 0);
@@ -180,7 +186,7 @@ export function createMineGen(seed = 3) {
   }
 
   // ---- máscara de aire del trozo (con 1 de margen para saber qué piedra toca el aire) ----
-  const wbed = new Uint8Array(256), PW = 18, mask = new Uint8Array(PW * H * PW), pm = (x, y, z) => (x + 1) + (z + 1) * PW + y * PW * PW; // x, z locales -1..16
+  const wbed = new Uint8Array(256), lbed = new Uint8Array(256), PW = 18, mask = new Uint8Array(PW * H * PW), pm = (x, y, z) => (x + 1) + (z + 1) * PW + y * PW * PW; // x, z locales -1..16
   function carveMask(cx, cz) {
     mask.fill(0); const X0 = cx << 4, Z0 = cz << 4; let ymin = H, ymax = -1;
     const boxIn = (x0, y0, z0, x1, y1, z1) => {
@@ -191,9 +197,16 @@ export function createMineGen(seed = 3) {
     const kx = [-1, 0, 1], list = [];
     for (const dz of kx) for (const dx of kx) { const a = carve.get(key(cx + dx, cz + dz)); if (a) list.push(a); }
     for (const a of list) for (const it of a) if (it.length === 6) boxIn(it[0], it[1], it[2], it[3], it[4], it[5]);
-    wbed.fill(0);
+    wbed.fill(0); lbed.fill(0);
     for (const a of list) for (const c of a) { // cuevas: cúpula con ruido; el aire llega de y 41 hasta la altura del techo en cada columna
       if (c.length === 6) continue;
+      if (c.f3) { // piso 3: cúpula propia de cada columna (suelo en y 5, techo hasta y 12)
+        const R = Math.ceil(Math.max(c.rx, c.rz)) + 1;
+        for (let z = Math.max(Z0 - 1, Math.floor(c.cz) - R); z <= Math.min(Z0 + 16, Math.floor(c.cz) + R); z++) for (let x = Math.max(X0 - 1, Math.floor(c.cx) - R); x <= Math.min(X0 + 16, Math.floor(c.cx) + R); x++) {
+          const q = F3.col(c, x, z); if (q) boxIn(x, q.y0, z, x, q.y1, z);
+        }
+        continue;
+      }
       if (c.f2) { // cuevas de cristal (piso 2): forma propia de cada columna (techo alto, montículos y, en el lago, fondo más bajo con agua)
         const R = Math.ceil(Math.max(c.rx, c.rz) * 1.5);
         for (let z = Math.max(Z0 - 1, Math.floor(c.cz) - R); z <= Math.min(Z0 + 16, Math.floor(c.cz) + R); z++) for (let x = Math.max(X0 - 1, Math.floor(c.cx) - R); x <= Math.min(X0 + 16, Math.floor(c.cx) + R); x++) {
@@ -207,6 +220,9 @@ export function createMineGen(seed = 3) {
         const top = Y0 + 2 + Math.floor(4.4 * (1 - rho)); boxIn(x, Y0, z, x, top, z);
       }
     }
+    if (F3.lavaChunks.has(key(cx, cz))) { // los canales de lava: el suelo (y 4) queda abierto y la lava va en y 3 (después, en fill)
+      for (let z = Z0 - 1; z <= Z0 + 16; z++) for (let x = X0 - 1; x <= X0 + 16; x++) if (F3.lavaAt(x, z)) { boxIn(x, FLOOR3, z, x, FLOOR3, z); if (x >= X0 && x < X0 + 16 && z >= Z0 && z < Z0 + 16) lbed[(x - X0) | ((z - Z0) << 4)] = 1; }
+    }
     const tc = []; for (const dz of kx) for (const dx of kx) { const a = tubeCols.get(key(cx + dx, cz + dz)); if (a) tc.push(a); }
     for (const a of tc) for (const c of a) if (c[0] >= X0 - 1 && c[0] <= X0 + 16 && c[1] >= Z0 - 1 && c[1] <= Z0 + 16) boxIn(c[0], c[2], c[1], c[0], c[3] + 4, c[1]);
     return [ymin, ymax];
@@ -218,6 +234,7 @@ export function createMineGen(seed = 3) {
     const [y0, y1] = carveMask(cx, cz);
     if (y1 >= 0) {
       for (let y = y0; y <= y1; y++) for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) if (mask[pm(x, y, z)]) data[x | (z << 4) | (y << 8)] = B.AIR;
+      for (let i = 0; i < 256; i++) if (lbed[i]) data[i | (3 << 8)] = B.LAVA; // lava en y 3 (el aire de encima, y 4, ya está abierto)
       for (let i = 0; i < 256; i++) if (wbed[i]) for (let y = wbed[i]; y < FLOOR2 + 1; y++) data[i | (y << 8)] = B.WATER; // el lago: agua desde el fondo hasta el nivel del suelo (y 20)
       // más minerales en la "piel" de las paredes y el techo (piedra pegada al aire por los lados o por debajo)
       const X0 = cx << 4, Z0 = cz << 4;
@@ -225,6 +242,11 @@ export function createMineGen(seed = 3) {
         const i = x | (z << 4) | (y << 8); if (data[i] !== B.STONE || mask[pm(x, y, z)]) continue;
         if (!(mask[pm(x + 1, y, z)] || mask[pm(x - 1, y, z)] || mask[pm(x, y, z + 1)] || mask[pm(x, y, z - 1)] || mask[pm(x, y - 1, z)])) continue;
         const r = hash(X0 + x + y * 29, Z0 + z - y * 17, s + 41);
+        if (y < 14) { // piso 3: sobre todo diamante, rubí, amatista y roca de magma; la piedra de luna es muy rara (las 2 seguras están en la cámara del tesoro)
+          const k = hash(X0 + x, Z0 + z, s + 42 + y), m = hash(X0 + x - y, Z0 + z + y, s + 61);
+          if (m < .0005) data[i] = B.PIEDRA_LUNA; else if (r < .055) data[i] = k < .17 ? B.DIAMANTE : k < .27 ? B.RUBI : k < .41 ? B.AMATISTA : k < .47 ? B.ESMERALDA : k < .67 ? B.MAGMA : B.OBSIDIANA;
+          continue;
+        }
         if (y < 36 && r > .94) { data[i] = B.CRISTAL_MORADO; continue; } // piso 2: de vez en cuando un cristal brillante metido en la pared
         if (r > .085) continue;
         const k = hash(X0 + x, Z0 + z, s + 42 + y);
@@ -232,6 +254,14 @@ export function createMineGen(seed = 3) {
           : k < .36 ? B.CARBON : k < .7 ? B.HIERRO : k < .93 ? B.COBRE : B.ESMERALDA;
       }
     }
+    if (F3.lavaChunks.has(key(cx, cz))) { // el borde de los canales de lava: roca enfriada (obsidiana) en el suelo y dentro de la pared
+      const X0 = cx << 4, Z0 = cz << 4;
+      for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
+        if (F3.lavaAt(X0 + x, Z0 + z) || !(F3.lavaAt(X0 + x + 1, Z0 + z) || F3.lavaAt(X0 + x - 1, Z0 + z) || F3.lavaAt(X0 + x, Z0 + z + 1) || F3.lavaAt(X0 + x, Z0 + z - 1))) continue;
+        for (let y = 3; y <= FLOOR3; y++) if (data[x | (z << 4) | (y << 8)] === B.STONE) data[x | (z << 4) | (y << 8)] = B.OBSIDIANA;
+      }
+    }
+    for (let y = 2; y < 14; y++) for (let i = 0; i < 256; i++) if (data[i | (y << 8)] === B.STONE) data[i | (y << 8)] = B.BASALTO; // la roca del piso 3 es basalto oscuro
     const b = build.get(key(cx, cz));
     if (b) for (const [xa, ya, za, xb, yb, zb, id] of b) {
       const x0 = Math.max(xa, cx << 4), x1 = Math.min(xb, (cx << 4) + 15), z0 = Math.max(za, cz << 4), z1 = Math.min(zb, (cz << 4) + 15);
@@ -240,5 +270,5 @@ export function createMineGen(seed = 3) {
     for (let i = 0; i < 512; i++) data[i] = B.STONE; // las dos capas de abajo y de arriba siempre son piedra
     for (let i = CS * CS * (H - 2); i < CS * CS * H; i++) data[i] = B.STONE;
   }
-  return { sea: 0, spawn: { ...STATION.spawn }, fill, lamps, caverns, station: STATION, f2: F2 };
+  return { sea: 0, spawn: { ...STATION.spawn }, fill, lamps, caverns, station: STATION, f2: F2, f3: F3 };
 }
