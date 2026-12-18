@@ -5,7 +5,7 @@ import { Builder } from '../race/geo.js';
 
 const SH = { top: 1, bot: .45, f: .8, b: .68, l: .6, r: .74 }; // brillo por cara de una caja orientada
 // Caja orientada: centro c, ejes unitarios (f = a lo largo, s = a lo ancho, u = arriba) y medias medidas (hf, hs, hu).
-function obox(b, c, f, s, u, hf, hs, hu, hex) {
+export function obox(b, c, f, s, u, hf, hs, hu, hex) {
   const r = (hex >> 16 & 255) / 255, g = (hex >> 8 & 255) / 255, bl = (hex & 255) / 255, k = m => [r * m, g * m, bl * m];
   const P = (a, bb, cc) => [c[0] + f[0] * hf * a + s[0] * hs * bb + u[0] * hu * cc, c[1] + f[1] * hf * a + s[1] * hs * bb + u[1] * hu * cc, c[2] + f[2] * hf * a + s[2] * hs * bb + u[2] * hu * cc];
   b.quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), k(SH.top));
@@ -15,9 +15,9 @@ function obox(b, c, f, s, u, hf, hs, hu, hex) {
   b.quad(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), k(SH.l));
   b.quad(P(1, 1, -1), P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), k(SH.r));
 }
-const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const RAIL = 0xaab3be, SLEEP = 0x7a4e22, BED = 0x453d38;
+export const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const RAIL = 0xaab3be, SLEEP = 0x7a4e22; const BED = 0x453d38;
 
 // Vía: dos raíles de acero, traviesas de madera y (opcional) un lomo oscuro debajo que tapa los escalones del suelo. points = [[x, y, z], ...]
 // (y = altura de los raíles). opts: gauge (separación de raíles), every (traviesa cada tantos bloques), bed (lomo).

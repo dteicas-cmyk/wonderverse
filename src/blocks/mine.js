@@ -2,12 +2,17 @@
 //  · El viaje en vagoneta (la 1.ª vez el recorrido entero, ~30 s; después solo los últimos ~8 s). Un toque muestra ⏩ para saltarlo.
 //  · La estación: vagoneta de vuelta (⬆️☀️ → la ciudad), el minero con su tarea de 5 puntitos y las luces de los faroles.
 //  · La mochila 🎒 (minebag.js): picar un mineral lo guarda; el minero se lleva exactamente lo que pide y nunca se quita nada más.
+//  · Tanda 2: la mesa de fabricar (mesa.js; ⬇️ la primera vez), la vía rota de la estación (huecos fantasma que Ian rellena con vías; al acabar, una vagoneta de regalo
+//    y al llegar al final con ella, un 🎁 de 10 monedas una sola vez). Las vías y vagonetas de Ian las llevan railnet.js y railride.js (build.js).
 // Sin texto para el niño: solo dibujos, números y puntitos. Nada de tiempos límite ni fallos.
 import * as THREE from '../vendor/three/three.module.js';
 import { go } from '../core/router.js';
 import { B, CH, CS } from './world.js';
-import { MINE, STATION } from './minegen.js';
+import { MINE, STATION, TRACK } from './minegen.js';
 import { createTrack, createCart } from './rails.js';
+import { createMesa, RECIPES, PRICES } from './mesa.js';
+import { lineGeometry, straightLine } from './railnet.js';
+import { Builder } from '../race/geo.js';
 import { createAvatar } from './avatar.js';
 import { icon } from './hotbar.js';
 import { createBag, KEY_OF, ID_OF, KINDS } from './minebag.js';
@@ -20,11 +25,11 @@ export const JOBS = [
   { need: 'cobre', n: 5, reward: { coins: 20 } },
   { need: 'esmeralda', n: 1, reward: { coins: 30, big: true } },
 ];
-export const FOG_FAR = 20, FOG_FAR_HELMET = 34, FOG_NEAR = 3;
+export const FOG_FAR = 16, FOG_FAR_HELMET = 28, FOG_NEAR = 3; // la mina es más oscura que en la tanda 1 (20 / 34); con el casco se ve más lejos
 const START_S = 4.5, NEAR_MINER = 2.5, FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
 const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
 
-export function createMine({ scene, world, camera, player, host, avatar, save, sfx, parts, atlas, hotbar, guide, ui, zoom = .72 }) {
+export function createMine({ scene, world, camera, player, host, avatar, save, sfx, parts, atlas, hotbar, guide, ui, net, rr, items, placeRail, zoom = .72 }) {
   const R = MINE.ride, S = STATION, v3 = new THREE.Vector3(), timers = new Set(), nodes = [], objs = [], anims = new Set();
   let dead = false, mode = 'idle', time = 0, leaving = false;
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) fn(); }, ms); timers.add(t); return t; };
@@ -82,7 +87,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     mS.wave = waveT > 0 || hop > 0; mS.y = S.miner.y + (hop > 0 ? Math.abs(Math.sin(hop * 9)) * .45 * Math.min(1, hop) : 0); mS.groundY = S.miner.y;
     miner.update(dt, mS);
     // bocadillo: sobre su cabeza si está cerca y a la vista (si no, escondido)
-    const show = !busyUI && !busy && d < 34 && !bag.isOpen && mode === 'idle', p = show ? screenOf(S.miner.x, S.miner.y + 2.45, S.miner.z) : null;
+    const show = !busyUI && !busy && d < 34 && !bag.isOpen && !mesa.isOpen && mode === 'idle', p = show ? screenOf(S.miner.x, S.miner.y + 2.45, S.miner.z) : null;
     if (p) {
       paintBub(); const r = host.getBoundingClientRect(); bub.style.display = 'flex'; bub.style.left = Math.round(r.left + p.x) + 'px'; bub.style.top = Math.round(r.top + p.y) + 'px';
       if (!M().met && d < 4.5) upd(m => { m.met = true; });
@@ -106,6 +111,54 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     later(() => { busy = false; shownKey = ''; }, 3200);
   }
   function setHelmet(on) { ui.fog(on ? FOG_FAR_HELMET : FOG_FAR); if (on) avatar.setLook({ ...save.get().avatar, hatX: 'h-hard' }); } // el casco: se ve más lejos y se lleva puesto en la mina
+
+  // ---- la mesa de fabricar (mesa.js): burbuja 🛠️ cerca, ⬇️ la primera vez tras el casco, y al fabricar las primeras vías aparece la vía rota ----
+  const tSpot = { x: S.mesa.x + 1, y: S.miner.y + 1, z: S.mesa.z + 1 }; // el centro de arriba de la mesa (2x2)
+  const mesa = createMesa({ host, atlas, save, sfx, bag, items, spot: tSpot, zoom, screenOf, reserve: k => { const t = task(); return t.need === k ? t.n : 0; },
+    onCraft: r => { if (r.out.item === 'rail' && M().gap === 0) { upd(m => { m.gap = 1; }); syncGhosts(); guide?.tell('hueco', ['🛤️', '👆', '🎁']); } } });
+  function updMesa(busyUI) {
+    const idle = mode === 'idle' && !busyUI, d = Math.hypot(player.x - tSpot.x, player.z - tSpot.z), vis = Math.abs(player.y - S.miner.y) < 3;
+    mesa.update(!idle || busy || bag.isOpen || leaving, d < 3.4 && vis, !!M().helmet && !M().tbl && d < 40 && vis);
+    if (idle && M().helmet && !M().tbl && !busy) guide?.first('mesa', 'primera-mesa', ['⛏️', '➡️', '🛠️', '➡️', '🛤️']); // una sola vez en la vida de la partida
+  }
+
+  // ---- la vía rota: fantasmas en los 4 huecos mientras gap = 1; al llenarlos (gap = 2) sale la vagoneta de regalo; el 🎁 del final se cobra una vez ----
+  const ghostMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(.5, .95, 1.1), transparent: true, opacity: .7, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
+  const ghosts = [];
+  function syncGhosts() {
+    for (const g of ghosts.splice(0)) { scene.remove(g); g.geometry.dispose(); }
+    if (M().gap !== 1) return;
+    for (const [x, y, z] of TRACK.gap) { if (net.has(x, y, z)) continue; const g = new THREE.Mesh(lineGeometry([straightLine(x, y, z, 3)]).track, ghostMat); g.renderOrder = 3; scene.add(g); ghosts.push(g); }
+  }
+  function checkGap() {
+    if (M().gap !== 1 || !TRACK.gap.every(([x, y, z]) => net.has(x, y, z))) return;
+    upd(m => { m.gap = 2; }); syncGhosts(); rr.spawnFree(...TRACK.start, 3); sfx('fanfare'); bag.sparks(); bag.card(['🛤️', '✅'], { ms: 2400, size: 140 }); guide?.tell('carrito', ['🛒', '⬆️', '🎁']);
+  }
+  const offNet = net.onChange(checkGap);
+  // el cofrecito del final de la vía (se abre al cobrar)
+  const chest = new THREE.Group(), lid = new THREE.Group();
+  { const b = new Builder(); b.box(-.5, .5, 0, .42, -.36, .36, 0x7a4e22); b.box(-.52, -.4, 0, .42, -.38, .38, 0xd9a62a); b.box(.4, .52, 0, .42, -.38, .38, 0xd9a62a); b.box(-.08, .08, .26, .5, .34, .4, 0xffd23f);
+    const l = new Builder(); l.box(-.52, .52, 0, .22, -.74, 0, 0x8a5a2b); l.box(-.54, -.42, 0, .24, -.76, .02, 0xd9a62a); l.box(.42, .54, 0, .24, -.76, .02, 0xd9a62a);
+    const mat = new THREE.MeshBasicMaterial({ vertexColors: true }), body = new THREE.Mesh(b.build(THREE), mat), top = new THREE.Mesh(l.build(THREE), mat); top.frustumCulled = body.frustumCulled = false;
+    lid.position.set(0, .42, .36); lid.add(top); chest.add(body, lid); chest.position.set(TRACK.chest.x, TRACK.chest.y, TRACK.chest.z); chest.userData.dispose = () => { body.geometry.dispose(); top.geometry.dispose(); mat.dispose(); }; add(chest); }
+  lid.rotation.x = M().gift ? 1.15 : 0;
+  const gift = mk('div', `position:absolute;left:0;top:0;z-index:6;display:none;font-size:84px;line-height:1;pointer-events:none;font-family:${FONT};filter:drop-shadow(0 4px 4px rgba(0,0,0,.45));zoom:${zoom}`, '🎁'); host.append(gift); nodes.push(gift);
+  anim(gift, [{ transform: 'translate(-50%,-100%)' }, { transform: 'translate(-50%,-78%)' }], { duration: 700, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+  let gzoom = 0;
+  function updGift(busyUI, t) {
+    ghostMat.opacity = .55 + .3 * Math.sin(t * 4);
+    const p = !busyUI && !M().gift && M().gap >= 1 && !mesa.isOpen && !bag.isOpen && Math.hypot(player.x - TRACK.chest.x, player.z - TRACK.chest.z) < 30 ? screenOf(TRACK.chest.x, TRACK.chest.y + .9, TRACK.chest.z) : null;
+    if (!gzoom) gzoom = parseFloat(getComputedStyle(gift).zoom) || 1;
+    if (p) { gift.style.display = 'block'; gift.style.left = p.x / gzoom + 'px'; gift.style.top = p.y / gzoom + 'px'; } else gift.style.display = 'none';
+    if (M().gift && lid.rotation.x < 1.15) lid.rotation.x = Math.min(1.15, lid.rotation.x + .06);
+  }
+  function onCartCell(c) { // una vagoneta (con Ian) entra en una celda: la última de la vía fija da el regalo, una sola vez
+    if (!c.fixed || M().gift || c.x !== TRACK.reward[0] || c.y !== TRACK.reward[1] || c.z !== TRACK.reward[2]) return;
+    upd(m => { m.gift = true; }); save.update(s => { const l = s.life && typeof s.life === 'object' ? s.life : (s.life = { v: 1 }); l.coins = (Number(l.coins) || 0) + 10; }); save.saveNow?.();
+    sfx('fanfare'); sfx('coin'); const num = mk('div', 'font:900 110px/1 -apple-system,system-ui,sans-serif;color:#ffd23f;-webkit-text-stroke:6px #7a4a00;paint-order:stroke fill', '+10');
+    bag.card(['🎁', num], { ms: 3000, size: 150 }); bag.sparks(); later(() => bag.sparks(host.clientWidth * .3, host.clientHeight * .5, 52, 10), 300); later(() => bag.sparks(host.clientWidth * .7, host.clientHeight * .5, 52, 10), 500);
+  }
+  syncGhosts(); checkGap();
 
   // ---- el viaje ----
   const fade = mk('div', 'position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:13;transition:opacity .35s'); host.append(fade); nodes.push(fade);
@@ -209,7 +262,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     }
     updGlows(dt, player.x, player.y + 1, player.z);
     if (mode !== 'fade') updReturn(dt, curtain);
-    updMiner(dt, curtain);
+    updMiner(dt, curtain); updMesa(curtain); updGift(curtain || mode !== 'idle', t);
     retCart.visible = true; if (mode === 'idle') cart.rotation.z *= .9;
   }
   const seatS = { x: 0, y: 0, z: 0, speed: 0, mx: 0, mz: 0, camYaw: 0, onGround: true, vy: 0, wet: false, groundY: 0, sit: true, face: 0 };
@@ -228,19 +281,24 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     give(id, n = 1) { const key = KEY_OF[id] || id; upd(m => { if (key in m.bag) m.bag[key] = Math.min(99999, (m.bag[key] | 0) + n); }); bag.sync(); },
     pick(x, y, z) { return onRemove(x, y, z, world.get(x, y, z)); },
     teleport(where) { const sp = S.spawn;
-      if (where === 'station') place(sp.x, sp.y, sp.z); else if (where === 'miner') place(S.miner.x - 1.2, S.miner.y + .01, S.miner.z - 1.2); else if (where === 'cart') place(S.ret.cart, retY + .01, S.ret.z + 1.2); else if (where === 'start') place(R.x[0], R.y[0], R.z[0]); },
+      if (where === 'station') place(sp.x, sp.y, sp.z); else if (where === 'table') place(S.mesa.x - .5, S.miner.y + .01, S.mesa.z + .5); else if (where === 'gap') place(TRACK.x + 1.8, S.miner.y + .01, 76, 0); else if (where === 'miner') place(S.miner.x - 1.2, S.miner.y + .01, S.miner.z - 1.2); else if (where === 'cart') place(S.ret.cart, retY + .01, S.ret.z + 1.2); else if (where === 'start') place(R.x[0], R.y[0], R.z[0]); },
     bagUI: bag, ride: R, station: S, JOBS, mkRide: () => { if (mode === 'idle') begin(); }, get cartPos() { return { x: cart.position.x, y: cart.position.y, z: cart.position.z }; },
     leave,
+    // tanda 2
+    get items() { return items.all; }, get carts() { return rr.debug.carts; }, get railCount() { return net.count; }, get graph() { return net.stats(); }, get gap() { return { gap: M().gap, ghosts: ghosts.length, gift: !!M().gift, tbl: !!M().tbl }; },
+    openTable() { mesa.open(); }, closeTable() { mesa.close(); }, craft(i) { mesa.open(); return mesa.craft(i); }, sell(key) { mesa.open(); return mesa.sellOne(key); }, mesa, RECIPES, PRICES, TRACK, net, rr: rr.debug,
+    placeRail: (x, y, z, boost) => placeRail(x, y, z, boost), ride: (i = 0) => rr.debug.ride(i), dismount: () => rr.dismount(),
   };
   if (M().helmet) setHelmet(true);
   return {
-    update, onRemove, debug, bag,
+    update, onRemove, debug, bag, onCartCell, mesa,
     get riding() { return mode === 'ride' || mode === 'fade'; },
     camera: ridecam, avatarSeat,
     dispose() {
       dead = true; host.removeEventListener('pointerdown', onTap); clearTimeout(skipHide); for (const t of timers) clearTimeout(t); timers.clear();
       for (const a of anims) { try { a.cancel(); } catch {} } anims.clear();
-      for (const n of nodes) n.remove(); nodes.length = 0; bag.dispose();
+      for (const n of nodes) n.remove(); nodes.length = 0; bag.dispose(); mesa.dispose(); offNet();
+      for (const g of ghosts.splice(0)) { scene.remove(g); g.geometry.dispose(); } ghostMat.dispose();
       for (const o of objs) { scene.remove(o); o.traverse?.(c => { if (c.isSprite) c.material.dispose(); }); o.dispose?.(); o.userData?.dispose?.(); } objs.length = 0; miner.dispose(); gtex.dispose();
       if (camera.fov !== fovOld) { camera.fov = fovOld; camera.updateProjectionMatrix(); }
     },

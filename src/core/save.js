@@ -8,13 +8,24 @@ const V1_DY = 16; // la isla de la V1 subió 16 bloques en el mundo grande (bloc
 
 // Mina: bag = minerales en la mochila (solo suben al picar y bajan justo lo que se entrega); seen = clases ya encontradas; rides = viajes en vagoneta;
 // job = tareas hechas del minero (acumulado; la tarea actual es JOBS[job % JOBS.length]); jobN = reservado; helmet = casco con linterna; met = ya conoció al minero.
+// Tanda 2: items = lo fabricado en la mesa { rail, cart, boost } (enteros >= 0; las vías y vagonetas puestas se recuperan al picarlas, nunca se pierden);
+// carts = vagonetas aparcadas [{ w: mundo, x, y, z, r }] (como mucho 3 a la vez, la más vieja primero; r = hacia dónde miran, 0..3); gap = la vía rota de la estación (0 aún no, 1 se ven los fantasmas, 2 arreglada);
+// gift = ya cobró el regalo 🎁 del final de esa vía; tbl = ya abrió la mesa de fabricar.
 export const MINERALS = ['carbon', 'hierro', 'cobre', 'esmeralda']; // las que existen hoy (los pisos de más abajo traerán más)
-function freshMine() { return { v: 1, bag: { carbon: 0, hierro: 0, cobre: 0, esmeralda: 0 }, seen: {}, rides: 0, job: 0, jobN: 0, helmet: false, met: false }; }
+export const ITEM_KINDS = ['rail', 'cart', 'boost'], CART_WORLDS = ['city', 'mine'], MAX_CARTS = 3;
+function freshMine() { return { v: 1, bag: { carbon: 0, hierro: 0, cobre: 0, esmeralda: 0 }, seen: {}, rides: 0, job: 0, jobN: 0, helmet: false, met: false, items: { rail: 0, cart: 0, boost: 0 }, carts: [], gap: 0, gift: false, tbl: false }; }
 const cnt = v => Math.min(99999, Math.max(0, Math.floor(Number(v)) || 0)); // entero >= 0, nunca basura ni Infinity
 function cleanMine(m) { // guardado raro o a medias → valores por defecto; claves desconocidas, fuera
   const b = freshMine(); if (!m || typeof m !== 'object' || Array.isArray(m)) return b;
   for (const k of MINERALS) { b.bag[k] = cnt(m.bag?.[k]); if (m.seen?.[k] === true) b.seen[k] = true; }
   b.rides = cnt(m.rides); b.job = cnt(m.job); b.jobN = cnt(m.jobN); b.helmet = m.helmet === true; b.met = m.met === true;
+  for (const k of ITEM_KINDS) b.items[k] = cnt(m.items?.[k]);
+  if (Array.isArray(m.carts)) for (const c of m.carts) { // vagonetas: mundo conocido y números enteros razonables; basura fuera; como mucho las 3 últimas
+    if (b.carts.length >= MAX_CARTS || !c || typeof c !== 'object' || !CART_WORLDS.includes(c.w)) continue;
+    const { x, y, z } = c; if (![x, y, z].every(Number.isInteger) || Math.abs(x) > 30000 || Math.abs(z) > 30000 || y < 0 || y > 63) continue;
+    b.carts.push({ w: c.w, x, y, z, r: Number.isInteger(c.r) ? c.r & 3 : 0 });
+  }
+  b.gap = m.gap === 1 || m.gap === 2 ? m.gap : 0; b.gift = m.gift === true; b.tbl = m.tbl === true;
   return b;
 }
 

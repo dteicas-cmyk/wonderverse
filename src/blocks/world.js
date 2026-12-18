@@ -79,6 +79,12 @@ BLOCKS.push(...blockDefs()); // 61+: puertas, cristales y muebles de la casa (V-
 // Minerales de la mina (Mundo subterráneo, tanda 1): van DESPUÉS de las piezas de la casa para no mover ningún id ya guardado (157 y 158).
 B.COBRE = BLOCKS.length; BLOCKS.push({ name: 'cobre', solid: true, kind: 'opaque', tiles: [94, 94, 94] });
 B.ESMERALDA = BLOCKS.length; BLOCKS.push({ name: 'esmeralda', solid: true, kind: 'opaque', emit: true, tiles: [95, 95, 95] }); // brilla en la oscuridad
+// Vías y vagoneta (Mundo subterráneo, tanda 2): también van al final (ids nuevos, nada se mueve). RAIL y RAIL_BOOST SÍ se guardan en el mundo (como cualquier bloque que pone Ian)
+// pero no son sólidos y el mallado no los dibuja: los dibuja blocks/railnet.js (según los vecinos: rectas, curvas, cuestas). CART_ITEM solo existe como casilla de la barra (la vagoneta no es un bloque).
+B.RAIL = BLOCKS.length; BLOCKS.push({ name: 'rail', solid: false, kind: 'rail', tiles: [0, 0, 0] });
+B.RAIL_BOOST = BLOCKS.length; BLOCKS.push({ name: 'acelerador', solid: false, kind: 'rail', tiles: [0, 0, 0] });
+B.CART_ITEM = BLOCKS.length; BLOCKS.push({ name: 'vagoneta', solid: false, kind: 'item', tiles: [0, 0, 0] });
+export const IS_RAIL = Uint8Array.from(BLOCKS, b => +(b.kind === 'rail')); // para el rayo, el mallado y poner bloques
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));
 

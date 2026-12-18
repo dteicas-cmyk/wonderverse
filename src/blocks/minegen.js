@@ -47,7 +47,13 @@ function buildRide() {
   return { n: N, x, y, z, s, t, len, time, short, step: ds };
 }
 
-export const MINE = { ride: buildRide(), station: STATION, floor: FLOOR, grid: GRID };
+// ---- La vía de la estación (tanda 2): sale de la sala hacia el norte por el pasillo de la línea x=80 hasta un cofrecito con un regalo 🎁. Las celdas A y B las dibuja railnet.js
+// (son fijas, no se pueden picar); las 4 del medio (GAP) las tiene que poner Ian con las vías de la mesa. Al llenarlas aparece una vagoneta de regalo en START.
+const TX = 80, TRACK_Z = z => [TX, Y0, z];
+export const TRACK = { x: TX, y: Y0, start: TRACK_Z(78), reward: TRACK_Z(66), chest: { x: TX + .5, y: Y0, z: 65.5 },
+  gap: [74, 73, 72, 71].map(TRACK_Z), fixed: [...[78, 77, 76, 75, 70, 69, 68, 67, 66].map(z => [TX, Y0, z, 'rail'])] };
+
+export const MINE = { ride: buildRide(), station: STATION, floor: FLOOR, grid: GRID, track: TRACK };
 
 const ORE = { carbon: B.CARBON, hierro: B.HIERRO, cobre: B.COBRE, esmeralda: B.ESMERALDA };
 export const ORES = [B.CARBON, B.HIERRO, B.COBRE, B.ESMERALDA];

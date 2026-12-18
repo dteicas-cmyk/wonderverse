@@ -1,5 +1,5 @@
 // Barra de bloques (abajo, centro) y botones de deshacer/rehacer. Solo iconos; cubitos dibujados con las texturas reales del atlas.
-import { BLOCKS } from './world.js';
+import { B, BLOCKS } from './world.js';
 import { TS, N } from './textures.js';
 import { iconBoxes } from './hogar.js';
 
@@ -18,6 +18,9 @@ const CSS = `
 .wv-slot.tool{background:rgba(214,98,48,.78)}
 .wv-slot.tool svg{width:56px;height:56px;pointer-events:none}
 .wv-slot.tool.on{background:rgba(238,112,56,.95)}
+.wv-slot{position:relative}
+.wv-cnt{position:absolute;right:-5px;bottom:-5px;min-width:32px;height:32px;padding:0 5px;box-sizing:border-box;border-radius:16px;background:#ffd978;color:#2a1d00;border:3px solid #fff;font:900 20px/26px -apple-system,system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 2px 5px rgba(0,0,0,.4)}
+.wv-slot.dim canvas{filter:grayscale(1);opacity:.5}.wv-slot.dim .wv-cnt{background:#cfd3d9;color:#555}
 .wv-slot.hint{border-color:#ffd23f;animation:wvhint .8s ease-in-out infinite}
 @keyframes wvhint{50%{box-shadow:0 0 0 6px #ffe066,0 0 30px 12px #ffd23f;transform:translateY(-10px) scale(1.12)}}
 .wv-nope{animation:wvnope .35s}
@@ -49,11 +52,35 @@ function modelIcon(atlas, id) {
   return cv;
 }
 
+// Iconos de la vía, el acelerador y la vagoneta (no son cubos): dibujados con el lienzo, 128x128.
+function itemIcon(id) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.lineJoin = c.lineCap = 'round';
+  const rr = (x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };
+  if (id === B.CART_ITEM) { // vagoneta de metal con minerales, vista de lado un poco desde arriba
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(64, 108, 44, 8, 0, 0, 7); c.fill();
+    for (const [x, col] of [[34, '#e6b894'], [52, '#23252b'], [70, '#e8863a'], [88, '#1fd25a']]) { c.fillStyle = col; c.beginPath(); c.arc(x, 44, 14, Math.PI, 0); c.fill(); } // minerales que asoman
+    c.fillStyle = '#3b414b'; c.strokeStyle = '#1c2026'; c.lineWidth = 4; c.beginPath(); c.moveTo(14, 46); c.lineTo(114, 46); c.lineTo(104, 92); c.lineTo(24, 92); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#7d8794'; rr(10, 40, 108, 13, 6); c.fill(); c.stroke(); // borde
+    c.strokeStyle = '#5b6470'; c.lineWidth = 3; c.beginPath(); c.moveTo(28, 62); c.lineTo(100, 62); c.stroke();
+    for (const x of [38, 90]) { c.fillStyle = '#20232a'; c.strokeStyle = '#9aa3ae'; c.lineWidth = 4; c.beginPath(); c.arc(x, 98, 12, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#9aa3ae'; c.beginPath(); c.arc(x, 98, 4, 0, 7); c.fill(); }
+    return cv;
+  }
+  c.translate(64, 64); c.rotate(-Math.PI / 6);
+  for (const x of [-48, -24, 0, 24, 48]) { c.fillStyle = '#8a5a2b'; c.strokeStyle = '#4a2f14'; c.lineWidth = 3; rr(x - 7, -36, 14, 72, 4); c.fill(); c.stroke(); } // traviesas
+  for (const y of [-20, 20]) { c.fillStyle = '#b9c2cc'; c.strokeStyle = '#59626d'; c.lineWidth = 3; rr(-64, y - 6, 128, 12, 5); c.fill(); c.stroke(); c.strokeStyle = '#eef2f6'; c.lineWidth = 2; c.beginPath(); c.moveTo(-58, y - 2); c.lineTo(58, y - 2); c.stroke(); } // raíles
+  if (id === B.RAIL_BOOST) { // acelerador: dos flechas brillantes entre los raíles
+    c.shadowColor = '#ffb300'; c.shadowBlur = 14; c.lineWidth = 9;
+    for (const [x, col] of [[-12, '#ffc61a'], [20, '#ff8a00']]) { c.strokeStyle = col; c.beginPath(); c.moveTo(x - 10, -13); c.lineTo(x + 6, 0); c.lineTo(x - 10, 13); c.stroke(); }
+  }
+  return cv;
+}
+
 // Dibuja un cubito isométrico: arriba (brillo 1), izquierda (.8), derecha (.65). Flores: el dibujito suelto.
 export function icon(atlas, id) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.scale(2, 2);
   const b = BLOCKS[id], tile = t => [(t % N) * TS, ((t / N) | 0) * TS];
+  if (b.kind === 'rail' || b.kind === 'item') return itemIcon(id);
   if (b.kind === 'model') return modelIcon(atlas, id);
   if (b.kind === 'cross') { const [sx, sy] = tile(b.tiles[0]); c.drawImage(atlas, sx, sy, TS, TS, 6, 6, 52, 52); return cv; }
   const face = (t, k, [ox, oy], [ax, ay], [bx, by], poly) => {
@@ -82,12 +109,13 @@ export function createHotbar(host, atlasTex, ids, onPick, onTool) {
   const mkPg = (cls, txt, dir) => { const b = document.createElement('button'); b.className = 'wv-pg ' + cls; b.textContent = txt; b.setAttribute('aria-label', dir < 0 ? 'Antes' : 'Después'); b.addEventListener('pointerdown', e => { e.preventDefault(); bar.scrollBy({ left: dir * 5 * 88 }); }); return b; };
   const pgL = mkPg('l', '◀', -1), pgR = mkPg('r', '▶', 1); // en horizontal, una sola fila con flechas
   const many = () => bar.classList.toggle('many', ids.length > 6);
-  const addSlot = id => {
+  let toolSlot = null;
+  const addSlot = (id, front) => { // front: justo después del pico (las vías y la vagoneta: así no se pierden al final de una barra larga)
     const s = document.createElement('button'); s.className = 'wv-slot'; s.setAttribute('aria-label', BLOCKS[id].name);
     s.append(icon(atlas, id)); s.addEventListener('pointerdown', e => { e.preventDefault(); onPick(id); });
-    pgR.parentNode === bar ? pgR.before(s) : bar.append(s); slots.set(id, s);
+    if (front && toolSlot) { let at = toolSlot; while (at.nextElementSibling?.dataset.front) at = at.nextElementSibling; s.dataset.front = '1'; at.after(s); } else pgR.parentNode === bar ? pgR.before(s) : bar.append(s);
+    slots.set(id, s);
   };
-  let toolSlot = null;
   if (onTool) { toolSlot = document.createElement('button'); toolSlot.className = 'wv-slot tool'; toolSlot.setAttribute('aria-label', 'Pico'); toolSlot.innerHTML = PICK; toolSlot.addEventListener('pointerdown', e => { e.preventDefault(); onTool(); }); }
   bar.append(pgL, ...(toolSlot ? [toolSlot] : []), pgR); for (const id of ids) addSlot(id); many();
   host.append(bar);
@@ -99,7 +127,13 @@ export function createHotbar(host, atlasTex, ids, onPick, onTool) {
     selectTool() { for (const s of slots.values()) s.classList.remove('on'); toolSlot?.classList.add('on'); },
     slot: id => slots.get(id), // el botón de un bloque (para que el premio vuele hasta él)
     glowTool(on) { toolSlot?.classList.toggle('hint', !!on); },
-    add(id) { if (!slots.has(id)) { if (!ids.includes(id)) ids.push(id); addSlot(id); cols(); many(); } }, // bloque nuevo desbloqueado
+    add(id, front = false) { if (!slots.has(id)) { if (!ids.includes(id)) ids.push(id); addSlot(id, front); cols(); many(); } }, // bloque nuevo desbloqueado
+    badge(id, n) { // numerito de unidades (vías y vagonetas); 0 = casilla apagada
+      const s = slots.get(id); if (!s) return; let b = s.querySelector('.wv-cnt');
+      if (!b) { b = document.createElement('span'); b.className = 'wv-cnt'; s.append(b); }
+      b.textContent = String(n); s.classList.toggle('dim', n <= 0);
+    },
+    shake(id) { const s = slots.get(id); if (s) { s.classList.remove('wv-nope'); void s.offsetWidth; s.classList.add('wv-nope'); } },
     glow(id) { for (const [k, s] of slots) s.classList.toggle('hint', k === id); }, // brillo de ayuda
     dispose() { bar.remove(); st.remove(); },
   };

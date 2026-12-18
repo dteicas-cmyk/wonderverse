@@ -1,29 +1,37 @@
 // Edición del mundo: rayo por vóxeles (Amanatides-Woo), reglas de poner/quitar, diferencias con la isla generada y partículas.
 import * as THREE from '../vendor/three/three.module.js';
-import { B, BLOCKS, SOLID, H } from './world.js';
+import { B, BLOCKS, SOLID, IS_RAIL, H } from './world.js';
 import { COLORS as HOGAR_COLORS, doorInfo, doorId, ITEM_OF, rotFromYaw } from './hogar.js';
 
 export const REACH = 5;
 // Colores de cada bloque para iconos y partículas.
 export const BLOCK_COLOR = { 1: 0x6cbf4a, 2: 0x8a5a36, 3: 0x8d9196, 4: 0x7a5230, 5: 0x4c9a3a, 6: 0xe8d493, 7: 0x57a9df, 8: 0xc8934f, 9: 0xb5533c, 10: 0xbfe6f2, 11: 0xe8548a, 12: 0xffe27a, 13: 0xf3c63c, 14: 0xff8fb8, 15: 0xd8312f, 16: 0xf0e6ff, 17: 0xa066ff, 18: 0xd24b3a, 19: 0x4fc3b5, 20: 0xffd75a, 53: 0x4a4f5a, 54: 0xf4f4ee, 55: 0xd2d5da, 56: 0x241a36, 57: 0x3ef2ff, 58: 0xff7a1a, 59: 0x9aa3ae, 60: 0x8a9199, ...HOGAR_COLORS };
+BLOCK_COLOR[B.RAIL] = 0x9aa3ae; BLOCK_COLOR[B.RAIL_BOOST] = 0xffb81c; // vías: partículas al picarlas
 BLOCK_COLOR[B.COBRE] = 0xe8863a; BLOCK_COLOR[B.ESMERALDA] = 0x1fd25a; BLOCK_COLOR[B.CARBON] = 0x2b2d33; BLOCK_COLOR[B.HIERRO] = 0xe6b894; // minerales de la mina: partículas y mapa
 
 // Primer bloque apuntable (ni aire ni agua) en el rayo. out = { x, y, z, nx, ny, nz } (n = normal de la cara tocada; 0,0,0 si el ojo está dentro).
-export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out, water = false) {
+export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out, water = false, rails = true) {
   // water: también se apunta al agua (para picarla), salvo el agua en la que ya está el ojo (buceando).
+  // rails: las vías (bloques no sólidos que dibuja railnet.js) se apuntan solo por su franja baja (0,32 de alto de la celda); false = el rayo las atraviesa (para poner una vía sobre el suelo).
   let wet0 = water && world.get(Math.floor(ox), Math.floor(oy), Math.floor(oz)) === B.WATER;
-  let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz), nx = 0, ny = 0, nz = 0;
+  let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz), nx = 0, ny = 0, nz = 0, tin = 0;
   const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
   const tdx = dx ? Math.abs(1 / dx) : Infinity, tdy = dy ? Math.abs(1 / dy) : Infinity, tdz = dz ? Math.abs(1 / dz) : Infinity;
   let tx = dx ? (dx > 0 ? x + 1 - ox : ox - x) * tdx : Infinity, ty = dy ? (dy > 0 ? y + 1 - oy : oy - y) * tdy : Infinity, tz = dz ? (dz > 0 ? z + 1 - oz : oz - z) * tdz : Infinity;
   for (let i = 0; i < 40; i++) {
     const id = world.get(x, y, z);
     if (id !== B.WATER) wet0 = false;
-    if (id !== B.AIR && (id !== B.WATER || (water && !wet0))) { out.x = x; out.y = y; out.z = z; out.nx = nx; out.ny = ny; out.nz = nz; return true; }
+    let hitIt = id !== B.AIR && (id !== B.WATER || (water && !wet0));
+    if (hitIt && IS_RAIL[id]) { // franja baja: la altura del rayo al entrar o al salir de la celda tiene que bajar de y + .32
+      const tout = Math.min(tx, ty, tz), lo = Math.min(oy + dy * tin, oy + dy * tout);
+      hitIt = rails && lo <= y + .32;
+    }
+    if (hitIt) { out.x = x; out.y = y; out.z = z; out.nx = nx; out.ny = ny; out.nz = nz; return true; }
     let t;
     if (tx <= ty && tx <= tz) { t = tx; x += sx; tx += tdx; nx = -sx; ny = nz = 0; }
     else if (ty <= tz) { t = ty; y += sy; ty += tdy; ny = -sy; nx = nz = 0; }
     else { t = tz; z += sz; tz += tdz; nz = -sz; nx = ny = 0; }
+    tin = t;
     if (t > reach) return false;
   }
   return false;
@@ -60,7 +68,7 @@ export class Edits {
     if (!w.inside(x, y, z) || !w.loaded(x, z)) return false;
     const c = w.get(x, y, z);
     if (c !== B.AIR && c !== B.WATER && (BLOCKS[c].solid || BLOCKS[c].home)) return false; // los muebles y las puertas no se pisan al poner
-    if (c === id) return false;
+    if (c === id || IS_RAIL[c] || (IS_RAIL[id] && c !== B.AIR)) return false; // sobre una vía no se pone nada (se pica primero); una vía solo va en aire
     if (ITEM_OF(id)?.kind === 'door') { // la puerta mide 2: arriba tiene que haber aire (y sitio para Ian)
       if (y + 1 >= H || w.get(x, y + 1, z) !== B.AIR || inPlayer(x, y + 1, z, p)) return false;
     }

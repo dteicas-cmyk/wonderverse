@@ -48,7 +48,7 @@ export function createGuide({ host, save, say, sfx, busy }) {
     if (busy?.()) { qid = setTimeout(next, 400); return; } // cortina de carga puesta: espera
     const it = queue.shift(); if (!it) return;
     cur = it; paintFace(); talk.textContent = '';
-    for (const ic of it.icons.slice(0, 4)) { const s = document.createElement('span'); s.textContent = ic; talk.append(s); }
+    for (const ic of it.icons.slice(0, 5)) { const s = document.createElement('span'); s.textContent = ic; talk.append(s); }
     card.style.display = 'flex';
     anim(card, [{ transform: 'scale(.2) translateY(-30px)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .55 }, { transform: 'scale(.96)', offset: .78 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'ease-out' });
     try { sfx?.('pop'); } catch {}

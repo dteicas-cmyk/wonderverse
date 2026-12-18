@@ -2,7 +2,7 @@
 // luz horneada en los colores de vértice (arriba 1.0, lados .8/.7, abajo .5) + oclusión ambiental sencilla.
 // ChunkView carga, malla y descarga trozos alrededor del jugador poco a poco (presupuesto de tiempo por fotograma).
 import * as THREE from '../vendor/three/three.module.js';
-import { BLOCKS, OPAQUE, B, H, CS, ckey, kcx, kcz } from './world.js';
+import { BLOCKS, OPAQUE, IS_RAIL, B, H, CS, ckey, kcx, kcz } from './world.js';
 import { tileUV } from './textures.js';
 
 const AXL = [.8, 1, .7]; // brillo por eje de la cara (x, y, z); abajo se sustituye por .5
@@ -93,17 +93,19 @@ function emitModel(def, buf, pad, pi, wx, y, wz) {
         const [rx, rz] = R(LQ[0] - .5, LQ[2] - .5), [tu, tv] = FUV[i](LQ[0], LQ[1], LQ[2]);
         QP[k][0] = wx + .5 + rx; QP[k][1] = y + LQ[1]; QP[k][2] = wz + .5 + rz;
         UV[k] = tileUV(tile, tu, tv);
-        C[k] = bx.g ? 1 : (a === 1 ? (f.s < 0 ? .5 : 1) : AXL[(rot & 1) ? 2 - a : a]) * .96;
+        C[k] = bx.g ? 1 : (a === 1 ? (f.s < 0 ? .5 : 1) : AXL[(rot & 1) ? 2 - a : a]) * .96 * DIM;
       }
       buf.quad(QP, C, UV, AO0);
     }
   }
 }
 const AO0 = [0, 0, 0, 0];
+const DARK_DIM = .72; let DIM = 1;
 
 // Devuelve { o, t }: geometrías opaca (incluye plantas) y transparente del trozo (cx, cz). Necesita los vecinos cargados (para el borde).
 export function buildChunk(world, cx, cz) {
   fillPad(world, cx, cz);
+  DIM = world.def?.dark ? DARK_DIM : 1; // mundos oscuros (la mina): las caras normales se oscurecen; lo que brilla (farolillos, esmeralda) sigue al máximo
   BO.reset(); BT.reset();
   const x0 = cx * CS, z0 = cz * CS;
   let ymax = 0; // la capa más alta con algo: no hace falta recorrer el cielo vacío
@@ -111,6 +113,7 @@ export function buildChunk(world, cx, cz) {
   for (let y = 0; y <= ymax; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const pi = P(x, y, z), id = pad[pi];
     if (!id) continue;
+    if (IS_RAIL[id] || id === B.CART_ITEM) continue; // las vías no son cubos: las dibuja railnet.js
     const def = BLOCKS[id], bright = def.emit ? 1 : 0, wx = x0 + x, wz = z0 + z;
     if (def.kind === 'model') { emitModel(def, def.trans ? BT : BO, pad, pi, wx, y, wz); continue; }
     if (def.kind === 'cross') { // dos planos cruzados, visibles por los dos lados
@@ -119,7 +122,7 @@ export function buildChunk(world, cx, cz) {
         const q = [[ax, 0, az], [bx, 0, bz], [bx, h, bz], [ax, h, az]];
         if (flip) q.reverse();
         const u = flip ? [...uvs].reverse() : uvs;
-        BO.quad(q.map(v => [wx + v[0], y + v[1], wz + v[2]]), [.95, .95, .95, .95], u, [0, 0, 0, 0]);
+        BO.quad(q.map(v => [wx + v[0], y + v[1], wz + v[2]]), [.95 * DIM, .95 * DIM, .95 * DIM, .95 * DIM], u, [0, 0, 0, 0]);
       }
       continue;
     }
@@ -143,7 +146,7 @@ export function buildChunk(world, cx, cz) {
           ao = s1 && s2 ? 0 : 3 - (s1 + s2 + c);
         }
         AO[k] = ao;
-        C[k] = bright ? 1 : f.light * (.62 + .38 * ao / 3);
+        C[k] = bright ? 1 : f.light * (.62 + .38 * ao / 3) * DIM;
         UV[k] = f.a === 0 ? tileUV(def.tiles[f.slot], pv, pu) : tileUV(def.tiles[f.slot], pu, pv);
       }
       m.quad(QP, C, UV, AO);

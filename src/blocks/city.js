@@ -73,8 +73,10 @@ export const HOSPITAL = { x: 28, z: 90, ox: 9, oz: 57 };
 export const SKY = { x: 60, z: -16, y: 52 };
 // Mina (Mundo subterráneo, tanda 1): boca en la ladera al norte de la llanura del este. Carril de la vagoneta por x = cx, de z = rail0 a rail1; la vagoneta espera en cart.
 export const MINE_DOOR = { cx: 302.5, y: 25, rail0: 60.5, rail1: 70.5, cart: { x: 302.5, z: 67.5 }, back: { x: 302.5, z: 75.5, yaw: 0 }, x0: 286, z0: 46, x1: 318, z1: 100 };
+// Parque de vagonetas (Mundo subterráneo, tanda 2): llano junto a la entrada de la mina (al este del camino). Dentro (x0..x1, z0..z1) Ian puede poner vías; la valla baja de troncos va una celda por fuera.
+export const PARQUE = { x0: 305, z0: 74, x1: 313, z1: 93, sign: { x: 309, z: 96 } };
 // Carteles (Noche A-3): [x, z, eje de la normal, icono]. Poste de troncos con un panel de bloques de 9x9 con un dibujo.
-export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 157, 'x', 'mount'], [256, 112, 'x', 'mount'], [188, -8, 'z', 'lake'], [-6, 92, 'x', 'tree'], [-6, 44, 'x', 'tree'], [-6, 140, 'x', 'tree'], [208, -33, 'z', 'mount'], [276, -3, 'x', 'lake'], [144, 64, 'z', 'fair'], [232, 158, 'z', 'farm'], [310, 71, 'z', 'mine']];
+export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 157, 'x', 'mount'], [256, 112, 'x', 'mount'], [188, -8, 'z', 'lake'], [-6, 92, 'x', 'tree'], [-6, 44, 'x', 'tree'], [-6, 140, 'x', 'tree'], [208, -33, 'z', 'mount'], [276, -3, 'x', 'lake'], [144, 64, 'z', 'fair'], [232, 158, 'z', 'farm'], [310, 71, 'z', 'mine'], [PARQUE.sign.x, PARQUE.sign.z, 'z', 'cart']];
 // Camino de tierra de la colina (puntos de una poligonal) y cumbre
 const HILL = { x: 250, z: 56, r: 56, peak: 17 };
 // Rampas [x, z, dir, escalones, ancho] (ver ramp() dentro del generador): dos en la colina (al este) y una en el prado, al este de la ciudad.
@@ -280,6 +282,7 @@ export function createCityGen(seed = 2) {
     if (x >= 272 && x <= 300 && z >= -4 && z <= 20) return true;   // cascada (V-8)
     if (x >= 330 && x <= 350 && z >= 68 && z <= 82) return true;  // entrada de la cueva (V-8)
     if (x >= MINE_DOOR.x0 && x <= MINE_DOOR.x1 && z >= MINE_DOOR.z0 && z <= MINE_DOOR.z1) return true; // entrada de la mina
+    if (x >= PARQUE.x0 - 3 && x <= PARQUE.x1 + 3 && z >= PARQUE.z0 - 3 && z <= PARQUE.z1 + 6) return true; // parque de vagonetas
     if (x >= 286 && x <= 324 && z >= 214 && z <= 238) return true; // esqueleto de dinosaurio (V-8)
     if (x > 228 && x < 296 && z > 196 && z < 236) for (let i = 0; i < EXPLORE.dino.trail.length - 1; i++) { const a = EXPLORE.dino.trail[i], b = EXPLORE.dino.trail[i + 1]; if (segD(x, z, a[0], a[1], b[0], b[1]) < 3.5) return true; } // camino de huellas
     return false;
@@ -946,6 +949,19 @@ export function createCityGen(seed = 2) {
   }
   add(MINE_DOOR.x0, MINE_DOOR.z0, MINE_DOOR.x1, MINE_DOOR.z1, mineDoor, true);
 
+  // ---- Parque de vagonetas: suelo de grava (piedra con arena), valla baja de troncos con huecos (oeste, hacia el camino, y sur) ----
+  function parque() {
+    const P = PARQUE;
+    for (let z = P.z0 - 1; z <= P.z1 + 1; z++) for (let x = P.x0 - 1; x <= P.x1 + 1; x++) {
+      if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue;
+      const h = col(x, z), inside = x >= P.x0 && x <= P.x1 && z >= P.z0 && z <= P.z1;
+      if (inside) { if (h === GY) put(x, h, z, hash(x, z, s + 130) < .22 ? B.ARENISCA : B.STONE); continue; }
+      const gapW = x === P.x0 - 1 && z >= 79 && z <= 82, gapS = z === P.z1 + 1 && x >= 308 && x <= 310; // los dos accesos
+      if (!gapW && !gapS && h === GY && hash(x, z, s + 131) < .94) put(x, GY + 1, z, B.LOG);
+    }
+  }
+  add(PARQUE.x0 - 2, PARQUE.z0 - 2, PARQUE.x1 + 2, PARQUE.z1 + 2, parque, true);
+
   // ---- carteles (A-3): poste de troncos y un panel de 9x9 bloques con un dibujo (sin texto) ----
   const ICONS = {
     tree:  ['...G...', '..GGG..', '.GGGGG.', '..GGG..', '.GGGGG.', '...T...', '...T...'],
@@ -953,10 +969,11 @@ export function createCityGen(seed = 2) {
     mount: ['...W...', '..WWW..', '..SWS..', '.SSSSS.', '.SSSSS.', 'SSSSSSS', 'SSSSSSS'],
     fair:  ['..KKK..', '.K.O.K.', 'K..O..K', 'KOOOOOK', 'K..O..K', '.K.O.K.', '..KKK..'],
     farm:  ['...R...', '..RRR..', '.RRRRR.', 'RRRRRRR', 'RWRRRWR', 'RWRTRWR', 'RRRTRRR'],
-    mine:  ['.SSSSS.', 'SS.T.SS', 'S..T..S', '...T...', '...T...', '...T...', '...T...'],
+    mine:  ['.MMMMM.', 'MM.R.MM', 'M..R..M', '...R...', '...R...', '...R...', '...R...'], // pico: cabeza gris en arco y mango marrón en diagonal
+    cart:  ['.......', '..O.O..', '.OOSOO.', 'KKKKKKK', '.KSSSK.', '.W...W.', 'MMMMMMM'], // vagoneta: caja gris con minerales y dos ruedas
     home:  ['...R...', '..RRR..', '.RRRRR.', 'RRRRRRR', '.WBWBW.', '.WWTWW.', '.WWTWW.'],
   };
-  const ICOLOR = { '.': B.LANA_AMARILLA, G: B.LANA_VERDE, T: B.LOG, B: B.LANA_AZUL, W: B.LANA_BLANCA, S: B.STONE, R: B.LANA_ROJA, K: B.OBSIDIANA, O: B.ORO };
+  const ICOLOR = { '.': B.LANA_AMARILLA, G: B.LANA_VERDE, T: B.LOG, B: B.LANA_AZUL, W: B.LANA_BLANCA, S: B.STONE, M: B.METAL, R: B.LANA_ROJA, K: B.OBSIDIANA, O: B.ORO };
   function sign(cx, cz, axis, icon) {
     const y = col(cx, cz), rows = ICONS[icon], along = axis === 'x';
     box(cx, y + 1, cz, cx, y + 3, cz, B.LOG);
