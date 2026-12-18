@@ -84,6 +84,11 @@ B.ESMERALDA = BLOCKS.length; BLOCKS.push({ name: 'esmeralda', solid: true, kind:
 B.RAIL = BLOCKS.length; BLOCKS.push({ name: 'rail', solid: false, kind: 'rail', tiles: [0, 0, 0] });
 B.RAIL_BOOST = BLOCKS.length; BLOCKS.push({ name: 'acelerador', solid: false, kind: 'rail', tiles: [0, 0, 0] });
 B.CART_ITEM = BLOCKS.length; BLOCKS.push({ name: 'vagoneta', solid: false, kind: 'item', tiles: [0, 0, 0] });
+// Piso 2 de la mina, "las cuevas de cristal" (tanda 3): ids 162-165, tiles 96-99 (el atlas pasa a 4x25).
+B.AMATISTA = BLOCKS.length; BLOCKS.push({ name: 'amatista', solid: true, kind: 'opaque', emit: true, tiles: [96, 96, 96] });
+B.RUBI = BLOCKS.length; BLOCKS.push({ name: 'rubi', solid: true, kind: 'opaque', emit: true, tiles: [97, 97, 97] });
+B.CRISTAL_MORADO = BLOCKS.length; BLOCKS.push({ name: 'cristal morado', solid: true, kind: 'opaque', emit: true, tiles: [98, 98, 98] }); // bloque de lujo (la mesa lo fabrica con amatista)
+B.GEODA = BLOCKS.length; BLOCKS.push({ name: 'geoda', solid: true, kind: 'opaque', tiles: [99, 99, 99] });
 export const IS_RAIL = Uint8Array.from(BLOCKS, b => +(b.kind === 'rail')); // para el rayo, el mallado y poner bloques
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));

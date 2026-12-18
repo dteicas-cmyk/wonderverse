@@ -10,19 +10,20 @@ import { ID_OF } from './minebag.js';
 export const RECIPES = [
   { give: { hierro: 2 }, out: { item: 'rail', n: 8 } },
   { give: { hierro: 5 }, out: { item: 'cart', n: 1 } },
-  { give: { cobre: 3 }, out: { item: 'boost', n: 1 } }, // más adelante será con rubí
+  { give: { rubi: 1 }, out: { item: 'boost', n: 1 } }, // tanda 3: el acelerador pasa de 3 cobre a 1 rubí
+  { give: { amatista: 2 }, out: { block: B.CRISTAL_MORADO, n: 4 } }, // bloque de lujo: se desbloquea para la barra (una sola vez; después la receta se apaga con ✅)
 ];
-export const PRICES = { carbon: 1, hierro: 2, cobre: 2, esmeralda: 8 }; // monedas por unidad que compra el minero
+export const PRICES = { carbon: 1, hierro: 2, cobre: 2, esmeralda: 8, amatista: 4, rubi: 12 }; // monedas por unidad que compra el minero
 const ITEM_BLOCK = { rail: B.RAIL, cart: B.CART_ITEM, boost: B.RAIL_BOOST };
 const FONT = '-apple-system,"Segoe UI",system-ui,Roboto,sans-serif', EMO = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
 const mk = (css, txt) => { const n = document.createElement('div'); n.style.cssText = css; if (txt != null) n.textContent = txt; return n; };
 
-export function createMesa({ host, atlas, save, sfx, bag, items, reserve, screenOf, spot, onCraft, zoom = .72 }) {
+export function createMesa({ host, atlas, save, sfx, bag, items, reserve, screenOf, spot, onCraft, owned, unlock, zoom = .72 }) {
   const timers = new Set(), anims = new Set(), nodes = new Set(); let dead = false, shell = null, isOpen = false;
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) fn(); }, ms); timers.add(t); return t; };
   const anim = (n, kf, o) => { try { const a = n.animate(kf, { fill: 'forwards', ...o }); anims.add(a); const d = () => anims.delete(a); a.finished.then(d, d); return a; } catch { return null; } };
   const M = () => save.get().mine, have = k => M().bag[k] | 0, coins = () => Number(save.get().life?.coins) || 0;
-  const afford = r => Object.entries(r.give).every(([k, n]) => have(k) >= n);
+  const afford = r => Object.entries(r.give).every(([k, n]) => have(k) >= n) && !(r.out.block != null && owned?.(r.out.block)); // un bloque ya desbloqueado no se vuelve a fabricar (nada se gasta en balde)
   const sellable = k => Math.max(0, have(k) - (reserve?.(k) | 0));
 
   // ---- burbuja 🛠️ sobre la mesa y flecha ⬇️ de la primera vez ----
@@ -64,8 +65,9 @@ export function createMesa({ host, atlas, save, sfx, bag, items, reserve, screen
         const ds = mk('display:flex;gap:4px'); for (let q = 0; q < n; q++) ds.append(dot(q < Math.min(n, have(k)))); g.append(ds); el.append(g);
       }
       el.append(mk(`font-size:60px;line-height:1;font-family:${EMO}${dim}`, '➡️'));
-      const pg = mk('position:relative;display:flex;align-items:center'); const pi = ic(ITEM_BLOCK[r.out.item], 92); if (!ok) pi.style.filter = 'grayscale(1) brightness(.8) opacity(.75)'; pg.append(pi);
-      if (r.out.n > 1) pg.append(mk(`margin-left:4px;font:900 52px/1 ${FONT};color:${ok ? '#ffd23f' : '#8a8f9b'};-webkit-text-stroke:2px #3a2a00;paint-order:stroke fill`, '×' + r.out.n));
+      const pg = mk('position:relative;display:flex;align-items:center'); const pi = ic(r.out.block ?? ITEM_BLOCK[r.out.item], 92); if (!ok) pi.style.filter = 'grayscale(1) brightness(.8) opacity(.75)'; pg.append(pi);
+      if (r.out.block != null && owned?.(r.out.block)) pg.append(mk(`position:absolute;right:-14px;bottom:-12px;font-size:50px;line-height:1;font-family:${EMO}`, '✅'));
+      else if (r.out.n > 1) pg.append(mk(`margin-left:4px;font:900 52px/1 ${FONT};color:${ok ? '#ffd23f' : '#8a8f9b'};-webkit-text-stroke:2px #3a2a00;paint-order:stroke fill`, '×' + r.out.n));
       el.append(pg); row[i] = { el, prod: pi };
       el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); el.style.transform = 'translateY(5px)'; craft(i); });
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => { el.style.transform = ''; });
@@ -101,7 +103,8 @@ export function createMesa({ host, atlas, save, sfx, bag, items, reserve, screen
     if (!afford(r)) { R?.el.classList.remove('wv-nope'); void R?.el.offsetWidth; R?.el.classList.add('wv-nope'); sfx('try'); return false; }
     const from = mid(shell.querySelector('.mz-bag')), pp = R ? mid(R.prod) : from;
     save.update(s => { for (const [k, n] of Object.entries(r.give)) s.mine.bag[k] = Math.max(0, (s.mine.bag[k] | 0) - n); });
-    items.add(r.out.item, r.out.n); bag.sync(); sfx('pop');
+    if (r.out.block != null) unlock?.(r.out.block); else items.add(r.out.item, r.out.n);
+    bag.sync(); sfx('pop');
     for (const [k, n] of Object.entries(r.give)) flyIcons(ID_OF[k], from, pp, n);
     later(() => { sfx('party'); sfx('ok'); onCraft?.(r); if (!isOpen) return; paint(); const R2 = row[i]; if (R2) { anim(R2.prod, [{ transform: 'scale(1)' }, { transform: 'scale(1.7) rotate(-8deg)' }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-out' }); const q = mid(R2.prod); bag.sparks(q.x - shell.getBoundingClientRect().left, q.y - shell.getBoundingClientRect().top, 36, 10); } }, 700);
     save.saveNow?.(); return true;

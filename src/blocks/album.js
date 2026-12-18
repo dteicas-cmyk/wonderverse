@@ -39,7 +39,7 @@ export function createAlbum({ host, save, secrets, stars, explore, sfx, guide, l
     if (kind === 'mine' && MINERALS[i].id != null && atlas) { try { const b = blockIcon(atlas.image, MINERALS[i].id); b.style.cssText = 'width:60px;height:60px;image-rendering:pixelated;pointer-events:none;' + (on ? '' : 'filter:brightness(0) opacity(.45);'); g.append(b); } catch {} }
     const pid = on && atlas ? prizeOf?.(PKEY[kind] + ':' + i) : null; // bloquecito que regaló (solo si está cogida)
     if (pid != null) { try { const b = blockIcon(atlas.image, pid); b.style.cssText = 'position:absolute;right:-12px;bottom:-14px;width:44px;height:44px;image-rendering:pixelated;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));pointer-events:none;transform:rotate(0)'; n.style.position = 'relative'; n.append(g, b); return n; } catch {} }
-    if (!on) { const q = el('position:absolute;font-size:30px;opacity:.85', kind === 'stickers' || kind === 'eggs' || kind === 'places' || (kind === 'mine' && i > 3) ? '🔒' : '❔'); n.style.position = 'relative'; n.append(g, q); } else n.append(g);
+    if (!on) { const q = el('position:absolute;font-size:30px;opacity:.85', kind === 'stickers' || kind === 'eggs' || kind === 'places' || (kind === 'mine' && i > 5) ? '🔒' : '❔'); n.style.position = 'relative'; n.append(g, q); } else n.append(g);
     return n;
   }
   function paint() {

@@ -2,6 +2,7 @@
 //  · El viaje en vagoneta (la 1.ª vez el recorrido entero, ~30 s; después solo los últimos ~8 s). Un toque muestra ⏩ para saltarlo.
 //  · La estación: vagoneta de vuelta (⬆️☀️ → la ciudad), el minero con su tarea de 5 puntitos y las luces de los faroles.
 //  · La mochila 🎒 (minebag.js): picar un mineral lo guarda; el minero se lleva exactamente lo que pide y nunca se quita nada más.
+//  · Tanda 3: piso 2 (la rampa de bajada, la llegada con fiesta, geodas que se abren al picarlas), el ascensor (mineelev.js), el mapa de la mina (minemap.js) con 📍 y flecha de borde.
 //  · Tanda 2: la mesa de fabricar (mesa.js; ⬇️ la primera vez), la vía rota de la estación (huecos fantasma que Ian rellena con vías; al acabar, una vagoneta de regalo
 //    y al llegar al final con ella, un 🎁 de 10 monedas una sola vez). Las vías y vagonetas de Ian las llevan railnet.js y railride.js (build.js).
 // Sin texto para el niño: solo dibujos, números y puntitos. Nada de tiempos límite ni fallos.
@@ -16,6 +17,11 @@ import { Builder } from '../race/geo.js';
 import { createAvatar } from './avatar.js';
 import { icon } from './hotbar.js';
 import { createBag, KEY_OF, ID_OF, KINDS } from './minebag.js';
+import { createElevator, floorOf, dockY } from './mineelev.js';
+import { createMineMap } from './minemap.js';
+import { SHAFT } from './minegen2.js';
+import { edgeArrow } from '../core/ui.js';
+import { hash } from './noise.js';
 
 // Tareas del minero (en una tabla para que la tanda 2 añada más): need = clave del mineral, n = cuántos, reward = { helmet } o { coins }.
 // La tarea actual es JOBS[job % JOBS.length]; tras la primera vuelta, el casco se paga con monedas.
@@ -24,6 +30,8 @@ export const JOBS = [
   { need: 'carbon', n: 5, reward: { coins: 15 } },
   { need: 'cobre', n: 5, reward: { coins: 20 } },
   { need: 'esmeralda', n: 1, reward: { coins: 30, big: true } },
+  { need: 'amatista', n: 4, reward: { coins: 25 }, floor: 2 }, // tanda 3: solo se piden cuando ya se ha estado en el piso 2
+  { need: 'rubi', n: 1, reward: { coins: 40, big: true }, floor: 2 },
 ];
 export const FOG_FAR = 16, FOG_FAR_HELMET = 28, FOG_NEAR = 3; // la mina es más oscura que en la tanda 1 (20 / 34); con el casco se ve más lejos
 const START_S = 4.5, NEAR_MINER = 2.5, FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
@@ -31,7 +39,7 @@ const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.s
 
 export function createMine({ scene, world, camera, player, host, avatar, save, sfx, parts, atlas, hotbar, guide, ui, net, rr, items, placeRail, zoom = .72 }) {
   const R = MINE.ride, S = STATION, v3 = new THREE.Vector3(), timers = new Set(), nodes = [], objs = [], anims = new Set();
-  let dead = false, mode = 'idle', time = 0, leaving = false;
+  let dead = false, mode = 'idle', time = 0, leaving = false, mapShown = true;
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) fn(); }, ms); timers.add(t); return t; };
   const M = () => save.get().mine, upd = fn => { save.update(s => fn(s.mine)); };
   const anim = (n, kf, o) => { try { const a = n.animate(kf, { fill: 'forwards', ...o }); anims.add(a); const d = () => anims.delete(a); a.finished.then(d, d); return a; } catch { return null; } };
@@ -56,6 +64,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
   for (let i = 0; i < 16; i++) { const m = new THREE.SpriteMaterial({ map: gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .5 }), sp = new THREE.Sprite(m); sp.scale.set(5.5, 5.5, 1); sp.visible = false; sp.renderOrder = 3; sp.frustumCulled = false; add(sp); glows.push(sp); }
   let glowT = 0;
   function updGlows(dt, px, py, pz) {
+    for (const g of glows) if (g.visible) g.material.opacity = .5 * Math.min(1, camera.position.distanceTo(g.position) / 4.5); // junto a la cámara se apagan (si no, emborronan la vista)
     glowT -= dt; if (glowT > 0) return; glowT = .35;
     const near = []; for (const l of lamps) { const d = (l[0] - px) ** 2 + (l[1] - py) ** 2 + (l[2] - pz) ** 2; if (d < 900) near.push([d, l]); }
     near.sort((a, b) => a[0] - b[0]);
@@ -66,7 +75,8 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
   const miner = createAvatar({ suit: 's-builder', hatX: 'h-hard', shirt: 1, hairC: 0x3a2a20, skinC: 0xd9a273 }); miner.root.position.set(S.miner.x, S.miner.y, S.miner.z); add(miner.root);
   const mS = { x: S.miner.x, y: S.miner.y, z: S.miner.z, speed: 0, mx: 0, mz: 0, camYaw: 0, onGround: true, vy: 0, wet: false, groundY: S.miner.y, face: Math.atan2(S.spawn.x - S.miner.x, S.spawn.z - S.miner.z) + Math.PI, wave: false };
   let waveT = 0, hop = 0, busy = false, wasNear = false, nearT = 0, fAng = mS.face;
-  const task = () => JOBS[M().job % JOBS.length];
+  const hasFloor = n => M().floors.includes(n);
+  const task = () => { const a = hasFloor(2) ? JOBS : JOBS.filter(j => !j.floor); return a[M().job % a.length]; };
   // Bocadillo de la tarea (como los de los vecinos de la ciudad): icono del mineral + puntitos que se llenan.
   const bub = mk('div', 'position:fixed;display:none;flex-direction:column;gap:6px;padding:8px 18px 10px', ''); bub.className = 'wv-bubble'; bub.setAttribute('aria-hidden', 'true'); document.body.append(bub); nodes.push(bub);
   const bIcon = mk('div', 'display:flex;justify-content:center;height:68px'), bDots = mk('div', 'display:flex;gap:7px;justify-content:center'), bArrow = mk('div', `position:absolute;left:50%;top:-78px;font-size:60px;line-height:1;font-family:${FONT};filter:drop-shadow(0 4px 4px rgba(0,0,0,.35));display:none`, '⬇️');
@@ -87,7 +97,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     mS.wave = waveT > 0 || hop > 0; mS.y = S.miner.y + (hop > 0 ? Math.abs(Math.sin(hop * 9)) * .45 * Math.min(1, hop) : 0); mS.groundY = S.miner.y;
     miner.update(dt, mS);
     // bocadillo: sobre su cabeza si está cerca y a la vista (si no, escondido)
-    const show = !busyUI && !busy && d < 34 && !bag.isOpen && !mesa.isOpen && mode === 'idle', p = show ? screenOf(S.miner.x, S.miner.y + 2.45, S.miner.z) : null;
+    const show = !busyUI && !busy && d < 34 && Math.abs(player.y - S.miner.y) < 6 && !bag.isOpen && !mesa.isOpen && !map.isOpen && mode === 'idle', p = show ? screenOf(S.miner.x, S.miner.y + 2.45, S.miner.z) : null;
     if (p) {
       paintBub(); const r = host.getBoundingClientRect(); bub.style.display = 'flex'; bub.style.left = Math.round(r.left + p.x) + 'px'; bub.style.top = Math.round(r.top + p.y) + 'px';
       if (!M().met && d < 4.5) upd(m => { m.met = true; });
@@ -96,7 +106,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     if (!busy && !busyUI && mode === 'idle' && near && d < NEAR_MINER && Math.abs(player.y - S.miner.y) < 2.5) { const t = task(); if ((M().bag[t.need] | 0) >= t.n) deliver(t); }
   }
   function deliver(t) { // se lleva EXACTAMENTE t.n (nunca baja de 0) y da el premio; a los ~3 s pide lo siguiente
-    busy = true; const lap = Math.floor(M().job / JOBS.length), helmet = !!t.reward.helmet && lap === 0, coins = helmet ? 0 : (t.reward.coins | 0);
+    busy = true; const helmet = !!t.reward.helmet && !M().helmet, coins = helmet ? 0 : (t.reward.coins | 0);
     upd(m => { m.bag[t.need] = Math.max(0, (m.bag[t.need] | 0) - t.n); m.job++; if (helmet) m.helmet = true; });
     bag.sync(); hop = 2.6; waveT = 2.6; bub.style.display = 'none';
     if (helmet) { sfx('fanfare'); setHelmet(true); bag.card(['🪖', '💡'], { ms: 3000, size: 150 }); bag.sparks(); }
@@ -115,6 +125,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
   // ---- la mesa de fabricar (mesa.js): burbuja 🛠️ cerca, ⬇️ la primera vez tras el casco, y al fabricar las primeras vías aparece la vía rota ----
   const tSpot = { x: S.mesa.x + 1, y: S.miner.y + 1, z: S.mesa.z + 1 }; // el centro de arriba de la mesa (2x2)
   const mesa = createMesa({ host, atlas, save, sfx, bag, items, spot: tSpot, zoom, screenOf, reserve: k => { const t = task(); return t.need === k ? t.n : 0; },
+    owned: id => (save.get().unlocked || []).includes(id), unlock: id => unlockBlock(id),
     onCraft: r => { if (r.out.item === 'rail' && M().gap === 0) { upd(m => { m.gap = 1; }); syncGhosts(); guide?.tell('hueco', ['🛤️', '👆', '🎁']); } } });
   function updMesa(busyUI) {
     const idle = mode === 'idle' && !busyUI, d = Math.hypot(player.x - tSpot.x, player.z - tSpot.z), vis = Math.abs(player.y - S.miner.y) < 3;
@@ -237,11 +248,67 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     } else { rDwell = 0; if (rbOn) { rbOn = false; rb.style.display = 'none'; } }
   }
 
+  // ---- tanda 3: pisos, ascensor, mapa, rampa y geodas ----
+  const F2 = world.gen.f2, RAMP = F2.ramp, floorOpen = n => n === 1 || hasFloor(n);
+  const elev = createElevator({ scene, world, camera, player, host, avatar, save, sfx, ui, zoom, floorOpen, onSun: () => { if (mode === 'idle' && !leaving) leave(); } });
+  let marker = null; // el 📍 del mapa (solo mientras se juega: no se guarda)
+  const map = createMineMap({ host, world, save, sfx, zoom, floorOpen, getState: () => ({ floor: floorOf(player.y), player: { x: player.x, z: player.z, yaw: player.yaw }, marker, lake: F2.lake }),
+    onPick: m => { marker = m; }, onClear: () => { marker = null; pinArrow.hide(); liftArrow.hide(); pinDom.style.display = 'none'; } });
+  nodes.push(map.btn);
+  const pinArrow = edgeArrow(host, { icon: '📍' }), liftArrow = edgeArrow(host, { icon: '🛗' }); nodes.push(pinArrow.el, liftArrow.el);
+  const bob = (txt, css) => { const n = mk('div', `position:absolute;left:0;top:0;z-index:6;display:none;line-height:1;pointer-events:none;font-family:${FONT};filter:drop-shadow(0 4px 4px rgba(0,0,0,.5));zoom:${zoom};${css}`, txt); host.append(n); nodes.push(n); anim(n, [{ transform: 'translate(-50%,-100%)' }, { transform: 'translate(-50%,-72%)' }], { duration: 650, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }); return n; };
+  const pinDom = bob('📍', 'font-size:72px'), hintDom = bob('⬇️', 'font-size:92px;filter:drop-shadow(0 0 12px #47e0ff) drop-shadow(0 0 26px #47e0ff)');
+  let zm2 = 0; const placeDom = (el, p) => { if (!zm2) zm2 = parseFloat(getComputedStyle(el).zoom) || 1; el.style.left = p.x / zm2 + 'px'; el.style.top = p.y / zm2 + 'px'; el.style.display = 'block'; };
+  const sees = (x, y, z) => { const ex = player.x, ey = player.eyeY, ez = player.z; for (let i = 1; i < 12; i++) { const u = i / 12; if (world.solidAt(Math.floor(ex + (x - ex) * u), Math.floor(ey + (y - ey) * u), Math.floor(ez + (z - ez) * u))) return false; } return true; };
+  function updGuides(busyUI) { // ⬇️ junto a la rampa (tras el casco, hasta bajar una vez) y la flecha/📍 del mapa
+    const f = floorOf(player.y), idle = !busyUI && mode === 'idle' && !map.isOpen && !bag.isOpen && !mesa.isOpen;
+    let hp = null; if (idle && M().helmet && !hasFloor(2) && f === 1 && Math.hypot(player.x - RAMP.entry.x, player.z - RAMP.entry.z) < 40 && sees(RAMP.entry.x, 43.5, RAMP.entry.z)) hp = screenOf(RAMP.entry.x, 44.2, RAMP.entry.z);
+    if (hp) placeDom(hintDom, hp); else hintDom.style.display = 'none';
+    if (!marker || !idle) { pinArrow.hide(); liftArrow.hide(); pinDom.style.display = 'none'; return; }
+    const same = marker.floor === f, tx = same ? marker.x : SHAFT.cx, tz = same ? marker.z : SHAFT.cz, ty = dockY(same ? f : f) + 1.9, arrow = same ? pinArrow : liftArrow;
+    if (same && Math.hypot(player.x - tx, player.z - tz) < 3.2 && Math.abs(player.y - dockY(f)) < 3.5) { // llegó al 📍
+      marker = null; pinArrow.hide(); liftArrow.hide(); pinDom.style.display = 'none'; sfx('ok'); sfx('coin'); for (const c of [0xffd23f, 0x47e0ff, 0xb06aff]) parts.burst(Math.floor(tx), Math.floor(ty), Math.floor(tz), c); return;
+    }
+    (same ? liftArrow : pinArrow).hide(); v3.set(tx, ty, tz).project(camera);
+    const shown = arrow.update(v3.x, v3.y, v3.z > 1);
+    const p = !shown && v3.z < 1 ? screenOf(tx, ty, tz) : null; if (same && p) placeDom(pinDom, p); else pinDom.style.display = 'none';
+  }
+  function arriveFloor2() { // la primera vez que se pisa el piso 2 a pie: fiesta y se abre el botón 2 del ascensor
+    upd(m => { if (!m.floors.includes(2)) m.floors.push(2); m.floors.sort((a, b) => a - b); }); save.saveNow?.();
+    sfx('fanfare'); later(() => sfx('party'), 450);
+    const big = icon(atlas.image, B.CRISTAL_MORADO); big.style.cssText = 'width:200px;height:200px;image-rendering:pixelated';
+    bag.card([big, mk('div', 'font:900 170px/1 -apple-system,system-ui,sans-serif;color:#fff;-webkit-text-stroke:9px #5a1f9c;paint-order:stroke fill', '2')], { ms: 3400, size: 150 }); bag.sparks();
+    later(() => bag.sparks(host.clientWidth * .3, host.clientHeight * .5, 52, 10), 300); later(() => bag.sparks(host.clientWidth * .7, host.clientHeight * .5, 52, 10), 500);
+    later(() => guide?.first('ascensor', 'primer-ascensor', ['🛗', '➡️', '2️⃣']), 3700);
+  }
+  function unlockBlock(id) { save.update(s => { if (!s.unlocked.includes(id)) s.unlocked.push(id); }); hotbar.add(id); }
+  function addMineral(key, n, p) { // minerales que llegan solos a la mochila (geodas): vuelan uno a uno hasta el 🎒
+    const id = ID_OF[key], firstTime = !M().seen[key];
+    upd(m => { m.bag[key] = Math.min(99999, (m.bag[key] | 0) + n); m.seen[key] = true; });
+    if (firstTime) { unlockBlock(id); later(() => bag.first(key), 900); }
+    for (let i = 0; i < n; i++) later(() => bag.gain(key, p?.x, p?.y), i * 220);
+  }
+  // Geoda: al picar el primer bloque de su cáscara salta toda la cáscara y deja ver el cristal; da +2 amatista (y a veces +1 rubí) una sola vez por geoda.
+  const geodeNear = (x, y, z) => F2.geodes.find(g => Math.hypot(g.x - x - .5, g.y - y - .5, g.z - z - .5) < 3.1);
+  function crack(g) {
+    let n = 0;
+    for (let dz = -3; dz <= 3; dz++) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      if (Math.hypot(dx, dy, dz) > 2.9) continue; const x = g.x + dx, y = g.y + dy, z = g.z + dz;
+      if (world.get(x, y, z) !== B.GEODA) continue; world.set(x, y, z, B.AIR); n++; if (n % 3 === 0) parts.burst(x, y, z, n % 2 ? 0x8a8294 : 0xc59bff);
+    }
+    sfx('pop'); sfx('party'); for (const c of [0xe6c4ff, 0xb06aff, 0xffffff]) parts.burst(g.x, g.y, g.z, c);
+    if (M().geodes.includes(g.id)) return;
+    upd(m => { m.geodes.push(g.id); m.geodes.sort((a, b) => a - b); }); save.saveNow?.();
+    const p = screenOf(g.x + .5, g.y + .5, g.z + .5); bag.sparks(p?.x, p?.y, 44, 12); addMineral('amatista', 2, p);
+    if (hash(g.id, 5, 91) < 1 / 3) later(() => { addMineral('rubi', 1, p); sfx('star'); }, 500);
+  }
+
   // ---- picar minerales ----
   const tmp = new Uint8Array(CH); let tmpK = '';
   const natural = (x, y, z, id) => { const cx = x >> 4, cz = z >> 4, k = cx + ',' + cz; if (k !== tmpK) { tmp.fill(0); world.gen.fill(tmp, cx, cz); tmpK = k; } return tmp[(x & 15) | ((z & 15) << 4) | (y << 8)] === id; };
   const mined = new Set(); // celdas ya picadas en esta visita: poner y volver a picar un mineral no cuenta (la mochila solo sube con la roca de verdad)
   function onRemove(x, y, z, id) {
+    if (id === B.GEODA && mode === 'idle' && !elev.lifting) { const g = geodeNear(x, y, z); if (g) crack(g); return !!g; }
     const key = KEY_OF[id]; if (!key || mode !== 'idle' || !natural(x, y, z, id)) return false;
     const ck = x + ',' + y + ',' + z; if (mined.has(ck)) return false; mined.add(ck);
     const firstTime = !M().seen[key];
@@ -261,8 +328,12 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
       avatarSeat(dt);
     }
     updGlows(dt, player.x, player.y + 1, player.z);
-    if (mode !== 'fade') updReturn(dt, curtain);
-    updMiner(dt, curtain); updMesa(curtain); updGift(curtain || mode !== 'idle', t);
+    const cb = curtain || elev.lifting, busyX = cb || mode !== 'idle' || leaving || !!rr?.riding; // ocupado: viaje, ascensor, cortina, vagoneta de Ian
+    elev.update(dt, t, busyX || bag.isOpen || mesa.isOpen || map.isOpen);
+    if (mode !== 'fade') updReturn(dt, cb);
+    updMiner(dt, cb); updMesa(cb); updGift(cb || mode !== 'idle' || floorOf(player.y) !== 1, t);
+    const mapOn = !busyX; if (mapOn !== mapShown) { mapShown = mapOn; map.show(mapOn); } if (busyX && map.isOpen) map.close();
+    if (!busyX) { if (!hasFloor(2) && player.y < 22.3) arriveFloor2(); updGuides(false); } else updGuides(true);
     retCart.visible = true; if (mode === 'idle') cart.rotation.z *= .9;
   }
   const seatS = { x: 0, y: 0, z: 0, speed: 0, mx: 0, mz: 0, camYaw: 0, onGround: true, vy: 0, wet: false, groundY: 0, sit: true, face: 0 };
@@ -281,23 +352,33 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     give(id, n = 1) { const key = KEY_OF[id] || id; upd(m => { if (key in m.bag) m.bag[key] = Math.min(99999, (m.bag[key] | 0) + n); }); bag.sync(); },
     pick(x, y, z) { return onRemove(x, y, z, world.get(x, y, z)); },
     teleport(where) { const sp = S.spawn;
-      if (where === 'station') place(sp.x, sp.y, sp.z); else if (where === 'table') place(S.mesa.x - .5, S.miner.y + .01, S.mesa.z + .5); else if (where === 'gap') place(TRACK.x + 1.8, S.miner.y + .01, 76, 0); else if (where === 'miner') place(S.miner.x - 1.2, S.miner.y + .01, S.miner.z - 1.2); else if (where === 'cart') place(S.ret.cart, retY + .01, S.ret.z + 1.2); else if (where === 'start') place(R.x[0], R.y[0], R.z[0]); },
+      if (where === 'station') place(sp.x, sp.y, sp.z); else if (where === 'table') place(S.mesa.x - .5, S.miner.y + .01, S.mesa.z + .5); else if (where === 'gap') place(TRACK.x + 1.8, S.miner.y + .01, 76, 0); else if (where === 'miner') place(S.miner.x - 1.2, S.miner.y + .01, S.miner.z - 1.2); else if (where === 'cart') place(S.ret.cart, retY + .01, S.ret.z + 1.2); else if (where === 'start') place(R.x[0], R.y[0], R.z[0]);
+      else if (where === 'floor2') place(F2.hall.spawn.x, F2.hall.spawn.y, F2.hall.spawn.z, F2.hall.spawn.yaw); else if (where === 'elevator') place(SHAFT.cx, SHAFT.top + .01, SHAFT.cz, -Math.PI / 2);
+      else if (where === 'lake') { const q = F2.lake.shore; place(q.x, q.y, q.z, q.yaw); player.pitch = -.15; } else if (where === 'ramp') place(81.5, 41.01, 67.5, -Math.PI / 2); else if (where === 'rampbottom') place(RAMP.exit.x, RAMP.exit.y, RAMP.exit.z, 0);
+      else if (where === 'crystal') { const c = F2.clusters.reduce((a, b) => (Math.hypot(a.x - 77, a.z - 84) < Math.hypot(b.x - 77, b.z - 84) ? a : b)), q = F2.caverns[c.cav], dx = q.cx - c.x, dz = q.cz - c.z, l = Math.hypot(dx, dz) || 1, x = c.x + .5 + dx / l * 4.5, z = c.z + .5 + dz / l * 4.5; place(x, 22.01, z, Math.atan2(-(c.x + .5 - x), -(c.z + .5 - z))); player.pitch = -.05; } },
     bagUI: bag, ride: R, station: S, JOBS, mkRide: () => { if (mode === 'idle') begin(); }, get cartPos() { return { x: cart.position.x, y: cart.position.y, z: cart.position.z }; },
     leave,
     // tanda 2
     get items() { return items.all; }, get carts() { return rr.debug.carts; }, get railCount() { return net.count; }, get graph() { return net.stats(); }, get gap() { return { gap: M().gap, ghosts: ghosts.length, gift: !!M().gift, tbl: !!M().tbl }; },
+    // tanda 3
+    get floors() { return [...M().floors]; }, unlockFloor(n) { upd(m => { if (!m.floors.includes(n)) m.floors.push(n); m.floors.sort((a, b) => a - b); }); }, get floor() { return floorOf(player.y); },
+    elevator(n) { const f = floorOf(player.y); if (!elev.inside()) place(SHAFT.cx, dockY(f) + .01, SHAFT.cz); return elev.start(n); }, get lifting() { return elev.lifting; },
+    get geodes() { return { all: F2.geodes.map(g => ({ ...g })), cracked: [...M().geodes] }; }, crackGeode(i) { const g = F2.geodes[i]; if (!g) return false; world.ensureAround(g.x, g.z, 1); crack(g); return true; },
+    toGeode(i) { const g = F2.geodes[i], c = F2.caverns[g.cav], dx = c.cx - g.x, dz = c.cz - g.z, l = Math.hypot(dx, dz), x = g.x + .5 + dx / l * 3.6, z = g.z + .5 + dz / l * 3.6; place(x, 22.01, z, Math.atan2(-(g.x + .5 - x), -(g.z + .5 - z))); player.pitch = -.1; },
+    openMap() { map.open(); }, closeMap() { map.close(); }, map, elev, F2, get marker() { return marker; }, set marker(m) { marker = m; }, tapMap(x, z, f = floorOf(player.y)) { marker = { floor: f, x, z }; map.refresh(); },
+    at(x, y, z, yaw, pitch) { place(x, y, z, yaw); if (pitch != null) player.pitch = pitch; }, arrive2: () => arriveFloor2(), hint: hintDom, pinDom, pinArrow, liftArrow,
     openTable() { mesa.open(); }, closeTable() { mesa.close(); }, craft(i) { mesa.open(); return mesa.craft(i); }, sell(key) { mesa.open(); return mesa.sellOne(key); }, mesa, RECIPES, PRICES, TRACK, net, rr: rr.debug,
     placeRail: (x, y, z, boost) => placeRail(x, y, z, boost), ride: (i = 0) => rr.debug.ride(i), dismount: () => rr.dismount(),
   };
   if (M().helmet) setHelmet(true);
   return {
     update, onRemove, debug, bag, onCartCell, mesa,
-    get riding() { return mode === 'ride' || mode === 'fade'; },
+    get riding() { return mode === 'ride' || mode === 'fade' || elev.lifting; },
     camera: ridecam, avatarSeat,
     dispose() {
       dead = true; host.removeEventListener('pointerdown', onTap); clearTimeout(skipHide); for (const t of timers) clearTimeout(t); timers.clear();
       for (const a of anims) { try { a.cancel(); } catch {} } anims.clear();
-      for (const n of nodes) n.remove(); nodes.length = 0; bag.dispose(); mesa.dispose(); offNet();
+      for (const n of nodes) n.remove(); nodes.length = 0; bag.dispose(); mesa.dispose(); map.dispose(); elev.dispose(); offNet();
       for (const g of ghosts.splice(0)) { scene.remove(g); g.geometry.dispose(); } ghostMat.dispose();
       for (const o of objs) { scene.remove(o); o.traverse?.(c => { if (c.isSprite) c.material.dispose(); }); o.dispose?.(); o.userData?.dispose?.(); } objs.length = 0; miner.dispose(); gtex.dispose();
       if (camera.fov !== fovOld) { camera.fov = fovOld; camera.updateProjectionMatrix(); }

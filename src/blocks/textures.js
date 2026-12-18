@@ -1,7 +1,7 @@
 // Atlas de texturas dibujado por código: 4x24 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
 import * as THREE from '../vendor/three/three.module.js';
 import { PAINT_HOGAR } from './hogartex.js';
-export const TS = 16, N = 4, NR = 24; // N columnas, NR filas (80 tiles; los últimos 5 de la V-7: premios)
+export const TS = 16, N = 4, NR = 25; // N columnas, NR filas (100 tiles; 96-99 = piso 2 de la mina)
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -216,6 +216,42 @@ PAINT.push(
       }
       p(cx - 1, cy - 1, [255, 255, 255]);
     }
+  },
+);
+
+// ---- Mina, piso 2 (tanda 3): amatista (96), rubí (97), cristal morado (98), geoda (99) ----
+const gems = (spots, dark, mid, lite) => (p, base, r) => { // cristales con facetas sobre piedra OSCURA (el bloque emite luz: así brilla la gema y no la roca)
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x4a505c, 8));
+  for (let i = 0; i < 5; i++) p(r() * TS | 0, r() * TS | 0, base(0x383d48, 5));
+  for (const [cx, cy, s] of spots) {
+    for (let y = -s; y <= s; y++) for (let x = -s; x <= s; x++) {
+      const d = Math.abs(x) + Math.abs(y); if (d > s) continue;
+      p(cx + x, cy + y, base(d === s ? dark : d >= s - 1 ? mid : lite, 6));
+    }
+    p(cx - 1, cy - 1, [255, 255, 255]);
+  }
+};
+PAINT.push(
+  // 96 amatista: cristales morados con brillo (el bloque emite luz)
+  gems([[4, 4, 3], [11, 5, 2], [6, 11, 3], [13, 12, 2]], 0x5a1f9c, 0xa855f0, 0xe6c4ff),
+  // 97 rubí: gemas rojas más pequeñas y vivas (el bloque emite luz)
+  gems([[3, 4, 2], [10, 3, 3], [5, 11, 2], [12, 11, 3]], 0x8a0f24, 0xe0243e, 0xffa3b0),
+  // 98 cristal morado: rombos facetados violetas con chispas (el bloque emite luz)
+  (p, base) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+      const u = (x + y) % 8, v = (x - y + 16) % 8, d = Math.min(u, 8 - u, v, 8 - v);
+      p(x, y, base(d === 0 ? 0x5b25b0 : d === 1 ? 0x8a52e8 : d === 2 ? 0xb88aff : 0xe3ccff, 4));
+    }
+    for (const [x, y] of [[3, 3], [4, 3], [3, 4], [11, 7], [12, 7], [7, 12], [8, 12]]) p(x, y, [255, 255, 255]);
+  },
+  // 99 geoda: roca oscura y redondeada, con bultos más claros y grietas
+  (p, base, r) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x3b3542, 6));
+    for (const [cx, cy, rr] of [[4, 4, 3.6], [11, 5, 3.2], [6, 11, 3.8], [13, 12, 3]]) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
+      const d = Math.hypot(x, y); if (d > rr) continue;
+      p(cx + x, cy + y, base(d > rr - 1 ? 0x282430 : d < rr * .45 ? 0x6b6277 : 0x544c60, 5));
+    }
+    for (let i = 0; i < 6; i++) p(r() * TS | 0, r() * TS | 0, base(0x8a5cc8, 8)); // motas moradas: promete cristal dentro
   },
 );
 

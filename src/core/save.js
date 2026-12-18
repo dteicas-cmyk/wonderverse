@@ -11,9 +11,10 @@ const V1_DY = 16; // la isla de la V1 subió 16 bloques en el mundo grande (bloc
 // Tanda 2: items = lo fabricado en la mesa { rail, cart, boost } (enteros >= 0; las vías y vagonetas puestas se recuperan al picarlas, nunca se pierden);
 // carts = vagonetas aparcadas [{ w: mundo, x, y, z, r }] (como mucho 3 a la vez, la más vieja primero; r = hacia dónde miran, 0..3); gap = la vía rota de la estación (0 aún no, 1 se ven los fantasmas, 2 arreglada);
 // gift = ya cobró el regalo 🎁 del final de esa vía; tbl = ya abrió la mesa de fabricar.
-export const MINERALS = ['carbon', 'hierro', 'cobre', 'esmeralda']; // las que existen hoy (los pisos de más abajo traerán más)
+// Tanda 3: floors = pisos ya alcanzados a pie [1, 2] (el 1 siempre; 3 reservado), geodes = ids (índices) de las geodas ya abiertas.
+export const MINERALS = ['carbon', 'hierro', 'cobre', 'esmeralda', 'amatista', 'rubi']; // las que existen hoy (los pisos de más abajo traerán más)
 export const ITEM_KINDS = ['rail', 'cart', 'boost'], CART_WORLDS = ['city', 'mine'], MAX_CARTS = 3;
-function freshMine() { return { v: 1, bag: { carbon: 0, hierro: 0, cobre: 0, esmeralda: 0 }, seen: {}, rides: 0, job: 0, jobN: 0, helmet: false, met: false, items: { rail: 0, cart: 0, boost: 0 }, carts: [], gap: 0, gift: false, tbl: false }; }
+function freshMine() { return { v: 1, bag: { carbon: 0, hierro: 0, cobre: 0, esmeralda: 0, amatista: 0, rubi: 0 }, seen: {}, rides: 0, job: 0, jobN: 0, helmet: false, met: false, items: { rail: 0, cart: 0, boost: 0 }, carts: [], gap: 0, gift: false, tbl: false, floors: [1], geodes: [] }; }
 const cnt = v => Math.min(99999, Math.max(0, Math.floor(Number(v)) || 0)); // entero >= 0, nunca basura ni Infinity
 function cleanMine(m) { // guardado raro o a medias → valores por defecto; claves desconocidas, fuera
   const b = freshMine(); if (!m || typeof m !== 'object' || Array.isArray(m)) return b;
@@ -26,6 +27,9 @@ function cleanMine(m) { // guardado raro o a medias → valores por defecto; cla
     b.carts.push({ w: c.w, x, y, z, r: Number.isInteger(c.r) ? c.r & 3 : 0 });
   }
   b.gap = m.gap === 1 || m.gap === 2 ? m.gap : 0; b.gift = m.gift === true; b.tbl = m.tbl === true;
+  if (Array.isArray(m.floors)) for (const f of m.floors) if ((f === 2 || f === 3) && !b.floors.includes(f)) b.floors.push(f); // pisos: solo 2 y 3 (el 1 ya está)
+  b.floors.sort((x, y) => x - y);
+  if (Array.isArray(m.geodes)) for (const g of m.geodes) if (Number.isInteger(g) && g >= 0 && g < 64 && !b.geodes.includes(g)) b.geodes.push(g);
   return b;
 }
 
