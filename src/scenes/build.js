@@ -601,7 +601,7 @@ export function mount(root, params = {}) {
       }
       if (plotEdge) { // flecha con 🏠 hacia la parcela si está lejos (más de 12 bloques) o fuera de la pantalla
         const q = def.plot;
-        if (curtain || Math.hypot(q.x - player.x, q.z - player.z) < 12) plotEdge.hide(); else { v3.set(q.x, GY_PLOT, q.z).project(camera); plotEdge.update(v3.x, v3.y, v3.z > 1); }
+        if (curtain || fair?.active || oficios?.active || Math.hypot(q.x - player.x, q.z - player.z) < 12) plotEdge.hide(); // en un oficio o la feria, solo las flechas del juego else { v3.set(q.x, GY_PLOT, q.z).project(camera); plotEdge.update(v3.x, v3.y, v3.z > 1); }
       }
       route?.update(dt, time, curtain);
       for (const o of vehicles) { const v = o.v, show = !o.hidden && (cur === o || (!cur && !curtain && Math.hypot(player.x - v.x, player.z - v.z) < (o === jeepO || o === heliO || o === boatO || guest(o) ? 4.3 : 3) && Math.abs(player.y - v.y) < 2.5)); if (show !== o.shown) { o.shown = show; o.btn.style.display = show ? 'flex' : 'none'; } }

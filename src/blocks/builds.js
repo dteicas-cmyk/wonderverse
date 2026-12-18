@@ -274,7 +274,7 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
   }
 
   function update(dt, time, busy) {
-    if (busy) return;
+    if (busy) { arrow.hide(); return; } // oficio o feria en marcha: sin flecha de la obra (vuelve al acabar)
     const tdt = dt * (life.timeScale || 1);
     updNb(dt, time); updDog(dt, time);
     if (!dogChecked && Math.hypot(89.5 - player.x, 139.5 - player.z) < 60 && world.loaded(89, 139)) { dogChecked = true; if (builtList().includes('caseta') && DEFS[1].cells().every(([x, y, z]) => BLOCKS[world.get(x, y, z)]?.solid)) dogSit(); }

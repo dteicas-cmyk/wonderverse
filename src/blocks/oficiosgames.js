@@ -52,7 +52,7 @@ export function pizza(c) {
     update(dt, time) {
       carry.position.set(player_x(c), c.player.y + (c.getRide() ? 2.9 : 2.5) + .12 * Math.sin(time * 4), player_z(c));
       if (over || !cur) return; bcn.tick(time); house.position.y = cur.y + 5.2 + .25 * Math.sin(time * 2.4);
-      arrow.aim(cur.x, cur.y + 3, cur.z);
+      if (useRoute && c.routeOn()) arrow.hide(); else arrow.aim(cur.x, cur.y + 3, cur.z); // con ruta ya sale su flecha 🏠: no repetirla
       const d = Math.hypot(c.player.x - cur.x, c.player.z - cur.z), r = c.getRide() ? 4.8 : 3.2; if (d < r && Math.abs(c.player.y - cur.y) < 4) deliver();
     },
     cleanup() { c.routeClear(); },

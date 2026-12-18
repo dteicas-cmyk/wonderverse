@@ -394,7 +394,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
   }
   function update(dt, time, busy) {
     time0 = time; editT += dt;
-    if (busy) return;
+    if (busy) { arrow.hide(); return; } // oficio o feria en marcha: que no quede quieta la flecha de la misión
     const tdt = dt * tScale;
     // vecinos
     for (const n of neighbors) {

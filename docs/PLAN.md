@@ -151,4 +151,4 @@ Minijuegos: casetas en la ciudad, partidas de 1-2 min, nunca se pierde nada.
 | V-10 | Eventos por zonas (barrio, parque, playa, hospital, bomberos) comunes / poco comunes / raros; granja nueva | S |
 | V-11 | Oficios: repartidor de pizzas, autobús, tren turístico, jardinero, pescador, socorrista; kart y bici | S |
 | V-12 | La casa: muebles, puertas, ventanas | S |
-| V-13 | Repaso con el modelo potente | O |
+| V-13 ✅ | Repaso con el modelo potente | O |

@@ -152,6 +152,7 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
     },
     pay(n, x, y, z, icon) { life.give(n, 0); sfx('coin'); sfx('ok'); puff(x, y, z, icon); if (G) G.coins += n; },
     routeTo(x, z, icon) { const r = route(); if (r) { try { r.set({ id: 'oficio', icon, x, z, r: 2.6 }); } catch { /* sin ruta, queda la baliza */ } } },
+    routeOn() { return route()?.dest?.id === 'oficio'; },
     routeClear() { const r = route(); if (r?.dest?.id === 'oficio') r.clear(true); },
     roundWon(o = {}) { // turno completo: sube de nivel (si o.up !== false), monedas (+⭐ si es récord) y sigue solo con un turno más difícil. o: { coins, up, rest, record }
       if (!G || G.done) return; G.done = true; G.rest = o.rest || REST; abandon[G.id] = 0; helpNext[G.id] = false; G.help = false;
