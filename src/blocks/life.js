@@ -207,7 +207,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
   }
 
   // ---- misión aceptada ----
-  let blocked = false, calmT = 0, M = null, idleT = 0, quietT = 0, hideArrow = false, spawnT = null, spawnForce = false, initial = 2, hist = [], lastGreet = 0;
+  let blocked = false, calmT = 0, M = null, idleT = 0, quietT = 0, hideArrow = false, hideB = false, spawnT = null, spawnForce = false, initial = 2, hist = [], lastGreet = 0;
   const offersCount = () => neighbors.reduce((a, n) => a + (n.offer ? 1 : 0), 0);
 
   function pickDef(avoid) {
@@ -436,7 +436,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
       const o = neighbors.filter(n => n.offer).sort((a, b) => nd(a) - nd(b))[0];
       if (o && nd(o) > 8) ae = [o.x, GY1 + 3, o.z, '❗'];
     }
-    if (ae && !(hideArrow && !M)) aim(ae[0], ae[1], ae[2], ae[3]); else arrow.hide();
+    if (ae && !((hideArrow || hideB) && !M)) aim(ae[0], ae[1], ae[2], ae[3]); else arrow.hide();
   }
 
   function marks() { // para el mapa: vecinos con ❗ y metas de la misión
@@ -451,7 +451,7 @@ export function createLife({ scene, world, camera, player, host, save, say, sfx,
     get mission() { return M ? { id: M.def.id, kind: M.def.kind, phase: M.phase, nb: M.nb.id, targets: M.targets.map(t => ({ x: t.x, y: t.y, z: t.z, icon: t.icon, got: !!t.got })), carry: M.carry, got: M.got, ducks: M.ducks, t: M.t } : null; },
     get coins() { return L().coins; }, get stars() { return L().stars; }, get done() { return L().done; },
     get idleT() { return idleT; }, set idleT(v) { idleT = v; },
-    get quietT() { return quietT; }, set quietT(v) { quietT = v; }, get busy() { return !!M; }, set hideArrow(v) { hideArrow = !!v; }, get blocked() { return blocked; }, set blocked(v) { blocked = !!v; },
+    get quietT() { return quietT; }, set quietT(v) { quietT = v; }, get busy() { return !!M; }, set hideArrow(v) { hideArrow = !!v; }, set hideArrowB(v) { hideB = !!v; }, /* B = la obra (builds), aparte para no pisar al evento */ get blocked() { return blocked; }, set blocked(v) { blocked = !!v; },
     give(c, st = 0) { save.update(s => { const l = s.life && typeof s.life === 'object' ? s.life : (s.life = { v: 1 }); l.coins = num(l.coins) + c; l.stars = num(l.stars) + st; }); save.saveNow?.(); bump(); }, // monedas/estrellas sin contar misión (eventos)
     // Gastar monedas (tienda): false si no alcanzan (no pasa nada). Es lo único que las baja.
     spend(c) { if (!(c > 0) || L().coins < c) return false; save.update(s => { s.life.coins = num(s.life.coins) - c; }); save.saveNow?.(); refresh(); return true; },

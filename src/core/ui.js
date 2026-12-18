@@ -145,7 +145,7 @@ export function edgeArrow(host, { margin = 78, icon = '' } = {}) {
       let x = W / 2 + dx * k, y = H / 2 + dy * k; const a = Math.atan2(dy, dx), hs = 54;
       // Si queda debajo de un botón, se desliza por el borde hasta quedar libre (arriba/abajo si está en un lado; a los lados si está arriba/abajo).
       const bx = measure().concat([[0, H - 250, 250, H]]); // + el aro del joystick (abajo a la izquierda)
-      for (const o of placed) if (o !== me && o.on) bx.push([o.x - 10, o.y - 10, o.x + 10, o.y + 10]); // + las otras flechas
+      for (const o of placed) if (o !== me && o.on) bx.push([o.x - 50, o.y - 50, o.x + 50, o.y + 50]); // + las otras flechas (que no se monten una encima de otra)
       const hit = (px, py) => bx.find(b => px + hs > b[0] && px - hs < b[2] && py + hs > b[1] && py - hs < b[3]);
       if (hit(x, y)) { // candidatos pegados a cada botón (arriba, abajo, izquierda, derecha); gana el libre más cercano
         let best = null, bd = 1e9;

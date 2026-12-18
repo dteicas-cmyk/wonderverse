@@ -36,7 +36,7 @@ const FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif
 
 
 export function createEvents({ scene, world, camera, player, host, life, save = null, sfx, parts, nudge, getRide, digger = null, easy = false, farm = null, tp = null, prize = null, boat = null }) {
-  let dead = false, E = null, nextT = rnd(150, 210), lastId = null, time0 = 0, blinkT = 0;
+  let dead = false, E = null, nextT = rnd(100, 150), lastId = null, time0 = 0, blinkT = 0;
   const anims = new Set(), nodes = [], D = new THREE.Object3D(), v3 = new THREE.Vector3();
   const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
   const anim = (node, kf, opt) => { const a = node.animate(kf, { fill: 'forwards', ...opt }); anims.add(a); const d = () => anims.delete(a); a.finished.then(d, d); return a; };
@@ -706,7 +706,7 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
     chip.style.display = 'flex'; banner(def); sfx('event'); life.quietT = 0; life.hideArrow = true; paintChip(def, 0, ev.prog().total, ''); return true;
   }
   function stop(quiet = true) {
-    if (!E) return; E.ev.cleanup(); E = null; chip.style.display = 'none'; arrow.hide(); life.hideArrow = false; nextT = rnd(180, 300); life.quietT = 0; if (!quiet) sfx('tap');
+    if (!E) return; E.ev.cleanup(); E = null; chip.style.display = 'none'; arrow.hide(); life.hideArrow = false; nextT = rnd(120, 180); life.quietT = 0; if (!quiet) sfx('tap');
   }
   // Elige el siguiente: primero la rareza (60/30/10), luego entre los de esa rareza pesa más la zona donde está Ian (x6; 'any' x2; el resto x1).
   function pickEvent(zone = zoneAt(player.x, player.z), r = Math.random()) {
@@ -725,8 +725,8 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
       return;
     }
     nextT -= tdt;
-    if (nextT <= 0 || (life.quietT >= 240 && !life.busy)) {
-      if (life.busy) { nextT = 20; return; } // con una misión en marcha, se espera
+    if (nextT <= 0 || (life.quietT >= 150 && !life.busy && !life.blocked)) {
+      if (life.busy || life.blocked) { nextT = 20; return; } // con una misión o una obra en marcha, se espera
       start(pickEvent().id);
     }
   }

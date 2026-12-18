@@ -301,7 +301,7 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
       const t = D?.site; if (t && Math.hypot(t.x - player.x, t.z - player.z) > 22) ae = [t.x, GY1 + 3, t.z, D.icon];
     }
     if (S === 'fetch' || (S === 'site' && D?.logs)) { carrySpr.material.map = emojiTex('🪵'); carrySpr.visible = logs > 0; carrySpr.position.set(player.x, player.y + (CARRY_H[getRide?.()] || 2.5) + Math.sin(time * 4) * .12, player.z); }
-    life.hideArrow = active();
+    life.hideArrowB = active();
     if (ae) aim(ae[0], ae[1], ae[2], ae[3]); else arrow.hide();
     if (S === 'build') { bcSpr.visible = false; }
   }
@@ -332,7 +332,7 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
       scene.remove(nb.av.root); nb.av.dispose(); scene.remove(bc); scene.remove(dog.g); dogMats.forEach(m => m.dispose());
       for (const s of [...sprites]) { scene.remove(s); s.material.dispose(); }
       for (const g of ghosts.values()) { scene.remove(g.m); g.m.dispose(); g.mat.dispose(); g.tex.dispose(); } geo.dispose(); ringG.dispose(); colG.dispose(); ringM.dispose(); colM.dispose();
-      for (const t of texCache.values()) t.dispose(); life.blocked = false; life.hideArrow = false;
+      for (const t of texCache.values()) t.dispose(); life.blocked = false; life.hideArrowB = false;
     },
   };
   return api;

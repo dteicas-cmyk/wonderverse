@@ -5,8 +5,9 @@ import { iconBoxes } from './hogar.js';
 
 const CSS = `
 .wv-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:grid;grid-template-columns:repeat(var(--c,6),80px);gap:8px;padding:14px 14px 10px;border-radius:30px;background:rgba(30,50,80,.38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none}
-@media (orientation:portrait){.wv-bar{grid-template-columns:repeat(var(--cp,4),80px);bottom:220px}.wv-pg{display:none!important}}
-@media (orientation:landscape){.wv-bar.many{display:flex;gap:8px;overflow:hidden;max-width:calc(100% - 460px);padding:26px 0 10px;scroll-behavior:smooth}.wv-bar.many .wv-slot{flex:none}.wv-bar.many .wv-pg{display:flex}}
+@media (orientation:portrait){.wv-bar{grid-template-columns:repeat(var(--cp,4),80px);bottom:220px}.wv-bar:not(.many) .wv-pg{display:none!important}}
+.wv-bar.many{display:flex;gap:8px;overflow:hidden;max-width:calc(100% - 640px);margin-left:70px;bottom:14px;padding:26px 0 10px;scroll-behavior:smooth}.wv-bar.many .wv-slot{flex:none}.wv-bar.many .wv-pg{display:flex}
+@media (orientation:portrait){.wv-bar.many{max-width:calc(100% - 560px);margin-left:60px}} /* muchos bloques: una fila que se pasa con ◀ ▶, apartada del joystick (abajo a la izquierda) */
 .wv-pg{display:none;flex:none;position:sticky;z-index:2;width:80px;height:80px;border-radius:22px;border:4px solid rgba(255,255,255,.85);background:linear-gradient(#fffdf6,#ffeabf);font-size:44px;color:#c0762b;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:none}
 .wv-pg.l{left:0;margin-left:10px}.wv-pg.r{right:0;margin-right:10px}
 .wv-slot{width:80px;height:80px;padding:0;border-radius:22px;border:4px solid rgba(255,255,255,.35);background:rgba(40,62,98,.62);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s,border-color .12s,box-shadow .12s;touch-action:none;-webkit-tap-highlight-color:transparent}
