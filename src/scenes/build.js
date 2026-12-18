@@ -69,7 +69,7 @@ const shade = (c, k) => hex(((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255)
 const HUD_ZOOM = .72; // tamaño de los botones del juego (1 = el tamaño original, grande)
 const BTN = 'position:absolute;right:50px;width:108px;height:108px;border-radius:50%;border:5px solid rgba(255,255,255,.88);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s';
 // Vista desde fuera: la cámara va detrás y un poco por encima del personaje, algo hacia un hombro (así la mira no tapa al personaje).
-const CAM_DIST = 4, CAM_FAR = 12, FAR_VEH = 1.6, FINGER_REACH = 8, CAM_MOTO = 6.2, CAM_JEEP = 7.4, CAM_HELI = 10.2, CAM_BOAT = 7.2, CAM_DIGGER = 8.6, CAM_BUS = 10.4, CAM_TREN = 11, CAM_KART = 6.6, CAM_BIKE = 5.6, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
+const CAM_DIST = 4, CAM_FAR = 12, FAR_VEH = 1.6, FINGER_REACH = 8, CAM_MOTO = 6.2, CAM_JEEP = 7.4, CAM_HELI = 10.2, CAM_BOAT = 7.2, CAM_DIGGER = 8.6, CAM_DIGGER_MINE = 5.6, CAM_BUS = 10.4, CAM_TREN = 11, CAM_KART = 6.6, CAM_BIKE = 5.6, SHOULDER = .5, CAM_PAD = .25; // en moto la cámara va más lejos y más alta
 const GY_PLOT = 28; // altura (y) del punto al que apunta la flecha de la parcela
 const CUBE = 'M32 8 54 20 54 44 32 56 10 44 10 20Z';
 
@@ -196,6 +196,10 @@ export function mount(root, params = {}) {
       bikeO = addVehicle('bike', bike = createBike(world, { easy }), '🚲', 'linear-gradient(#1f3a44,#0f1a20)', '#38e8ff');
       // Acompañante del jeep: un amiguito dibujado con el mismo muñeco (otros colores), sentado a la derecha.
       pax = createAvatar({ shirt: 4, hat: 3, hairC: 0x2b2b2b, skinC: 0xd9a273 }); scene.add(pax.root); pax.root.visible = jeepO.passenger;
+    } else if (worldId === 'mine') {
+      // Mini excavadora de la mina (tanda 5, sorpresa del derrumbe): más pequeña para caber por los pasillos; escondida hasta que la saca la sorpresa (minesorp1.js)
+      vSpot.digger = { ...MINEGEN.station.spawn };
+      diggerO = addVehicle('digger', createDigger(world, { easy, scale: .72 }), '🚜', 'linear-gradient(#fff0b0,#ffc61a)', '#c9961a'); diggerO.hidden = true; diggerO.v.root.visible = false;
     }
 
     // Punto de mira
@@ -417,7 +421,7 @@ export function mount(root, params = {}) {
     const carRiding = () => !!rr?.riding; // en la vagoneta de Ian (vías): la escena le deja la cámara, el muñeco y los toques
     if (worldId === 'mine') { // el viaje en vagoneta, la estación y el minero (blocks/mine.js); ui = lo que mine.js necesita de esta escena
       const hud = () => [...host.querySelectorAll('.wv-bar,.wv-undo'), ...worldBtns, controls.jb];
-      mine = createMine({ scene, world, camera, player, host, avatar, save, sfx, parts, atlas, hotbar, guide, zoom: HUD_ZOOM, net, rr, items: railItems, placeRail: (x, y, z, b) => placeRailCell(x, y, z, b),
+      mine = createMine({ scene, world, camera, player, host, avatar, save, sfx, parts, atlas, hotbar, guide, zoom: HUD_ZOOM, digger: diggerApi, canvas: renderer.domElement, net, rr, items: railItems, placeRail: (x, y, z, b) => placeRailCell(x, y, z, b),
         ui: { ride: on => { for (const e of hud()) e.style.visibility = on ? 'hidden' : ''; }, fog: far => { darkFar = far; scene.fog.far = far; }, after: () => { avatar.snap(player.yaw); camF = 0; } } });
     } else if (city0) mineDoor = createMineDoor({ scene, camera, player, host, save, sfx });
     const undoUI = garden ? { refresh() {}, nope() {}, dispose() {} } : createUndo(host, () => history(false), () => history(true));
@@ -505,7 +509,7 @@ export function mount(root, params = {}) {
       if (garden || riding || mine?.riding || carRiding() || curtain || fading) return false;
       const r = host.getBoundingClientRect(), lx = cx - r.left, ly = cy - r.top;
       if (lx < 0 || ly < 0 || lx > r.width || ly > r.height || (lx < r.width * .35 && ly > r.height * .45)) return false; // el joystick vive abajo a la izquierda
-      if (rr?.tap(cx, cy, tool) || mine?.mesa.tapTable(cx, cy)) return true; // una vagoneta aparcada (se sube o, con el pico, se coge) o la mesa de fabricar
+      if (rr?.tap(cx, cy, tool) || mine?.mesa.tapTable(cx, cy) || mine?.tap(cx, cy, tool)) return true; // una vagoneta aparcada (se sube o, con el pico, se coge) o la mesa de fabricar
       const reach = viewMode === 'far' ? 12 : FINGER_REACH, tp = view3;
       camera.updateMatrixWorld(); fv.set(lx / r.width * 2 - 1, 1 - ly / r.height * 2, .5).unproject(camera).sub(camera.position).normalize();
       const eyeY = player.eyeY + .03;
@@ -590,7 +594,7 @@ export function mount(root, params = {}) {
           player.yaw += d * (1 - Math.exp(-(calm ? 1.6 : 3.5) * dt)); player.pitch += ((cur === heliO ? -.5 : -.3) - player.pitch) * (1 - Math.exp(-1.5 * dt));
         }
       }
-      camLen += (((riding ? (cur === heliO ? CAM_HELI : cur === boatO ? CAM_BOAT : cur === jeepO ? CAM_JEEP : cur === diggerO ? CAM_DIGGER : cur === busO ? CAM_BUS : cur === trenO ? CAM_TREN : cur === kartO ? CAM_KART : cur === bikeO ? CAM_BIKE : CAM_MOTO) : CAM_DIST) * (viewMode === 'far' ? (riding ? FAR_VEH : CAM_FAR / CAM_DIST) : 1)) - camLen) * Math.min(1, dt * 3);
+      camLen += (((riding ? (cur === heliO ? CAM_HELI : cur === boatO ? CAM_BOAT : cur === jeepO ? CAM_JEEP : cur === diggerO ? (worldId === 'mine' ? CAM_DIGGER_MINE : CAM_DIGGER) : cur === busO ? CAM_BUS : cur === trenO ? CAM_TREN : cur === kartO ? CAM_KART : cur === bikeO ? CAM_BIKE : CAM_MOTO) : CAM_DIST) * (viewMode === 'far' ? (riding ? FAR_VEH : CAM_FAR / CAM_DIST) : 1)) - camLen) * Math.min(1, dt * 3);
       const jump = controls.read(mv);
       if (fading || curtain) { mv.x = mv.y = 0; }
       mine?.update(dt, time, curtain || carRiding()); net?.update(dt); rr?.update(dt, curtain || fading || fair?.active || oficios?.active); const mr = !!mine?.riding || carRiding(); // la mina (viaje) y la vagoneta de Ian mandan al jugador, la cámara y el muñeco

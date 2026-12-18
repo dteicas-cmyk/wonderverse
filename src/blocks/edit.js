@@ -8,7 +8,7 @@ export const REACH = 5;
 export const BLOCK_COLOR = { 1: 0x6cbf4a, 2: 0x8a5a36, 3: 0x8d9196, 4: 0x7a5230, 5: 0x4c9a3a, 6: 0xe8d493, 7: 0x57a9df, 8: 0xc8934f, 9: 0xb5533c, 10: 0xbfe6f2, 11: 0xe8548a, 12: 0xffe27a, 13: 0xf3c63c, 14: 0xff8fb8, 15: 0xd8312f, 16: 0xf0e6ff, 17: 0xa066ff, 18: 0xd24b3a, 19: 0x4fc3b5, 20: 0xffd75a, 53: 0x4a4f5a, 54: 0xf4f4ee, 55: 0xd2d5da, 56: 0x241a36, 57: 0x3ef2ff, 58: 0xff7a1a, 59: 0x9aa3ae, 60: 0x8a9199, ...HOGAR_COLORS };
 BLOCK_COLOR[B.RAIL] = 0x9aa3ae; BLOCK_COLOR[B.RAIL_BOOST] = 0xffb81c; // vías: partículas al picarlas
 BLOCK_COLOR[B.COBRE] = 0xe8863a; BLOCK_COLOR[B.ESMERALDA] = 0x1fd25a; BLOCK_COLOR[B.CARBON] = 0x2b2d33; BLOCK_COLOR[B.HIERRO] = 0xe6b894; // minerales de la mina: partículas y mapa
-BLOCK_COLOR[B.BASALTO] = 0x2c303c; BLOCK_COLOR[B.LAVA] = 0xff6a10; BLOCK_COLOR[B.DIAMANTE] = 0x2fe0ff; BLOCK_COLOR[B.PIEDRA_LUNA] = 0xd8ecff; BLOCK_COLOR[B.SUELO_DIAMANTE] = 0x58dcf0; BLOCK_COLOR[B.LAMPARA_LUNAR] = 0xf4fbff; BLOCK_COLOR[B.RUBI_PULIDO] = 0xd4203c; // piso 3
+BLOCK_COLOR[B.GRIETA] = 0x8d8a94; BLOCK_COLOR[B.BASALTO] = 0x2c303c; BLOCK_COLOR[B.LAVA] = 0xff6a10; BLOCK_COLOR[B.DIAMANTE] = 0x2fe0ff; BLOCK_COLOR[B.PIEDRA_LUNA] = 0xd8ecff; BLOCK_COLOR[B.SUELO_DIAMANTE] = 0x58dcf0; BLOCK_COLOR[B.LAMPARA_LUNAR] = 0xf4fbff; BLOCK_COLOR[B.RUBI_PULIDO] = 0xd4203c; // piso 3
 
 // Primer bloque apuntable (ni aire ni agua) en el rayo. out = { x, y, z, nx, ny, nz } (n = normal de la cara tocada; 0,0,0 si el ojo está dentro).
 export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out, water = false, rails = true) {

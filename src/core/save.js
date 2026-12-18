@@ -13,9 +13,12 @@ const V1_DY = 16; // la isla de la V1 subió 16 bloques en el mundo grande (bloc
 // gift = ya cobró el regalo 🎁 del final de esa vía; tbl = ya abrió la mesa de fabricar.
 // Tanda 3: floors = pisos ya alcanzados a pie [1, 2] (el 1 siempre; 3 reservado), geodes = ids (índices) de las geodas ya abiertas.
 // Tanda 4: pick = 'diamond' (pico de diamante fabricado: los minerales picados dan el doble), allSeen = ya se celebró la colección completa; floors puede llevar el 3.
+// Tanda 5: surprises = { clase: veces completadas } (solo para contar); molesOwe = { k: mineral, n } lo que un topo "tiene prestado" (se devuelve siempre, también al recargar);
+// secretRooms = paredes falsas [{ x, y, z, d (0..3 hacia dónde está la sala), f (piso), o (0/1 cofre ya abierto) }] (como mucho 24); bonusOre = celdas [x,y,z] de menas que dejaron los murciélagos (se pueden picar como las naturales; como mucho 90).
+export const SURPRISES = ['fantasma', 'derrumbe', 'topos', 'murcielagos', 'pared'];
 export const MINERALS = ['carbon', 'hierro', 'cobre', 'esmeralda', 'amatista', 'rubi', 'diamante', 'luna']; // las 8 de la colección
 export const ITEM_KINDS = ['rail', 'cart', 'boost'], CART_WORLDS = ['city', 'mine'], MAX_CARTS = 3;
-function freshMine() { return { v: 1, bag: { carbon: 0, hierro: 0, cobre: 0, esmeralda: 0, amatista: 0, rubi: 0, diamante: 0, luna: 0 }, seen: {}, rides: 0, job: 0, jobN: 0, helmet: false, met: false, items: { rail: 0, cart: 0, boost: 0 }, carts: [], gap: 0, gift: false, tbl: false, floors: [1], geodes: [], pick: null, allSeen: false }; }
+function freshMine() { return { v: 1, bag: { carbon: 0, hierro: 0, cobre: 0, esmeralda: 0, amatista: 0, rubi: 0, diamante: 0, luna: 0 }, seen: {}, rides: 0, job: 0, jobN: 0, helmet: false, met: false, items: { rail: 0, cart: 0, boost: 0 }, carts: [], gap: 0, gift: false, tbl: false, floors: [1], geodes: [], pick: null, allSeen: false, surprises: {}, molesOwe: null, secretRooms: [], bonusOre: [] }; }
 const cnt = v => Math.min(99999, Math.max(0, Math.floor(Number(v)) || 0)); // entero >= 0, nunca basura ni Infinity
 function cleanMine(m) { // guardado raro o a medias → valores por defecto; claves desconocidas, fuera
   const b = freshMine(); if (!m || typeof m !== 'object' || Array.isArray(m)) return b;
@@ -31,6 +34,15 @@ function cleanMine(m) { // guardado raro o a medias → valores por defecto; cla
   if (Array.isArray(m.floors)) for (const f of m.floors) if ((f === 2 || f === 3) && !b.floors.includes(f)) b.floors.push(f); // pisos: solo 2 y 3 (el 1 ya está)
   b.floors.sort((x, y) => x - y); b.pick = m.pick === 'diamond' ? 'diamond' : null; b.allSeen = m.allSeen === true;
   if (Array.isArray(m.geodes)) for (const g of m.geodes) if (Number.isInteger(g) && g >= 0 && g < 64 && !b.geodes.includes(g)) b.geodes.push(g);
+  if (m.surprises && typeof m.surprises === 'object') for (const k of SURPRISES) b.surprises[k] = cnt(m.surprises[k]);
+  if (m.molesOwe && typeof m.molesOwe === 'object' && MINERALS.includes(m.molesOwe.k)) b.molesOwe = { k: m.molesOwe.k, n: Math.min(5, Math.max(1, cnt(m.molesOwe.n))) };
+  if (Array.isArray(m.secretRooms)) for (const r of m.secretRooms) { // paredes falsas ya usadas: enteros razonables, basura fuera, como mucho 24 (se olvidan las más viejas)
+    if (!r || typeof r !== 'object' || ![r.x, r.y, r.z].every(Number.isInteger) || Math.abs(r.x) > 30000 || Math.abs(r.z) > 30000 || r.y < 0 || r.y > 63) continue;
+    b.secretRooms.push({ x: r.x, y: r.y, z: r.z, d: Number.isInteger(r.d) ? r.d & 3 : 0, f: r.f === 2 || r.f === 3 ? r.f : 1, o: r.o ? 1 : 0 });
+  }
+  if (b.secretRooms.length > 24) b.secretRooms.splice(0, b.secretRooms.length - 24);
+  if (Array.isArray(m.bonusOre)) for (const c of m.bonusOre) if (Array.isArray(c) && c.length === 3 && c.every(Number.isInteger) && c[1] >= 0 && c[1] < 64 && Math.abs(c[0]) < 30000 && Math.abs(c[2]) < 30000) b.bonusOre.push([c[0], c[1], c[2]]);
+  if (b.bonusOre.length > 90) b.bonusOre.splice(0, b.bonusOre.length - 90);
   return b;
 }
 

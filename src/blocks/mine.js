@@ -23,6 +23,7 @@ import { SHAFT } from './minegen2.js';
 import { Y3 } from './minegen3.js';
 import { edgeArrow } from '../core/ui.js';
 import { hash } from './noise.js';
+import { createSurprises } from './minesurprise.js';
 
 // Tareas del minero (en una tabla para que la tanda 2 añada más): need = clave del mineral, n = cuántos, reward = { helmet } o { coins }.
 // La tarea actual es JOBS[job % JOBS.length]; tras la primera vuelta, el casco se paga con monedas.
@@ -40,9 +41,9 @@ export const FOG_FAR = 16, FOG_FAR_HELMET = 28, FOG_NEAR = 3, FOG_HOT = 8, HORIZ
 const START_S = 4.5, NEAR_MINER = 2.5, FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
 const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
 
-export function createMine({ scene, world, camera, player, host, avatar, save, sfx, parts, atlas, hotbar, guide, ui, net, rr, items, placeRail, zoom = .72 }) {
+export function createMine({ scene, world, camera, player, host, avatar, save, sfx, parts, atlas, hotbar, guide, ui, net, rr, items, placeRail, digger = null, canvas = null, zoom = .72 }) {
   const R = MINE.ride, S = STATION, v3 = new THREE.Vector3(), timers = new Set(), nodes = [], objs = [], anims = new Set();
-  let dead = false, mode = 'idle', time = 0, leaving = false, mapShown = true, hotT = 0; // hotT: 0..1, cuánto del piso 3 (niebla cálida) se ve ahora
+  let surp = null, curtainNow = false, dead = false, mode = 'idle', time = 0, leaving = false, mapShown = true, hotT = 0; // hotT: 0..1, cuánto del piso 3 (niebla cálida) se ve ahora
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) fn(); }, ms); timers.add(t); return t; };
   const M = () => save.get().mine, upd = fn => { save.update(s => fn(s.mine)); };
   const anim = (n, kf, o) => { try { const a = n.animate(kf, { fill: 'forwards', ...o }); anims.add(a); const d = () => anims.delete(a); a.finished.then(d, d); return a; } catch { return null; } };
@@ -108,7 +109,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     // entrega: cerca de él y con lo que pide en la mochila
     if (!busy && !busyUI && mode === 'idle' && near && d < NEAR_MINER && Math.abs(player.y - S.miner.y) < 2.5) { const t = task(); if ((M().bag[t.need] | 0) >= t.n) deliver(t); }
   }
-  function deliver(t) { // se lleva EXACTAMENTE t.n (nunca baja de 0) y da el premio; a los ~3 s pide lo siguiente
+  function deliver(t) { surp?.novelty(); // se lleva EXACTAMENTE t.n (nunca baja de 0) y da el premio; a los ~3 s pide lo siguiente
     busy = true; const helmet = !!t.reward.helmet && !M().helmet, coins = helmet ? 0 : (t.reward.coins | 0);
     upd(m => { m.bag[t.need] = Math.max(0, (m.bag[t.need] | 0) - t.n); m.job++; if (helmet) m.helmet = true; });
     bag.sync(); hop = 2.6; waveT = 2.6; bub.style.display = 'none';
@@ -130,11 +131,11 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
   const tSpot = { x: S.mesa.x + 1, y: S.miner.y + 1, z: S.mesa.z + 1 }; // el centro de arriba de la mesa (2x2)
   const mesa = createMesa({ host, atlas, save, sfx, bag, items, spot: tSpot, zoom, screenOf, reserve: k => { const t = task(); return t.need === k ? t.n : 0; },
     owned: id => (save.get().unlocked || []).includes(id), unlock: id => unlockBlock(id), tool: k => givePick(k),
-    onCraft: r => { if (r.out.pick) celebratePick(); if (r.out.item === 'rail' && M().gap === 0) { upd(m => { m.gap = 1; }); syncGhosts(); guide?.tell('hueco', ['🛤️', '👆', '🎁']); } } });
+    onCraft: r => { surp?.novelty(); if (r.out.pick) celebratePick(); if (r.out.item === 'rail' && M().gap === 0) { upd(m => { m.gap = 1; }); syncGhosts(); guide?.tell('hueco', ['🛤️', '👆', '🎁']); } } });
   function updMesa(busyUI) {
     const idle = mode === 'idle' && !busyUI, d = Math.hypot(player.x - tSpot.x, player.z - tSpot.z), vis = Math.abs(player.y - S.miner.y) < 3;
     mesa.update(!idle || busy || bag.isOpen || leaving, d < 3.4 && vis, !!M().helmet && !M().tbl && d < 40 && vis);
-    if (idle && M().helmet && !M().tbl && !busy) guide?.first('mesa', 'primera-mesa', ['⛏️', '➡️', '🛠️', '➡️', '🛤️']); // una sola vez en la vida de la partida
+    if (idle && M().helmet && !M().tbl && !busy && !surp?.busy) guide?.first('mesa', 'primera-mesa', ['⛏️', '➡️', '🛠️', '➡️', '🛤️']); // una sola vez en la vida de la partida
   }
 
   // ---- la vía rota: fantasmas en los 4 huecos mientras gap = 1; al llenarlos (gap = 2) sale la vagoneta de regalo; el 🎁 del final se cobra una vez ----
@@ -291,7 +292,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
   function addMineral(key, n, p) { // minerales que llegan solos a la mochila (geodas): vuelan uno a uno hasta el 🎒
     const id = ID_OF[key], firstTime = !M().seen[key];
     upd(m => { m.bag[key] = Math.min(99999, (m.bag[key] | 0) + n); m.seen[key] = true; });
-    if (firstTime) { unlockBlock(id); later(() => bag.first(key), 900); checkAllSeen(2200); }
+    if (firstTime) { surp?.novelty(); unlockBlock(id); later(() => bag.first(key), 900); checkAllSeen(2200); }
     for (let i = 0; i < n; i++) later(() => bag.gain(key, p?.x, p?.y), i * 220);
   }
   // Geoda: al picar el primer bloque de su cáscara salta toda la cáscara y deja ver el cristal; da +2 amatista (y a veces +1 rubí) una sola vez por geoda.
@@ -314,13 +315,14 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
   const natural = (x, y, z, id) => { const cx = x >> 4, cz = z >> 4, k = cx + ',' + cz; if (k !== tmpK) { tmp.fill(0); world.gen.fill(tmp, cx, cz); tmpK = k; } return tmp[(x & 15) | ((z & 15) << 4) | (y << 8)] === id; };
   const mined = new Set(); // celdas ya picadas en esta visita: poner y volver a picar un mineral no cuenta (la mochila solo sube con la roca de verdad)
   function onRemove(x, y, z, id) {
+    if (id === B.GRIETA && mode === 'idle') { surp?.novelty(); return surp ? surp.onGrieta(x, y, z) : false; } // tanda 5: la pared falsa se deshace y deja ver la salita secreta
     if (id === B.GEODA && mode === 'idle' && !elev.lifting) { const g = geodeNear(x, y, z); if (g) crack(g); return !!g; }
-    const key = KEY_OF[id]; if (!key || mode !== 'idle' || !natural(x, y, z, id)) return false;
+    const key = KEY_OF[id]; if (!key || mode !== 'idle' || !(natural(x, y, z, id) || surp?.bonusOre(x, y, z))) return false; // las menas que dejan los murciélagos (bonusOre) también cuentan
     const ck = x + ',' + y + ',' + z; if (mined.has(ck)) return false; mined.add(ck);
     const firstTime = !M().seen[key];
     const n = M().pick === 'diamond' ? 2 : 1; // el pico de diamante: el doble de cada mineral
     upd(m => { m.bag[key] = Math.min(99999, (m.bag[key] | 0) + n); m.seen[key] = true; });
-    if (firstTime) { save.update(s => { if (!s.unlocked.includes(id)) s.unlocked.push(id); }); hotbar.add(id); later(() => bag.first(key), 650); checkAllSeen(3300); }
+    if (firstTime) { surp?.novelty(); save.update(s => { if (!s.unlocked.includes(id)) s.unlocked.push(id); }); hotbar.add(id); later(() => bag.first(key), 650); checkAllSeen(3300); }
     const p = screenOf(x + .5, y + .5, z + .5); bag.gain(key, p?.x, p?.y);
     if (n > 1) later(() => bag.gain(key, p?.x, p?.y), 160);
     return true;
@@ -399,7 +401,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
 
   // ---- bucle ----
   function update(dt, t, curtain) {
-    if (dead) return; time = t;
+    if (dead) return; time = t; curtainNow = !!curtain;
     if (mode === 'ride' && rd) {
       if (!curtain) { rd.t = Math.min(R.time, rd.t + dt); rd.el += dt; }
       const o = placeCart(curtain ? 0 : dt); ridecam(Math.max(dt, .001), o.s);
@@ -414,6 +416,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     const mapOn = !busyX; if (mapOn !== mapShown) { mapShown = mapOn; map.show(mapOn); } if (busyX && map.isOpen) map.close();
     if (!busyX) { if (!hasFloor(2) && player.y < 22.3 && player.y > 12.5) arriveFloor2(); if (!hasFloor(3) && player.y < 14 && player.y > 2) arriveFloor3(); updGuides(false); } else updGuides(true);
     updFloor3(dt, busyX || bag.isOpen || mesa.isOpen || map.isOpen);
+    surp?.update(dt, t);
     retCart.visible = true; if (mode === 'idle') cart.rotation.z *= .9;
   }
   const seatS = { x: 0, y: 0, z: 0, speed: 0, mx: 0, mz: 0, camYaw: 0, onGround: true, vy: 0, wet: false, groundY: 0, sit: true, face: 0 };
@@ -421,6 +424,9 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     seatS.x = cart.position.x; seatS.y = cart.position.y + .2; seatS.z = cart.position.z; seatS.groundY = cart.position.y; seatS.face = cart.rotation.y; seatS.camYaw = cart.rotation.y;
     avatar.update(dt, seatS); avatar.setOpacity(1);
   }
+  // ---- tanda 5: sorpresas (minesurprise.js). El freno: nada durante el viaje, la vagoneta de Ian, el ascensor, un panel abierto, la celebración del minero o la cortina ----
+  const brakeWhy = () => (mode !== 'idle' ? 'viaje' : leaving ? 'saliendo' : rr?.riding ? 'vagoneta' : elev.lifting || elev.inside() ? 'ascensor' : mesa.isOpen ? 'mesa' : bag.isOpen ? 'mochila' : map.isOpen ? 'mapa' : busy ? 'minero' : curtainNow ? 'cortina' : '');
+  surp = createSurprises({ scene, world, camera, player, host, save, sfx, parts, bag, atlas, guide, zoom, floorOf, brake: brakeWhy, addMineral, later, screenOf, canvas, digger, M, upd });
   begin();
 
   // ---- pruebas (window.__wvDebug.mine) ----
@@ -458,6 +464,7 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     leave,
     // tanda 2
     get items() { return items.all; }, get carts() { return rr.debug.carts; }, get railCount() { return net.count; }, get graph() { return net.stats(); }, get gap() { return { gap: M().gap, ghosts: ghosts.length, gift: !!M().gift, tbl: !!M().tbl }; },
+    surprise: null,
     // tanda 3
     get floors() { return [...M().floors]; }, unlockFloor(n) { upd(m => { if (!m.floors.includes(n)) m.floors.push(n); m.floors.sort((a, b) => a - b); }); }, get floor() { return floorOf(player.y); },
     elevator(n) { const f = floorOf(player.y); if (!elev.inside()) place(SHAFT.cx, dockY(f) + .01, SHAFT.cz); return elev.start(n); }, get lifting() { return elev.lifting; },
@@ -469,12 +476,13 @@ export function createMine({ scene, world, camera, player, host, avatar, save, s
     placeRail: (x, y, z, boost) => placeRail(x, y, z, boost), ride: (i = 0) => rr.debug.ride(i), dismount: () => rr.dismount(),
   };
   if (M().helmet) setHelmet(true);
+  debug.surprise = surp.debug;
   return {
-    update, onRemove, debug, bag, onCartCell, mesa,
+    update, onRemove, debug, bag, onCartCell, mesa, tap: (cx, cy, tool) => surp.tap(cx, cy, tool), get surprise() { return surp; },
     get riding() { return mode === 'ride' || mode === 'fade' || elev.lifting; },
     camera: ridecam, avatarSeat,
     dispose() {
-      dead = true; host.removeEventListener('pointerdown', onTap); clearTimeout(skipHide); for (const t of timers) clearTimeout(t); timers.clear();
+      dead = true; surp?.dispose(); host.removeEventListener('pointerdown', onTap); clearTimeout(skipHide); for (const t of timers) clearTimeout(t); timers.clear();
       for (const a of anims) { try { a.cancel(); } catch {} } anims.clear();
       for (const n of nodes) n.remove(); nodes.length = 0; bag.dispose(); mesa.dispose(); map.dispose(); elev.dispose(); offNet();
       for (const g of ghosts.splice(0)) { scene.remove(g); g.geometry.dispose(); } ghostMat.dispose();

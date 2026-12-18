@@ -156,6 +156,11 @@ const RACE = {
   honk:   [['triangle', 330, 330, .14, .45, 0], ['triangle', 262, 262, .2, .45, .16]],     // bocina suave
   dooropen:  [['sawtooth', 150, 250, .2, .22, 0], ['triangle', 250, 380, .16, .45, .1]],     // puerta que se abre: crujido corto y suave
   doorclose: [['triangle', 300, 110, .1, .8, 0], ['sine', 110, 70, .14, .7, .04]],           // puerta que se cierra: golpecito
+  boop:   [['sine', 330, 540, .09, .8, 0], ['sine', 540, 400, .1, .5, .08]],          // vagoneta fantasma: boop juguetón
+  rumble: [['sawtooth', 62, 38, .7, .35, 0], ['triangle', 50, 34, .9, .6, .12], ['sine', 90, 45, .5, .3, .3]], // derrumbe: retumbar grave y suave
+  flutter:[['triangle', 880, 520, .06, .35, 0], ['triangle', 940, 540, .06, .35, .1], ['triangle', 880, 520, .06, .35, .2], ['triangle', 940, 540, .06, .35, .3], ['triangle', 900, 500, .06, .3, .4]], // aleteo
+  squeak: [['sine', 900, 1500, .08, .7, 0], ['sine', 1500, 980, .12, .5, .07]],      // topo: piquito
+  glint:  [['sine', 1568, 1568, .1, .3, 0], ['sine', 2093, 2093, .22, .3, .08]],   // destello de la pared falsa
   coin:   [['square', 1318, 1318, .07, .25, 0], ['square', 1760, 1760, .2, .25, .07]],  // moneda
   quack:  [['sawtooth', 460, 300, .09, .35, 0], ['sawtooth', 430, 280, .11, .35, .13]],   // cuá cuá
   event:  [['triangle', 523, 523, .1, .6, 0], ['triangle', 659, 659, .1, .6, .1], ['triangle', 784, 784, .1, .6, .2], ['triangle', 1047, 1047, .1, .6, .3], ['triangle', 784, 784, .1, .5, .4], ['triangle', 1047, 1047, .3, .7, .5]], // aviso alegre de evento

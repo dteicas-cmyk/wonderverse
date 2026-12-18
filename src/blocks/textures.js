@@ -1,7 +1,7 @@
 // Atlas de texturas dibujado por código: 4x24 tiles de 16x16 px, estilo propio (colores amables con algo de ruido).
 import * as THREE from '../vendor/three/three.module.js';
 import { PAINT_HOGAR } from './hogartex.js';
-export const TS = 16, N = 4, NR = 27; // N columnas, NR filas (108 tiles; 96-99 = piso 2 de la mina, 100-106 = piso 3 y bloques de lujo)
+export const TS = 16, N = 4, NR = 27; // N columnas, NR filas (108 tiles; 96-99 = piso 2 de la mina, 100-106 = piso 3 y bloques de lujo, 107 = piedra agrietada)
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -305,6 +305,16 @@ PAINT.push(
       p(x, y, base(edge ? 0x6a0a1c : lit ? 0xff9aa8 : lx === 1 ? 0xf0455c : 0xd4203c, 5));
     }
     for (const [x, y] of [[3, 1], [11, 5], [6, 9], [14, 13]]) p(x, y, [255, 230, 235]);
+  },
+);
+
+// ---- Mina, tanda 5: 107 piedra agrietada (la pared falsa): piedra clara con grietas oscuras que brillan un poquito en el fondo ----
+PAINT.push(
+  (p, base, r) => {
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) p(x, y, base(0x8d8a94, 7));
+    for (let i = 0; i < 6; i++) p(r() * TS | 0, r() * TS | 0, base(0xa9a6b2, 5));
+    for (const [x0, y0] of [[2, 0], [11, 3], [5, 9]]) { let x = x0, y = y0; for (let k = 0; k < 9; k++) { p(x, y, base(0x2a2833, 4)); if (k > 5 && k < 8) p(x + 1, y, base(0xffd978, 5)); if (r() < .6) y++; else x += r() < .5 ? 1 : -1; if (r() < .25) { p(x + 1, y, base(0x3a3744, 4)); } } }
+    for (const [x, y] of [[7, 6], [13, 12]]) p(x, y, base(0xfff2c0, 4)); // un destello
   },
 );
 

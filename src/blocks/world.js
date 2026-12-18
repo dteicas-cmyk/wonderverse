@@ -97,6 +97,8 @@ B.PIEDRA_LUNA = BLOCKS.length; BLOCKS.push({ name: 'piedra de luna', solid: true
 B.SUELO_DIAMANTE = BLOCKS.length; BLOCKS.push({ name: 'suelo de diamante', solid: true, kind: 'opaque', tiles: [104, 104, 104] }); // bloques de lujo (la mesa los fabrica)
 B.LAMPARA_LUNAR = BLOCKS.length; BLOCKS.push({ name: 'lampara lunar', solid: true, kind: 'opaque', emit: true, tiles: [105, 105, 105] });
 B.RUBI_PULIDO = BLOCKS.length; BLOCKS.push({ name: 'rubi pulido', solid: true, kind: 'opaque', emit: true, tiles: [106, 106, 106] });
+// Pared falsa de la mina (tanda 5): piedra agrietada que esconde una salita con un cofre. Id 173, tile 107 (el atlas sigue en 4x27: la última casilla). No va en la barra.
+B.GRIETA = BLOCKS.length; BLOCKS.push({ name: 'piedra agrietada', solid: true, kind: 'opaque', tiles: [107, 107, 107] });
 export const IS_RAIL = Uint8Array.from(BLOCKS, b => +(b.kind === 'rail')); // para el rayo, el mallado y poner bloques
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));
