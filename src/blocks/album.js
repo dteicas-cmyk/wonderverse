@@ -3,10 +3,11 @@
 import { icon as blockIcon } from './hotbar.js';
 import { STICKER_SITES, EGG_SITES, SECRET_TOTAL } from './secrets.js';
 import { FISH, fishNode } from './oficiosgames2.js';
+import { KINDS as MINERALS, seenCount } from './minebag.js';
 
 const BTN = 'position:absolute;left:218px;top:16px;width:88px;height:88px;border-radius:50%;border:5px solid rgba(255,255,255,.9);padding:0;cursor:pointer;z-index:7;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s;background:linear-gradient(#3a2d7a,#141235);border-color:#e0a41a;box-shadow:0 7px 0 #7a5a12,0 0 16px rgba(255,200,60,.45),0 12px 18px rgba(0,0,0,.35)';
 const PKEY = { stars: 'star', ducks: 'duck', stickers: 'sticker', eggs: 'egg', treasures: 'treasure', places: 'place', fish: 'fish' };
-const SECTIONS = [['⭐', 'stars', '#ffd23f'], ['💎', 'ducks', '#38e8ff'], ['⚡', 'stickers', '#b45cff'], ['🦖', 'eggs', '#ff7a1a'], ['💰', 'treasures', '#ffc61a'], ['🗺️', 'places', '#38e8ff'], ['🎣', 'fish', '#38b8ff']];
+const SECTIONS = [['⭐', 'stars', '#ffd23f'], ['💎', 'ducks', '#38e8ff'], ['⚡', 'stickers', '#b45cff'], ['🦖', 'eggs', '#ff7a1a'], ['💰', 'treasures', '#ffc61a'], ['🗺️', 'places', '#38e8ff'], ['🎣', 'fish', '#38b8ff'], ['⛏️', 'mine', '#ff9a2e']];
 
 export function createAlbum({ host, save, secrets, stars, explore, sfx, guide, life, atlas, prizeOf, ranks }) {
   const btn = document.createElement('button');
@@ -14,9 +15,10 @@ export function createAlbum({ host, save, secrets, stars, explore, sfx, guide, l
   const press = (b, fn) => { b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.style.transform = 'translateY(6px)'; fn(); }); const up = () => { b.style.transform = ''; }; for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, up); };
   let shell = null, isOpen = false, dead = false;
   const fishHas = i => (Math.floor(Number(save.get().life?.fish?.[FISH[i].id])) || 0) > 0, fishN = () => FISH.filter((_, i) => fishHas(i)).length; // peces del pescador (V-11)
-  const counts = () => ({ stars: stars?.count || 0, ...secrets.counts, places: explore?.count || 0, fish: fishN() });
-  const totals = () => ({ stars: stars?.total || 20, ...SECRET_TOTAL, places: explore?.total || 5, fish: FISH.length });
-  const complete = () => { const c = counts(), t = totals(); return SECTIONS.every(([, k]) => c[k] >= t[k]); };
+  const counts = () => ({ stars: stars?.count || 0, ...secrets.counts, places: explore?.count || 0, fish: fishN(), mine: seenCount(save) });
+  const totals = () => ({ stars: stars?.total || 20, ...SECRET_TOTAL, places: explore?.total || 5, fish: FISH.length, mine: MINERALS.length });
+  // (la fila ⛏️ crece con los pisos de la mina: no cuenta para el álbum lleno)
+  const complete = () => { const c = counts(), t = totals(); return SECTIONS.every(([, k]) => k === 'mine' || c[k] >= t[k]); };
   const el = (css, txt) => { const n = document.createElement('div'); n.style.cssText = css; if (txt != null) n.textContent = txt; return n; };
 
   const base2 = st => st.replace(/background:[^;]+;/, 'background:#0a0c1c;').replace(/border:4px solid #[0-9a-f]+/i, 'border:4px solid #2b2f55').replace(/box-shadow:[^;]+;/, '');
@@ -29,13 +31,15 @@ export function createAlbum({ host, save, secrets, stars, explore, sfx, guide, l
     else if (kind === 'stickers') { icon = STICKER_SITES[i][3]; st = card + 'border-radius:12px;border:4px solid #e0a41a;box-shadow:0 0 14px rgba(255,200,60,.7),inset 0 0 14px rgba(180,92,255,.5);'; }
     else if (kind === 'eggs') { icon = EGG_SITES[i][3]; st = 'background:linear-gradient(135deg,#2c3a2c,#4a2a10);border-radius:50% 50% 46% 46%;border:4px solid #ff7a1a;box-shadow:0 0 16px rgba(255,122,26,.8);'; }
     else if (kind === 'fish') { const F = FISH[i], g = on ? fishNode(F, 64) : fishNode(F, 64); st = card + `border-radius:50% 50% 50% 50%/60% 60% 40% 40%;border:4px solid ${F.col};box-shadow:0 0 16px ${F.col},inset 0 0 14px rgba(56,232,255,.35);`; if (!on) st = base2(st); const n = el(base + st), w = el(on ? '' : 'filter:brightness(0) opacity(.45)'); w.append(g); const pid = on && atlas ? prizeOf?.('fish:' + i) : null; n.style.position = 'relative'; n.append(w); if (pid != null) { try { const b = blockIcon(atlas.image, pid); b.style.cssText = 'position:absolute;right:-12px;bottom:-14px;width:44px;height:44px;image-rendering:pixelated;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));pointer-events:none'; n.append(b); } catch {} } if (!on) n.append(el('position:absolute;font-size:30px;opacity:.85', '❔')); return n; }
+    else if (kind === 'mine') { const m = MINERALS[i]; icon = m.emoji || ''; st = card + 'border-radius:16px;border:4px solid #ff9a2e;box-shadow:0 0 14px rgba(255,154,46,.7),inset 0 0 12px rgba(255,200,60,.3);'; }
     else if (kind === 'places') { icon = explore?.sites?.[i]?.icon || '🗺️'; st = card + 'border-radius:18px;border:4px solid #38e8ff;box-shadow:0 0 16px rgba(56,232,255,.75),inset 0 0 14px rgba(224,164,26,.45);'; }
     else { icon = '💰'; st = card + 'border-radius:14px;border:4px solid #ffc61a;box-shadow:0 0 14px rgba(255,198,26,.7);'; }
     if (!on) st = base2(st);
     const n = el(base + st), g = el(on ? '' : 'filter:brightness(0) opacity(.45)', icon);
+    if (kind === 'mine' && MINERALS[i].id != null && atlas) { try { const b = blockIcon(atlas.image, MINERALS[i].id); b.style.cssText = 'width:60px;height:60px;image-rendering:pixelated;pointer-events:none;' + (on ? '' : 'filter:brightness(0) opacity(.45);'); g.append(b); } catch {} }
     const pid = on && atlas ? prizeOf?.(PKEY[kind] + ':' + i) : null; // bloquecito que regaló (solo si está cogida)
     if (pid != null) { try { const b = blockIcon(atlas.image, pid); b.style.cssText = 'position:absolute;right:-12px;bottom:-14px;width:44px;height:44px;image-rendering:pixelated;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));pointer-events:none;transform:rotate(0)'; n.style.position = 'relative'; n.append(g, b); return n; } catch {} }
-    if (!on) { const q = el('position:absolute;font-size:30px;opacity:.85', kind === 'stickers' || kind === 'eggs' || kind === 'places' ? '🔒' : '❔'); n.style.position = 'relative'; n.append(g, q); } else n.append(g);
+    if (!on) { const q = el('position:absolute;font-size:30px;opacity:.85', kind === 'stickers' || kind === 'eggs' || kind === 'places' || (kind === 'mine' && i > 3) ? '🔒' : '❔'); n.style.position = 'relative'; n.append(g, q); } else n.append(g);
     return n;
   }
   function paint() {
@@ -46,7 +50,7 @@ export function createAlbum({ host, save, secrets, stars, explore, sfx, guide, l
       const row = el('display:flex;align-items:center;gap:14px;margin:0 0 14px;padding:10px 14px;border-radius:26px;background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:4px solid #c9921a;outline:2px solid ' + color + ';outline-offset:-10px;box-shadow:0 0 18px rgba(0,0,0,.5),inset 0 0 22px rgba(0,0,0,.4)');
       const head = el('display:flex;flex-direction:column;align-items:center;flex:none;width:110px'); head.append(el('font-size:62px;line-height:1;filter:drop-shadow(0 0 10px ' + color + ')', icon), el('font:800 28px/1.2 system-ui,sans-serif;color:#ffd978;text-shadow:0 0 8px rgba(255,200,60,.6)', c[kind] + '/' + t[kind]));
       const grid = el('display:flex;flex-wrap:wrap;gap:10px;flex:1;min-width:0');
-      const has = kind === 'stars' ? i => stars?.has(i) : kind === 'places' ? i => explore?.has(i) : kind === 'fish' ? fishHas : i => secrets.has(kind, i);
+      const has = kind === 'mine' ? i => !!save.get().mine?.seen?.[MINERALS[i].key] : kind === 'stars' ? i => stars?.has(i) : kind === 'places' ? i => explore?.has(i) : kind === 'fish' ? fishHas : i => secrets.has(kind, i);
       for (let i = 0; i < t[kind]; i++) grid.append(slot(kind, i, !!has(i)));
       row.append(head, grid); body.append(row);
     }

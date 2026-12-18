@@ -199,6 +199,26 @@ PAINT.push(
 
 PAINT.push(...PAINT_HOGAR); // 68..93: puertas, cristales y muebles de la casa (V-12)
 
+// ---- Mina (Mundo subterráneo, tanda 1): cobre (94) y esmeralda (95), sobre la misma piedra que los demás minerales ----
+PAINT.push(
+  // 94 cobre: motas naranja cobrizo con manchitas verdosas (óxido) y brillo
+  (p, base, r) => {
+    ore(SPOTS2, 0xe8863a, 0x9a4a1c, 0xffd9a8)(p, base, r);
+    for (const [x, y] of [[4, 5], [11, 6], [5, 12], [12, 13], [9, 2]]) { p(x, y, base(0x4fc1a0, 8)); p(x + 1, y, base(0x3aa88a, 8)); }
+  },
+  // 95 esmeralda: cristales verdes con facetas y brillo (el bloque emite luz)
+  (p, base, r) => {
+    stoneBase(p, base, r);
+    for (const [cx, cy, s] of [[4, 4, 3], [11, 6, 3], [6, 12, 2], [13, 12, 2]]) {
+      for (let y = -s; y <= s; y++) for (let x = -s; x <= s; x++) {
+        const d = Math.abs(x) + Math.abs(y); if (d > s) continue;
+        p(cx + x, cy + y, base(d === s ? 0x0f8a3c : d >= s - 1 ? 0x1fd25a : 0x7dffa8, 6));
+      }
+      p(cx - 1, cy - 1, [255, 255, 255]);
+    }
+  },
+);
+
 export function createAtlas() {
   const cv = document.createElement('canvas');
   cv.width = TS * N; cv.height = TS * NR;

@@ -5,6 +5,7 @@
 // Para añadir uno: escribir su generador (como createHomeGen en gen.js: { sea, spawn, fill(data, cx, cz) }) y una entrada aquí.
 import { World, BLOCKS, ckey } from './world.js';
 import { createHomeGen } from './gen.js';
+import { createMineGen } from './minegen.js';
 import { createCityGen, PLOT, GARAGE, GARAGE2, HELIPADS, BOAT } from './city.js';
 import * as store from './store.js';
 import * as save from '../core/save.js';
@@ -13,6 +14,8 @@ export const WORLDS = {
   home: { seed: 1, make: createHomeGen, sky: { horizon: 0xcfeaf6, zenith: 0x4d9fe3 }, radius: 5 },
   // Ciudad pequeña (Noche C-1): llana, calles, parcela de Ian. Siempre se entra en la parcela (resume: false).
   city: { seed: 2, make: createCityGen, sky: { horizon: 0xd6ecf7, zenith: 0x5aa8e8 }, radius: 5, resume: false, plot: { x: (PLOT.x0 + PLOT.x1 + 1) / 2, z: (PLOT.z0 + PLOT.z1 + 1) / 2 }, garage: { x: GARAGE.x - 1.4, y: 25.01, z: GARAGE.z, yaw: GARAGE.yaw }, garageJeep: { x: GARAGE.x + 1.5, y: 25.01, z: GARAGE.z + .1, yaw: GARAGE.yaw }, garageKart: { x: GARAGE2.kart.x, y: 25.01, z: GARAGE2.kart.z, yaw: GARAGE.yaw }, garageBike: { x: GARAGE2.bike.x, y: 25.01, z: GARAGE2.bike.z, yaw: GARAGE.yaw }, helipad: { x: HELIPADS.plot.x + .5, y: HELIPADS.plot.y + 1.01, z: HELIPADS.plot.z + .5, yaw: Math.PI / 2 }, boat: { x: BOAT.x, y: BOAT.y, z: BOAT.z, yaw: BOAT.yaw }, heliBounds: { x0: -135, z0: -150, x1: 400, z1: 280 }, heliCeil: 64 }, // helipad: donde aparece el helicóptero (Noche C-4); heliBounds/heliCeil: hasta dónde vuela (techo = 40 sobre el suelo de la ciudad); garage: donde aparece la moto (Noche C-2); garageJeep: el jeep, a su lado (Noche C-3)
+  // Mina (Mundo subterráneo, tanda 1): oscuro, siempre se entra en el viaje en vagoneta (resume: false).
+  mine: { seed: 3, make: createMineGen, sky: { horizon: 0x0d0f14, zenith: 0x07080b }, radius: 4, resume: false, dark: true },
 };
 const gens = new Map(); // un generador por mundo (la isla se calcula una sola vez)
 

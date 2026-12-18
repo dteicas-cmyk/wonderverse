@@ -33,7 +33,7 @@ import { createBoat } from '../blocks/boat.js';
 import { createMap } from '../blocks/map.js';
 import { createLife, PLACES } from '../blocks/life.js';
 import { createRouteView } from '../blocks/route.js';
-import { BOAT, CABIN, LOGPILE, MIRADOR, BRIDGE, FAIR, FARM, BIKEPARK, PLOT } from '../blocks/city.js';
+import { BOAT, CABIN, LOGPILE, MIRADOR, BRIDGE, FAIR, FARM, BIKEPARK, PLOT, MINE_DOOR } from '../blocks/city.js';
 import { FREE as HOGAR_FREE, BY_SHOP as HOGAR_SHOP, NAME as HOGAR_NAME, baseOf, ITEM_OF, doorInfo } from '../blocks/hogar.js'; // la casa (V-12): puertas, cristales y muebles
 import { createEvents } from '../blocks/events.js';
 import { createFarm } from '../blocks/farm.js';
@@ -45,6 +45,8 @@ import { createShop } from '../blocks/shop.js';
 import { createRanks } from '../blocks/ranks.js';
 import { createCompanion } from '../blocks/pets.js';
 import { createGuide } from '../blocks/guide.js';
+import { createMine, FOG_FAR, FOG_NEAR } from '../blocks/mine.js';
+import { createMineDoor } from '../blocks/minedoor.js';
 import { createPrizes } from '../blocks/prizes.js';
 import { createBuilds } from '../blocks/builds.js';
 import { createFair } from '../blocks/fair.js';
@@ -53,7 +55,7 @@ import { createOficios, SITES as OFI } from '../blocks/oficios.js';
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
 const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
 let BAR = BASE_BAR; // se le suman los bloques especiales desbloqueados en el jardín
-const VOICE = { [B.GRASS]: 'hierba', [B.DIRT]: 'tierra', [B.STONE]: 'piedra', [B.LOG]: 'tronco', [B.PLANK]: 'madera', [B.BRICK]: 'ladrillo', [B.GLASS]: 'cristal', [B.SAND]: 'arena', [B.LEAVES]: 'hojas', [B.FLOWER]: 'flores', [B.LIGHT]: 'luz', [B.WATER]: 'agua', [B.CANDY]: 'caramelo', [B.MUSH]: 'hongo', [B.PEARL]: 'nácar', [B.CRYSTAL]: 'cristal mágico', [B.TEJADO]: 'tejado', [B.BALDOSA]: 'baldosa', [B.FAROL]: 'farol', [B.QUESO]: 'queso', [B.HIELO]: 'hielo', [B.SETA]: 'seta', [B.NIEVE]: 'nieve', [B.ARENAROJA]: 'arena roja', [B.ARENISCA]: 'arenisca', [B.CACTUS]: 'cactus', [B.ABEDUL]: 'abedul', [B.AGUJAS]: 'agujas', [B.MUSGO]: 'musgo', [B.MUSGO2]: 'musgo morado', [B.TALLO]: 'tallo', [B.TAPA]: 'tapa', [B.PALMA]: 'palmera', [B.PALMAS]: 'palmas', [B.CONCHA]: 'concha', [B.CARBON]: 'carbón', [B.HIERRO]: 'hierro', [B.ORO]: 'oro', [B.GEMA]: 'gema azul', [B.ROSA]: 'cristal rosa', [B.ARCILLA]: 'arcilla', [B.LANA_ROJA]: 'lana roja', [B.LANA_NARANJA]: 'lana naranja', [B.LANA_AMARILLA]: 'lana amarilla', [B.LANA_VERDE]: 'lana verde', [B.LANA_AZUL]: 'lana azul', [B.LANA_MORADA]: 'lana morada', [B.LANA_ROSA]: 'lana rosa', [B.LANA_BLANCA]: 'lana blanca', [B.ASFALTO]: 'asfalto', [B.LINEA]: 'línea blanca', [B.ACERA]: 'acera', [B.OBSIDIANA]: 'obsidiana', [B.NEON]: 'neón', [B.MAGMA]: 'magma', [B.METAL]: 'metal', [B.PIEDRA_LADRILLO]: 'ladrillo de piedra' };
+const VOICE = { [B.GRASS]: 'hierba', [B.DIRT]: 'tierra', [B.STONE]: 'piedra', [B.LOG]: 'tronco', [B.PLANK]: 'madera', [B.BRICK]: 'ladrillo', [B.GLASS]: 'cristal', [B.SAND]: 'arena', [B.LEAVES]: 'hojas', [B.FLOWER]: 'flores', [B.LIGHT]: 'luz', [B.WATER]: 'agua', [B.CANDY]: 'caramelo', [B.MUSH]: 'hongo', [B.PEARL]: 'nácar', [B.CRYSTAL]: 'cristal mágico', [B.TEJADO]: 'tejado', [B.BALDOSA]: 'baldosa', [B.FAROL]: 'farol', [B.QUESO]: 'queso', [B.HIELO]: 'hielo', [B.SETA]: 'seta', [B.NIEVE]: 'nieve', [B.ARENAROJA]: 'arena roja', [B.ARENISCA]: 'arenisca', [B.CACTUS]: 'cactus', [B.ABEDUL]: 'abedul', [B.AGUJAS]: 'agujas', [B.MUSGO]: 'musgo', [B.MUSGO2]: 'musgo morado', [B.TALLO]: 'tallo', [B.TAPA]: 'tapa', [B.PALMA]: 'palmera', [B.PALMAS]: 'palmas', [B.CONCHA]: 'concha', [B.CARBON]: 'carbón', [B.HIERRO]: 'hierro', [B.ORO]: 'oro', [B.GEMA]: 'gema azul', [B.ROSA]: 'cristal rosa', [B.ARCILLA]: 'arcilla', [B.LANA_ROJA]: 'lana roja', [B.LANA_NARANJA]: 'lana naranja', [B.LANA_AMARILLA]: 'lana amarilla', [B.LANA_VERDE]: 'lana verde', [B.LANA_AZUL]: 'lana azul', [B.LANA_MORADA]: 'lana morada', [B.LANA_ROSA]: 'lana rosa', [B.LANA_BLANCA]: 'lana blanca', [B.ASFALTO]: 'asfalto', [B.LINEA]: 'línea blanca', [B.ACERA]: 'acera', [B.OBSIDIANA]: 'obsidiana', [B.NEON]: 'neón', [B.MAGMA]: 'magma', [B.METAL]: 'metal', [B.PIEDRA_LADRILLO]: 'ladrillo de piedra', [B.COBRE]: 'cobre', [B.ESMERALDA]: 'esmeralda' };
 let selected = B.PLANK, onSelected = null;
 export const getSelected = () => selected;
 export function setSelected(id) { if (id === B.FLOWER2) id = B.FLOWER; if (BAR.includes(id)) { selected = id; onSelected?.(); } }
@@ -71,7 +73,7 @@ export function mount(root, params = {}) {
   const garden = params.mode === 'garden'; // jardín: mismo mundo de casa, pero se recoge en vez de construir
   // Mundo: el jardín usa el de casa; si no, el pedido, o el último en el que se estuvo (save.build.world); por defecto la ciudad.
   const worldId = garden ? 'home' : WORLDS[params.world] ? params.world : WORLDS[save.get().build?.world] ? save.get().build.world : 'city', def = WORLDS[worldId];
-  if (!garden && save.get().build?.world !== worldId) save.update(s => { s.build.world = worldId; });
+  if (!garden && worldId !== 'mine' && save.get().build?.world !== worldId) save.update(s => { s.build.world = worldId; });
   const HORIZON = def.sky.horizon, ZENITH = def.sky.zenith, R = def.radius;
   const ownedHome = () => { const o = save.get().life?.owned; return Array.isArray(o) ? o.filter(x => HOGAR_SHOP[x]).map(x => HOGAR_SHOP[x].base) : []; }; // muebles y cristales de color comprados en la tienda 🛋️
   BAR = [...BASE_BAR, ...(save.get().unlocked || []).filter(id => VOICE[id] && !BASE_BAR.includes(id)), ...HOGAR_FREE, ...ownedHome()];
@@ -101,7 +103,7 @@ export function mount(root, params = {}) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HORIZON);
-  scene.fog = new THREE.Fog(HORIZON, 20, R * CS - 4); // la niebla esconde el borde de lo cargado
+  scene.fog = new THREE.Fog(HORIZON, def.dark ? FOG_NEAR : 20, def.dark ? FOG_FAR : R * CS - 4); // la niebla esconde el borde de lo cargado
   const camera = new THREE.PerspectiveCamera(70, 1, .1, 400);
   camera.rotation.order = 'YXZ';
   const atlas = createAtlas();
@@ -119,7 +121,7 @@ export function mount(root, params = {}) {
   const puffs = [];
   for (let i = 0; i < 9; i++) { const cx = (i * 97) % 240, cz = (i * 61) % 240; for (let k = 0; k < 3; k++) puffs.push({ i, cx, cz, dx: (k - 1) * 5, dz: (k % 2) * 3, sx: 7 + k * 2, sz: 5 + (k % 2) * 3, y: 52 + (i % 3) * 3 }); }
   const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
-  const clouds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), cloudMat, puffs.length); clouds.frustumCulled = false; scene.add(clouds);
+  const clouds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), cloudMat, puffs.length); clouds.frustumCulled = false; clouds.visible = !def.dark; scene.add(clouds);
   const dummy = new THREE.Object3D();
 
   function resize() {
@@ -147,7 +149,9 @@ export function mount(root, params = {}) {
       if (!player.hit(pos.x, pos.y, pos.z)) { player.x = pos.x; player.y = pos.y; player.z = pos.z; player.yaw = pos.yaw; player.pitch = Math.max(-1.35, Math.min(1.35, pos.pitch)); }
     }
     const controls = new Controls(host, easy);
-    const avatar = createAvatar(save.get().avatar); scene.add(avatar.root); avatar.snap(player.yaw);
+    const avatar = createAvatar(save.get().avatar); scene.add(avatar.root);
+    if (city0 && params.at === 'mine') { const b = MINE_DOOR.back; world.ensureAround(b.x, b.z, 1); Object.assign(player, { x: b.x, y: MINE_DOOR.y + .01, z: b.z, vy: 0, yaw: b.yaw, pitch: -.12, stepOff: 0 }); } // vuelta de la mina: delante de la boca, mirándola
+    avatar.snap(player.yaw);
     // Vistas: 'third' (detrás del personaje), 'far' (mucho más lejos y alta) y 'first'. view3 vale para las dos de fuera.
     let viewMode = ['third', 'far', 'first'].includes(save.get().settings.view) ? save.get().settings.view : 'third', view3 = viewMode !== 'first', camF = 1, camDist = CAM_DIST;
     const setView = v => { const was = view3; viewMode = ['third', 'far', 'first'].includes(v) ? v : 'third'; view3 = viewMode !== 'first'; save.update(s => { s.settings.view = viewMode; }); if (viewMode === 'far') player.pitch = Math.min(player.pitch, -.6); // desde lejos se mira algo desde arriba, como una vista de pájaro
@@ -232,7 +236,7 @@ export function mount(root, params = {}) {
       let leaving = false;
       const leave = w => { if (leaving) return; leaving = true; sfx('tap'); go('build', { world: w }); };
       press(wb('🏠', 'Ir a mi parcela', 112), toPlot);
-      press(wb(city ? '🌲' : '🏙️', city ? 'Mundo libre' : 'Volver a la ciudad', 208), () => leave(city ? 'home' : 'city'));
+      if (worldId !== 'mine') press(wb(city ? '🌲' : '🏙️', city ? 'Mundo libre' : 'Volver a la ciudad', 208), () => leave(city ? 'home' : 'city')); // en la mina se vuelve en la vagoneta (o con 🏠)
     }
     // Botones de vehículo (🏍️ / 🚙): sale el del más cercano (a menos de 3 bloques) o el que llevas. También vale tocar el vehículo.
     let paxBtn = null, paxBadge = null;
@@ -351,7 +355,7 @@ export function mount(root, params = {}) {
     const stars = life ? createStars({ scene, world, camera, player, host, life, save, sfx, parts, getRide: () => (riding ? cur?.id : null),
       onTake: (n, sid) => { if (n % 2 === 0) prizes?.give('stars', 'star:' + sid); if (!guide?.first('star', 'primera-estrella', ['⭐', '🔍', '20️⃣']) && n < 20 && Math.random() < .2) guide?.tell('estrella', ['⭐', '😄']); album?.check(); } }) : null;
     // Guía amiga (V-6): tarjeta con la cara de Menta y dibujos; consejos al empezar y "primeras veces". Secretos (V-6 parte 2) y álbum 📒.
-    guide = life ? createGuide({ host, save, say, sfx, busy: () => curtain }) : null;
+    guide = life || worldId === 'mine' ? createGuide({ host, save, say, sfx, busy: () => curtain }) : null;
     secrets = life ? createSecrets({ scene, world, camera, player, host, life, save, sfx, parts, getRide: () => (riding ? cur?.id : null), guide, albumBtn: () => album?.btn, prize: (k, key) => prizes?.give(k, key) }) : null;
     explore = life ? createExplore({ scene, world, camera, player, host, life, save, sfx, parts, getRide: () => (riding ? cur?.id : null), guide, prize: (k, key) => prizes?.give(k, key), tp: (x, z) => window.__wvDebug?.teleport(x, z) }) : null; // V-8: lugares por descubrir (túnel, huellas, cascada, cueva, isla)
     if (explore) explore.onChange = () => album?.check();
@@ -360,9 +364,11 @@ export function mount(root, params = {}) {
     if (ranks) ranks.onChange = () => { if (album?.isOpen) album.paint(); };
     shop = life ? createShop({ host, save, life, avatar, avUI, companion, sfx, guide, atlas, makeIcon: blockIcon, onBuy: it => { if (!it.base) return; hotbarRef?.add(it.base); keepTool = true; setSelected(it.base); keepTool = false; } }) : null;
     if (secrets) secrets.onChange = () => album?.check();
-    if (guide) guide.setProgress(() => { const c = secrets.counts, sn = save.get().life?.seen || {}; return { stars: stars.count >= stars.total, ducks: c.ducks >= secrets.total.ducks, stickers: c.stickers >= secrets.total.stickers, eggs: c.eggs >= secrets.total.eggs, treasures: c.treasures >= secrets.total.treasures, album: !!sn.album }; });
+    if (guide && life) guide.setProgress(() => { const c = secrets.counts, sn = save.get().life?.seen || {}; return { stars: stars.count >= stars.total, ducks: c.ducks >= secrets.total.ducks, stickers: c.stickers >= secrets.total.stickers, eggs: c.eggs >= secrets.total.eggs, treasures: c.treasures >= secrets.total.treasures, album: !!sn.album }; });
     let coins0 = life ? life.coins : 0; // primeras monedas de la vida de la partida: la guía lo celebra una vez (si ya había monedas, no)
     if (guide && coins0 > 0) guide.mark('coins');
+    let mine = null, mineDoor = null, darkFar = FOG_FAR; // mina (Mundo subterráneo): el viaje y la estación; mineDoor: la vagoneta de la entrada (ciudad)
+    const fogEnd = () => (def.dark ? darkFar : view.r * CS - 4); // hasta dónde llega la niebla (en la mina es corta y la manda el casco)
     // Misiones de construir (V-2): vecino en la puerta de la parcela, fantasmas, troncos del bosque y regalo (bloque nuevo para la barra).
     let hotbarRef = null;
     if (life) prizes = createPrizes({ host, atlas, save, sfx, guide, voice: VOICE, base: BASE_BAR, hotbar: { add: id => hotbarRef?.add(id), slot: id => hotbarRef?.slot?.(id) }, select: id => { keepTool = true; setSelected(id); keepTool = false; } }); // premios: bloque nuevo por cada estrella/patito/pegatina/huevo/tesoro
@@ -375,7 +381,7 @@ export function mount(root, params = {}) {
     // la ruta sale en el mapa y en la calle (flechas amarillas en el suelo + flecha en el borde con el icono). Una sola guía a la vez.
     const places = city ? [{ id: 'home', icon: '🏠', x: def.plot.x, z: def.plot.z }, ...Object.entries(PLACES).map(([id, p]) => ({ id, icon: p.icon, x: p.x, z: p.z })),
       { id: 'pier', icon: '🏞️', x: BOAT.x, z: BOAT.z, tx: 196, tz: -32 }, { id: 'cabin', icon: '🛖', x: (CABIN.x0 + CABIN.x1 + 1) / 2, z: (CABIN.z0 + CABIN.z1 + 1) / 2, tx: CABIN.x1 + 3, tz: (CABIN.z0 + CABIN.z1 + 1) / 2 },
-      { id: 'farm', icon: '🚜', x: FARM.x, z: FARM.z, tx: FARM.gate.x, tz: FARM.gate.z - 3 }, { id: 'fair', icon: '🎡', x: FAIR.x, z: FAIR.z, tx: FAIR.gate.x, tz: FAIR.gate.z + 3 }, { id: 'globos', icon: '🎈', x: 190, z: -58, tx: 196, tz: -32 }, { id: 'estrellas', icon: '⭐', x: 76, z: 76, tx: 76, tz: 76 }, { id: 'kart', icon: '🏎️', x: OFI.kart.x, z: OFI.kart.z }, { id: 'bicipark', icon: '🚲', x: OFI.bici.x, z: OFI.bici.z, tx: BIKEPARK.gate.x, tz: BIKEPARK.gate.z }, { id: 'pizza', icon: '🍕', x: OFI.pizza.x, z: OFI.pizza.z }, { id: 'socorrista', icon: '🛟', x: OFI.socorrista.x, z: OFI.socorrista.z }, { id: 'jardinero', icon: '🌻', x: OFI.jardinero.x, z: OFI.jardinero.z }, { id: 'bus', icon: '🚌', x: OFI.bus.x, z: OFI.bus.z }, { id: 'tren', icon: '🚂', x: OFI.tren.x, z: OFI.tren.z }, { id: 'pesca', icon: '🎣', x: OFI.pesca.x, z: OFI.pesca.z }, { id: 'pesca2', icon: '🎣', x: OFI.pesca2.x, z: OFI.pesca2.z }, { id: 'logs', icon: '🪵', x: LOGPILE.x, z: LOGPILE.z }, { id: 'mirador', icon: '⛰️', x: MIRADOR.x, z: MIRADOR.z }, { id: 'bridge', icon: '🌉', x: BRIDGE.x, z: BRIDGE.z, tx: BRIDGE.x, tz: BRIDGE.z + 7 }] : [];
+      { id: 'farm', icon: '🚜', x: FARM.x, z: FARM.z, tx: FARM.gate.x, tz: FARM.gate.z - 3 }, { id: 'fair', icon: '🎡', x: FAIR.x, z: FAIR.z, tx: FAIR.gate.x, tz: FAIR.gate.z + 3 }, { id: 'globos', icon: '🎈', x: 190, z: -58, tx: 196, tz: -32 }, { id: 'estrellas', icon: '⭐', x: 76, z: 76, tx: 76, tz: 76 }, { id: 'kart', icon: '🏎️', x: OFI.kart.x, z: OFI.kart.z }, { id: 'bicipark', icon: '🚲', x: OFI.bici.x, z: OFI.bici.z, tx: BIKEPARK.gate.x, tz: BIKEPARK.gate.z }, { id: 'pizza', icon: '🍕', x: OFI.pizza.x, z: OFI.pizza.z }, { id: 'socorrista', icon: '🛟', x: OFI.socorrista.x, z: OFI.socorrista.z }, { id: 'jardinero', icon: '🌻', x: OFI.jardinero.x, z: OFI.jardinero.z }, { id: 'bus', icon: '🚌', x: OFI.bus.x, z: OFI.bus.z }, { id: 'tren', icon: '🚂', x: OFI.tren.x, z: OFI.tren.z }, { id: 'pesca', icon: '🎣', x: OFI.pesca.x, z: OFI.pesca.z }, { id: 'pesca2', icon: '🎣', x: OFI.pesca2.x, z: OFI.pesca2.z }, { id: 'logs', icon: '🪵', x: LOGPILE.x, z: LOGPILE.z }, { id: 'mirador', icon: '⛰️', x: MIRADOR.x, z: MIRADOR.z }, { id: 'bridge', icon: '🌉', x: BRIDGE.x, z: BRIDGE.z, tx: BRIDGE.x, tz: BRIDGE.z + 7 }, { id: 'mine', icon: '⛏️', x: MINE_DOOR.cx, z: MINE_DOOR.cart.z - 3, tx: MINE_DOOR.cx, tz: MINE_DOOR.back.z }] : [];
     let mapUI = null;
     const route = city ? createRouteView({ scene, world, camera, host, player, getGrid: () => mapUI.grid(), getRide: () => (riding ? cur?.id : null),
       onArrive: (d, p) => { sfx('ok'); sfx('coin'); const y = (p.y ?? player.y) + 1.5; for (const c of [0xffd23f, 0xff7fb5, 0x4cc65a, 0x3d8bff]) parts.burst(p.x + (Math.random() - .5) * 2, y, p.z + (Math.random() - .5) * 2, c); } }) : null;
@@ -397,6 +403,11 @@ export function mount(root, params = {}) {
     const setTool = t => { tool = t === 'pick' ? 'pick' : 'put'; if (tool === 'pick') { sfx('tap'); hotbar.selectTool(); } else hotbar.select(selected); };
     const hotbar = garden ? { select() {}, selectTool() {}, glowTool() {}, dispose() {} } : createHotbar(host, atlas, BAR, id => { setSelected(id); sfx('tap'); say(VOICE[id] ?? HOGAR_NAME[id], { key: 'hot', gap: 900, soft: true }); }, () => setTool('pick'));
     hotbarRef = hotbar;
+    if (worldId === 'mine') { // el viaje en vagoneta, la estación y el minero (blocks/mine.js); ui = lo que mine.js necesita de esta escena
+      const hud = () => [...host.querySelectorAll('.wv-bar,.wv-undo'), ...worldBtns, controls.jb];
+      mine = createMine({ scene, world, camera, player, host, avatar, save, sfx, parts, atlas, hotbar, guide, zoom: HUD_ZOOM,
+        ui: { ride: on => { for (const e of hud()) e.style.visibility = on ? 'hidden' : ''; }, fog: far => { darkFar = far; scene.fog.far = far; }, after: () => { avatar.snap(player.yaw); camF = 0; } } });
+    } else if (city0) mineDoor = createMineDoor({ scene, camera, player, host, save, sfx });
     const undoUI = garden ? { refresh() {}, nope() {}, dispose() {} } : createUndo(host, () => history(false), () => history(true));
     const refreshUndo = () => undoUI.refresh(edits.undos.length > 0, edits.redos.length > 0);
     function history(redo) {
@@ -412,15 +423,15 @@ export function mount(root, params = {}) {
 
     // h / ok: el bloque apuntado (por defecto, el de la mira; con el dedo, el del toque).
     function doRemove(h = hit, ok = has) {
-      if (garden || riding) return false;
+      if (garden || riding || mine?.riding) return false;
       if (!ok || !edits.canRemove(h.x, h.y, h.z)) return false;
       edits.begin(); const id = edits.remove(h.x, h.y, h.z); edits.commit(); refreshUndo();
       parts.burst(h.x, h.y, h.z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing(); life?.noteEdit();
       keepTool = true; setSelected(baseOf(id)); keepTool = false; // lo quitado es lo próximo que se pone (si está en la barra), pero no cambia de herramienta
-      jobs.onRemove(); finds?.onRemove(id); builds?.onPlace(); secrets?.onRemove(h.x, h.y, h.z); explore?.onRemove(h.x, h.y, h.z); return true;
+      jobs.onRemove(); finds?.onRemove(id); builds?.onPlace(); mine?.onRemove(h.x, h.y, h.z, id); secrets?.onRemove(h.x, h.y, h.z); explore?.onRemove(h.x, h.y, h.z); return true;
     }
     function doPlace(h = hit, ok = has, finger = false) {
-      if (garden || riding) return false;
+      if (garden || riding || mine?.riding) return false;
       if (ok && doorInfo(world.get(h.x, h.y, h.z))) return toggleDoorAt(h.x, h.y, h.z); // tocar una puerta la abre o la cierra (no se pone nada)
       const c = edits.placeCell(h, ok, player, selected);
       if (!c) return false;
@@ -450,7 +461,7 @@ export function mount(root, params = {}) {
     // Construir con el dedo: un toque corto en el mundo actúa sobre el bloque tocado (poner o picar, según la herramienta de la barra).
     const fhit = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }, fv = new THREE.Vector3(); let flashT = 0, flashX = 0, flashY = 0, flashZ = 0;
     function tapAt(cx, cy) {
-      if (garden || riding || curtain || fading) return false;
+      if (garden || riding || mine?.riding || curtain || fading) return false;
       const r = host.getBoundingClientRect(), lx = cx - r.left, ly = cy - r.top;
       if (lx < 0 || ly < 0 || lx > r.width || ly > r.height || (lx < r.width * .35 && ly > r.height * .45)) return false; // el joystick vive abajo a la izquierda
       const reach = viewMode === 'far' ? 12 : FINGER_REACH, tp = view3;
@@ -499,11 +510,11 @@ export function mount(root, params = {}) {
     controls.on(document, 'visibilitychange', onVis); controls.on(window, 'pagehide', onHide);
 
     const ensureAt = (x, z) => world.ensure(Math.floor(x) >> 4, Math.floor(z) >> 4);
-    window.__wvDebug = { worldId, farm: farm && { ...farm.debug, point: { x: FARM.gate.x, z: FARM.gate.z + 8 }, go() { window.__wvDebug.teleport(FARM.gate.x, FARM.gate.z + 8, Math.PI); } }, fair: fair && fair.debug, oficios: oficios && oficios.debug, explore: explore && explore.debug, shop: shop && { open: () => shop.open(), close: () => shop.close(), buy: id => shop.buy(id), equip: id => shop.equip(id), tap: id => shop.tap(id), giveCoins: n => life.give(n, 0), get coins() { return life.coins; }, get owned() { return shop.owned(); }, get worn() { return shop.worn(); }, get isOpen() { return shop.isOpen; }, set tab(k) { shop.tab = k; }, btn: shop.btn }, ranks: ranks && { get points() { return ranks.points; }, get rank() { return ranks.rank; }, award: id => ranks.award(id), check: () => ranks.check(), get earned() { return ranks.earned; }, get counts() { return ranks.counts; }, get queued() { return ranks.queued; } }, companion, digger: diggerApi, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, map: mapUI, mapBtn, route: route && { get dest() { return route.dest; }, get points() { return route.points; }, get samples() { return route.samples; }, info: route.info, set: (x, z, icon = '📍') => route.set({ id: 'pin', icon, x, z }), clear: () => route.clear() }, vehicleObjs: vehicles, player, toPlot, moto, jeep, kart, bike, mountKart: () => mountV(kartO), mountBike: () => mountV(bikeO), kartBtn: kartO?.btn, bikeBtn: bikeO?.btn, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get viewMode() { return viewMode; }, get tool() { return tool; }, setTool, tapAt, get flashing() { return flashT > 0; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, secrets, guide, album, prizes, BAR, setSelected, doPlace, doRemove, history,
+    window.__wvDebug = { worldId, mine: mine ? mine.debug : mineDoor && mineDoor.debug, farm: farm && { ...farm.debug, point: { x: FARM.gate.x, z: FARM.gate.z + 8 }, go() { window.__wvDebug.teleport(FARM.gate.x, FARM.gate.z + 8, Math.PI); } }, fair: fair && fair.debug, oficios: oficios && oficios.debug, explore: explore && explore.debug, shop: shop && { open: () => shop.open(), close: () => shop.close(), buy: id => shop.buy(id), equip: id => shop.equip(id), tap: id => shop.tap(id), giveCoins: n => life.give(n, 0), get coins() { return life.coins; }, get owned() { return shop.owned(); }, get worn() { return shop.worn(); }, get isOpen() { return shop.isOpen; }, set tab(k) { shop.tab = k; }, btn: shop.btn }, ranks: ranks && { get points() { return ranks.points; }, get rank() { return ranks.rank; }, award: id => ranks.award(id), check: () => ranks.check(), get earned() { return ranks.earned; }, get counts() { return ranks.counts; }, get queued() { return ranks.queued; } }, companion, digger: diggerApi, openMap: () => mapUI?.open(), closeMap: () => mapUI?.close(), get mapOpen() { return !!mapUI?.isOpen; }, mapStats: mapUI?.stats, map: mapUI, mapBtn, route: route && { get dest() { return route.dest; }, get points() { return route.points; }, get samples() { return route.samples; }, info: route.info, set: (x, z, icon = '📍') => route.set({ id: 'pin', icon, x, z }), clear: () => route.clear() }, vehicleObjs: vehicles, player, toPlot, moto, jeep, kart, bike, mountKart: () => mountV(kartO), mountBike: () => mountV(bikeO), kartBtn: kartO?.btn, bikeBtn: bikeO?.btn, heli, pax, mountMoto, dismountMoto, mountJeep, mountHeli: () => mountV(heliO), boat, mountBoat: () => mountV(boatO), boatBtn: boatO?.btn, heliBtn: heliO?.btn, upBtn, downBtn, heliIn, get cur() { return cur?.id; }, get passenger() { return jeepO?.passenger; }, motoBtn: motoO?.btn, jeepBtn: jeepO?.btn, paxBtn, get riding() { return riding; }, player, avatar, setView, get view3() { return view3; }, get viewMode() { return viewMode; }, get tool() { return tool; }, setTool, tapAt, get flashing() { return flashT > 0; }, get cam() { return camera; }, get camDist() { return camDist; }, avUI, world, view, controls, edits, hit, store, get target() { return has ? hit : null; }, get selected() { return selected; }, collect: garden ? col : null, jobs, bots, life, events, stars, builds, secrets, guide, album, prizes, BAR, setSelected, doPlace, doRemove, history,
       placeAt(x, y, z, id, rot) { ensureAt(x, z); edits.begin(); if (rot == null) edits.setCell(x, y, z, id); else edits.put(x, y, z, id, rot, true); edits.commit(); jobs.onPlace([x, y, z], id); }, // rot 0..3: pieza de la casa con su giro (frente: 0 sur, 1 este, 2 norte, 3 oeste)
       toggleDoor(x, y, z) { ensureAt(x, z); return edits.toggleDoor(x, y, z, player); }, checkHouse, hotbar: () => hotbarRef, bar: () => BAR.slice(),
-      removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); secrets?.onRemove(x, y, z); explore?.onRemove(x, y, z); },
-      setRadius(r, keep) { view.setRadius(r); scene.fog.far = r * CS - 4; if (keep) slow.off = true; },
+      removeAt(x, y, z) { ensureAt(x, z); edits.begin(); const id = edits.remove(x, y, z); edits.commit(); jobs.onRemove(); finds?.onRemove(id); mine?.onRemove(x, y, z, id); secrets?.onRemove(x, y, z); explore?.onRemove(x, y, z); },
+      setRadius(r, keep) { view.setRadius(r); scene.fog.far = fogEnd(); if (keep) slow.off = true; },
       teleport(x, z, yaw) { world.ensureAround(x, z, 1); const y = surface(world, Math.floor(x), Math.floor(z)); player.x = Math.floor(x) + .5; player.z = Math.floor(z) + .5; player.y = (y < 0 ? world.sea : y + 1) + .01; player.vy = 0; if (yaw != null) player.yaw = yaw; persist(true); } };
     const stats = window.__wvStats = { fps: 0, drawCalls: 0, triangles: 0, chunks: 0, meshes: 0, geometries: 0, worstFrameMs: 0, longFrames: 0, streamMs: 0 };
 
@@ -518,7 +529,7 @@ export function mount(root, params = {}) {
       if (curtain || raw > 500 || document.hidden || slow.off) slow.t = slow.n = 0; // tras segundo plano no cuenta
       else {
         slow.t += raw / 1000; slow.n++;
-        if (slow.t >= 4) { if (slow.n / slow.t < 24 && view.r > 3) { view.setRadius(view.r - 1); scene.fog.far = view.r * CS - 4; } slow.t = slow.n = 0; }
+        if (slow.t >= 4) { if (slow.n / slow.t < 24 && view.r > 3) { view.setRadius(view.r - 1); scene.fog.far = fogEnd(); } slow.t = slow.n = 0; }
       }
       controls.consumeLook(lk);
       const sens = easy ? .005 : .0065; // más ágil para quien ya juega
@@ -535,6 +546,7 @@ export function mount(root, params = {}) {
       camLen += (((riding ? (cur === heliO ? CAM_HELI : cur === boatO ? CAM_BOAT : cur === jeepO ? CAM_JEEP : cur === diggerO ? CAM_DIGGER : cur === busO ? CAM_BUS : cur === trenO ? CAM_TREN : cur === kartO ? CAM_KART : cur === bikeO ? CAM_BIKE : CAM_MOTO) : CAM_DIST) * (viewMode === 'far' ? (riding ? FAR_VEH : CAM_FAR / CAM_DIST) : 1)) - camLen) * Math.min(1, dt * 3);
       const jump = controls.read(mv);
       if (fading || curtain) { mv.x = mv.y = 0; }
+      mine?.update(dt, time, curtain); const mr = !!mine?.riding; // la mina manda al jugador, la cámara y el muñeco durante el viaje
       world.ensureAround(player.x, player.z, 1); // el suelo alrededor siempre existe (aunque aún no se vea)
       const ox = player.x, oz = player.z;
       if (cur && riding && !curtain && !fading) { // conduce: el vehículo manda y el jugador va pegado a él
@@ -546,7 +558,7 @@ export function mount(root, params = {}) {
         if (v.ev) sfx(v.ev === 1 ? 'try' : v.ev === 3 ? 'place' : 'tap');
         Object.assign(player, { x: v.x, y: v.y, z: v.z, vy: 0, onGround: true, stepOff: v.stepOff, waterT: 0 });
         if (v.y < -6) { riding = false; cur = null; for (const o of vehicles) { if (guest(o)) continue; const g = vSpot[o.id]; world.ensureAround(g.x, g.z, 1); o.v.place(g.x, g.y, g.z, g.yaw); } const s = world.spawn; Object.assign(player, { x: s.x, y: s.y + .01, z: s.z, vy: 0, stepOff: 0 }); applyRide(); }
-      } else if (!curtain && !riding) player.update(dt, mv, jump && !fading, controls.turn * 1.8, controls.running);
+      } else if (!curtain && !riding && !mr) player.update(dt, mv, jump && !fading, controls.turn * 1.8, controls.running);
       if (!(cur && riding && !curtain && !fading) && !curtain) for (const o of vehicles) if (o !== cur && !o.hidden && Math.hypot(player.x - o.v.x, player.z - o.v.z) < 40) { o.v.active = false; o.v.lift = 0; o.v.update(dt, { x: 0, y: 0 }, 0); } // aparcados: solo se asientan (el helicóptero en el aire baja solo)
       if (player.lost && !fading && !riding) { // se cae al agua: vuelve suavemente al último sitio seco cercano
         fading = true; fade.style.opacity = 1;
@@ -555,7 +567,7 @@ export function mount(root, params = {}) {
       // Cámara y rayo de apuntado. dir = hacia donde mira (el punto de mira está en el centro de la pantalla).
       const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch), dx = -sy * cp, dz = -cy * cp;
       const px = player.x, py = player.eyeY + .03 + (riding && cur === trenO && tp ? 3.4 : 0), pz = player.z; // en el tren la cámara va más alta: si no, los techos de los vagones tapan la vista
-      if (tp) {
+      if (mr) { /* la cámara del viaje la coloca mine.js */ } else if (tp) {
         const vx = -dx * camLen + cy * SHOULDER, vy = -sp * camLen, vz = -dz * camLen - sy * SHOULDER, L = Math.hypot(vx, vy, vz), n = Math.ceil(L / .12);
         let f = 1; // la cámara nunca entra en bloques: se acerca hasta justo antes del primero que toque
         for (let i = 1; i <= n && f === 1; i++) {
@@ -566,20 +578,20 @@ export function mount(root, params = {}) {
         camF = f < camF ? f : camF + (f - camF) * Math.min(1, dt * 3);
         camera.position.set(px + vx * camF, py + vy * camF, pz + vz * camF); camDist = camF * L;
       } else camera.position.set(player.x, player.eyeY, player.z);
-      camera.rotation.set(player.pitch, player.yaw, 0);
+      if (!mr) camera.rotation.set(player.pitch, player.yaw, 0);
       dome.position.copy(camera.position);
       { // buceando: todo se ve azul y cerca (la niebla se tiñe mientras la cámara está dentro del agua)
-        const uw = !riding && world.get(Math.floor(camera.position.x), Math.floor(camera.position.y), Math.floor(camera.position.z)) === B.WATER;
-        if (uw !== underW) { underW = uw; if (uw) { scene.fog.color.setHex(0x2a7fc4); scene.fog.near = 1; scene.fog.far = 22; } else { scene.fog.color.setHex(HORIZON); scene.fog.near = 20; scene.fog.far = view.r * CS - 4; } }
+        const uw = !riding && !def.dark && world.get(Math.floor(camera.position.x), Math.floor(camera.position.y), Math.floor(camera.position.z)) === B.WATER;
+        if (uw !== underW) { underW = uw; if (uw) { scene.fog.color.setHex(0x2a7fc4); scene.fog.near = 1; scene.fog.far = 22; } else { scene.fog.color.setHex(HORIZON); scene.fog.near = def.dark ? FOG_NEAR : 20; scene.fog.far = fogEnd(); } }
       }
-      for (let i = 0; i < puffs.length; i++) {
+      if (!def.dark) for (let i = 0; i < puffs.length; i++) {
         const p = puffs[i], wrap = v => ((v % 240) + 240) % 240 - 120;
         const x = camera.position.x + wrap(p.cx + time * (1.2 + p.i * .15) - camera.position.x) + p.dx, z = camera.position.z + wrap(p.cz - camera.position.z) + p.dz;
         dummy.position.set(x, p.y, z); dummy.scale.set(p.sx, 1.6, p.sz); dummy.updateMatrix(); clouds.setMatrixAt(i, dummy.matrix);
       }
-      clouds.instanceMatrix.needsUpdate = true;
+      if (!def.dark) clouds.instanceMatrix.needsUpdate = true;
       // El personaje: se ve desde fuera, se desvanece si la cámara se le acerca mucho y no se ve en primera persona.
-      if (tp) {
+      if (mr) { /* el muñeco sentado lo pone mine.js */ } else if (tp) {
         let gy = player.y - 8; for (let k = 0; k < 9; k++) if (world.solidAt(Math.floor(px), Math.floor(player.y - .01) - k, Math.floor(pz))) { gy = Math.floor(player.y - .01) - k + 1; break; }
         const wx = mv.x * cy - mv.y * sy, wz = -mv.x * sy - mv.y * cy;
         avatar.update(dt, riding ? { ...cur.v.seat(seatP, cur === jeepO ? -1 : 0), speed: 0, mx: 0, mz: 0, camYaw: player.yaw, onGround: true, vy: 0, wet: false, groundY: cur.v.y, sit: true, face: cur.v.yaw + (cur.v.slip || 0) + (cur.v.spinV || 0) } : { x: px, y: player.y + player.stepOff, z: pz, speed: dt > 0 && !curtain ? Math.hypot(px - ox, pz - oz) / dt : 0, mx: wx, mz: wz, camYaw: player.yaw, onGround: player.onGround, vy: player.vy, wet: player.waterT > 0, groundY: gy });
@@ -587,9 +599,9 @@ export function mount(root, params = {}) {
       } else avatar.setOpacity(0);
       companion?.update(dt, { x: player.x, y: player.y, z: player.z, yaw: player.yaw, riding, hide: curtain });
       // Apuntado (sin crear objetos): rayo desde la cámara hacia donde mira; desde fuera solo vale lo que está al alcance del personaje.
-      has = !fading && !curtain && !riding && !fair?.active && !oficios?.active && raycast(world, camera.position.x, camera.position.y, camera.position.z, dx, sp, dz, tp ? camDist + REACH + .5 : REACH, hit);
+      has = !fading && !curtain && !riding && !mr && !fair?.active && !oficios?.active && raycast(world, camera.position.x, camera.position.y, camera.position.z, dx, sp, dz, tp ? camDist + REACH + .5 : REACH, hit);
       if (has && tp && Math.hypot(hit.x + .5 - px, hit.y + .5 - py, hit.z + .5 - pz) > REACH + 1.4) has = false;
-      const crossOn = !view3 && !riding; if (cross.style.display !== (crossOn ? '' : 'none')) cross.style.display = crossOn ? '' : 'none'; // mira solo en primera persona
+      const crossOn = !view3 && !riding && !mr; if (cross.style.display !== (crossOn ? '' : 'none')) cross.style.display = crossOn ? '' : 'none'; // mira solo en primera persona
       const tgt = has && !garden && !view3; // contorno del bloque apuntado: solo con la mira
       if (flashT > 0) { flashT -= dt; outline.visible = !garden; face.visible = false; outline.position.set(flashX + .5, flashY + .5, flashZ + .5); }
       else outline.visible = tgt;
@@ -603,7 +615,7 @@ export function mount(root, params = {}) {
         const q = def.plot;
         if (curtain || fair?.active || oficios?.active || Math.hypot(q.x - player.x, q.z - player.z) < 12) plotEdge.hide(); // en un oficio o la feria, solo las flechas del juego else { v3.set(q.x, GY_PLOT, q.z).project(camera); plotEdge.update(v3.x, v3.y, v3.z > 1); }
       }
-      route?.update(dt, time, curtain);
+      route?.update(dt, time, curtain); mineDoor?.update(dt, curtain || fading || riding || fair?.active || oficios?.active);
       for (const o of vehicles) { const v = o.v, show = !o.hidden && (cur === o || (!cur && !curtain && Math.hypot(player.x - v.x, player.z - v.z) < (o === jeepO || o === heliO || o === boatO || guest(o) ? 4.3 : 3) && Math.abs(player.y - v.y) < 2.5)); if (show !== o.shown) { o.shown = show; o.btn.style.display = show ? 'flex' : 'none'; } }
       if (boatO) boatO.btn.style.opacity = cur === boatO && !boat.canExit ? .5 : 1; // la barca solo deja bajar junto a tierra
       if (heliO) { // el botón de bajar del helicóptero se apaga mientras vuela (solo se baja posado); zumbido suave del rotor, más bajo cuanto más lejos
@@ -614,7 +626,7 @@ export function mount(root, params = {}) {
         const near = jeepO.passenger && Math.hypot(player.x - jeep.x, player.z - jeep.z) < 60; pax.root.visible = near;
         if (near) pax.update(dt, { ...jeep.seat(seatQ, 1), speed: 0, mx: 0, mz: 0, camYaw: jeep.yaw, onGround: true, vy: 0, wet: false, groundY: jeep.y, sit: true, face: jeep.yaw });
       }
-      parts.update(dt); col.update(dt, time); jobs.update(dt, time); bots?.update(dt, time); life?.update(dt, time, curtain || fading || fair?.active || oficios?.active); builds?.update(dt, time, curtain || fading || fair?.active || oficios?.active); farm?.update(dt, time); events?.update(dt, time, curtain || fading || fair?.active || oficios?.active); fair?.update(dt, time, curtain || fading || oficios?.active); oficios?.update(dt, time, curtain || fading || fair?.active); stars?.update(dt); if (!curtain) { secrets?.update(dt); explore?.update(dt); if (guide && life.coins > coins0) { coins0 = life.coins; guide.first('coins', 'primeras-monedas', ['🪙', '🤝']); } }
+      parts.update(dt); col.update(dt, time); jobs.update(dt, time); bots?.update(dt, time); life?.update(dt, time, curtain || fading || fair?.active || oficios?.active); builds?.update(dt, time, curtain || fading || fair?.active || oficios?.active); farm?.update(dt, time); events?.update(dt, time, curtain || fading || fair?.active || oficios?.active); fair?.update(dt, time, curtain || fading || oficios?.active); oficios?.update(dt, time, curtain || fading || fair?.active); stars?.update(dt); if (!curtain) { secrets?.update(dt); explore?.update(dt); if (guide && life && life.coins > coins0) { coins0 = life.coins; guide.first('coins', 'primeras-monedas', ['🪙', '🤝']); } }
       posT += dt; if (posT > 1.5) { posT = 0; if (!curtain) persist(false); }
       view.update(player.x, player.z, curtain ? 40 : 4); // tras la cortina, carga deprisa; luego, poco a poco
       if (curtain && view.readyNear(1)) { curtain = false; fade.style.opacity = 0; last = performance.now(); }
@@ -626,11 +638,11 @@ export function mount(root, params = {}) {
       }
     }
     raf = requestAnimationFrame(frame);
-    if (guide) guide.intro(); else say(garden ? '¡A recoger!' : '¡A explorar!', { icons: garden ? ['🧺', '✨'] : ['🧭', '✨'], duration: 1800, line: ['menta', garden ? 'recoger' : 'explorar'] }); // ciudad: la guía da un consejo (jardín y mundo libre, como antes)
+    if (worldId === 'mine') { /* el viaje en vagoneta ya es la bienvenida */ } else if (guide && life) guide.intro(); else say(garden ? '¡A recoger!' : '¡A explorar!', { icons: garden ? ['🧺', '✨'] : ['🧭', '✨'], duration: 1800, line: ['menta', garden ? 'recoger' : 'explorar'] }); // ciudad: la guía da un consejo (jardín y mundo libre, como antes)
 
     return () => {
       dead = true; rotorHum(-1); cancelAnimationFrame(raf); clearTimeout(timer); persist(true); save.saveNow(); store.flush(); onSelected = null;
-      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); route?.dispose(); builds?.dispose(); fair?.dispose(); oficios?.dispose(); events?.dispose(); farm?.dispose(); stars?.dispose(); prizes?.dispose(); secrets?.dispose(); explore?.dispose(); album?.dispose(); shop?.dispose(); ranks?.dispose(); companion?.dispose(); guide?.dispose(); life?.dispose(); mapBtn?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
+      for (const b of liftBtns) b.remove(); for (const o of vehicles) { o.btn.remove(); scene.remove(o.v.root); o.v.dispose(); } paxBtn?.remove(); mapUI?.dispose(); route?.dispose(); builds?.dispose(); fair?.dispose(); oficios?.dispose(); events?.dispose(); farm?.dispose(); stars?.dispose(); prizes?.dispose(); secrets?.dispose(); explore?.dispose(); album?.dispose(); shop?.dispose(); ranks?.dispose(); companion?.dispose(); guide?.dispose(); mine?.dispose(); mineDoor?.dispose(); life?.dispose(); mapBtn?.remove(); if (pax) { scene.remove(pax.root); pax.dispose(); } avUI.dispose(); worldBtns.forEach(b => b.remove()); plotEdge?.remove(); scene.remove(avatar.root); avatar.dispose(); hotbar.dispose(); undoUI.dispose(); col.dispose(); jobs.dispose(); bots?.dispose(); finds?.dispose(); controls.dispose(); view.dispose(); parts.dispose(scene);
       oGeos.forEach(g => g.dispose()); oMat.dispose(); face.geometry.dispose(); faceMat.dispose(); scene.remove(outline, face);
       delete window.__wvDebug;
     };

@@ -6,6 +6,7 @@ import { COLORS as HOGAR_COLORS, doorInfo, doorId, ITEM_OF, rotFromYaw } from '.
 export const REACH = 5;
 // Colores de cada bloque para iconos y partículas.
 export const BLOCK_COLOR = { 1: 0x6cbf4a, 2: 0x8a5a36, 3: 0x8d9196, 4: 0x7a5230, 5: 0x4c9a3a, 6: 0xe8d493, 7: 0x57a9df, 8: 0xc8934f, 9: 0xb5533c, 10: 0xbfe6f2, 11: 0xe8548a, 12: 0xffe27a, 13: 0xf3c63c, 14: 0xff8fb8, 15: 0xd8312f, 16: 0xf0e6ff, 17: 0xa066ff, 18: 0xd24b3a, 19: 0x4fc3b5, 20: 0xffd75a, 53: 0x4a4f5a, 54: 0xf4f4ee, 55: 0xd2d5da, 56: 0x241a36, 57: 0x3ef2ff, 58: 0xff7a1a, 59: 0x9aa3ae, 60: 0x8a9199, ...HOGAR_COLORS };
+BLOCK_COLOR[B.COBRE] = 0xe8863a; BLOCK_COLOR[B.ESMERALDA] = 0x1fd25a; BLOCK_COLOR[B.CARBON] = 0x2b2d33; BLOCK_COLOR[B.HIERRO] = 0xe6b894; // minerales de la mina: partículas y mapa
 
 // Primer bloque apuntable (ni aire ni agua) en el rayo. out = { x, y, z, nx, ny, nz } (n = normal de la cara tocada; 0,0,0 si el ojo está dentro).
 export function raycast(world, ox, oy, oz, dx, dy, dz, reach, out, water = false) {

@@ -71,8 +71,10 @@ export const FARM = {
 export const HOSPITAL = { x: 28, z: 90, ox: 9, oz: 57 };
 // V-10 Isla del cielo: disco de hierba flotando a y=52 al norte de la ciudad (la alcanza el portal secreto del parque). (x, z) = centro, y = cara de arriba.
 export const SKY = { x: 60, z: -16, y: 52 };
+// Mina (Mundo subterráneo, tanda 1): boca en la ladera al norte de la llanura del este. Carril de la vagoneta por x = cx, de z = rail0 a rail1; la vagoneta espera en cart.
+export const MINE_DOOR = { cx: 302.5, y: 25, rail0: 60.5, rail1: 70.5, cart: { x: 302.5, z: 67.5 }, back: { x: 302.5, z: 75.5, yaw: 0 }, x0: 286, z0: 46, x1: 318, z1: 100 };
 // Carteles (Noche A-3): [x, z, eje de la normal, icono]. Poste de troncos con un panel de bloques de 9x9 con un dibujo.
-export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 157, 'x', 'mount'], [256, 112, 'x', 'mount'], [188, -8, 'z', 'lake'], [-6, 92, 'x', 'tree'], [-6, 44, 'x', 'tree'], [-6, 140, 'x', 'tree'], [208, -33, 'z', 'mount'], [276, -3, 'x', 'lake'], [144, 64, 'z', 'fair'], [232, 158, 'z', 'farm']];
+export const SIGNS = [[206, 158, 'x', 'mount'], [256, 157, 'x', 'home'], [270, 157, 'x', 'mount'], [256, 112, 'x', 'mount'], [188, -8, 'z', 'lake'], [-6, 92, 'x', 'tree'], [-6, 44, 'x', 'tree'], [-6, 140, 'x', 'tree'], [208, -33, 'z', 'mount'], [276, -3, 'x', 'lake'], [144, 64, 'z', 'fair'], [232, 158, 'z', 'farm'], [310, 71, 'z', 'mine']];
 // Camino de tierra de la colina (puntos de una poligonal) y cumbre
 const HILL = { x: 250, z: 56, r: 56, peak: 17 };
 // Rampas [x, z, dir, escalones, ancho] (ver ramp() dentro del generador): dos en la colina (al este) y una en el prado, al este de la ciudad.
@@ -277,6 +279,7 @@ export function createCityGen(seed = 2) {
     if (x >= SKY.x - 10 && x <= SKY.x + 10 && z >= SKY.z - 10 && z <= SKY.z + 10) return true;     // bajo la isla del cielo (V-10)
     if (x >= 272 && x <= 300 && z >= -4 && z <= 20) return true;   // cascada (V-8)
     if (x >= 330 && x <= 350 && z >= 68 && z <= 82) return true;  // entrada de la cueva (V-8)
+    if (x >= MINE_DOOR.x0 && x <= MINE_DOOR.x1 && z >= MINE_DOOR.z0 && z <= MINE_DOOR.z1) return true; // entrada de la mina
     if (x >= 286 && x <= 324 && z >= 214 && z <= 238) return true; // esqueleto de dinosaurio (V-8)
     if (x > 228 && x < 296 && z > 196 && z < 236) for (let i = 0; i < EXPLORE.dino.trail.length - 1; i++) { const a = EXPLORE.dino.trail[i], b = EXPLORE.dino.trail[i + 1]; if (segD(x, z, a[0], a[1], b[0], b[1]) < 3.5) return true; } // camino de huellas
     return false;
@@ -922,6 +925,27 @@ export function createCityGen(seed = 2) {
   }
   add(SKY.x - 10, SKY.z - 10, SKY.x + 10, SKY.z + 10, skyIsland, true);
 
+  // ---- Mina: roca con una boca de 3x4 que entra en la ladera, marco de troncos con faroles, tablones, cartel y camino de tierra ----
+  function mineDoor() {
+    const M = MINE_DOOR;
+    for (let z = 50; z <= 65; z++) for (let x = 292; x <= 313; x++) { // macizo de piedra (cara casi vertical al sur)
+      if (x < X0 || x > X0 + 15 || z < Z0 || z > Z0 + 15) continue;
+      const h = col(x, z), edge = Math.min(x - 292, 313 - x, z - 50), top = Math.round(31 + hash(x, z, s + 90) * 2.4 - Math.max(0, 3 - edge) * 1.6);
+      if (h < top) box(x, h, z, x, top, z, B.STONE);
+    }
+    box(299, 25, 66, 305, 31, 72, AIR); box(299, 24, 66, 305, 24, 72, B.PLANK);      // explanada de tablones delante de la boca
+    box(301, 25, 59, 303, 28, 65, AIR); box(301, 24, 59, 303, 24, 65, B.PLANK);      // boca y suelo de tablones
+    for (const px of [300, 304]) { box(px, 25, 66, px, 27, 66, B.LOG); put(px, 28, 66, B.FAROL); }
+    box(300, 29, 65, 304, 29, 66, B.PLANK); box(300, 30, 65, 304, 30, 65, B.LOG);   // dintel
+    box(301, 28, 62, 303, 28, 62, B.PLANK); put(302, 27, 62, B.FAROL);              // viga interior con farol
+    const PATH = [[302, 73], [302, 76], [296, 84], [290, 94], [286, 100]]; // camino de tierra hacia la ciudad
+    for (let z = Math.max(Z0, 73); z <= Math.min(Z0 + 15, 101); z++) for (let x = Math.max(X0, 284); x <= Math.min(X0 + 15, 306); x++) {
+      let d = 99; for (let i = 0; i < PATH.length - 1; i++) d = Math.min(d, segD(x, z, PATH[i][0], PATH[i][1], PATH[i + 1][0], PATH[i + 1][1]));
+      if (d <= 1.6) { const h = col(x, z); if (h === GY) put(x, h, z, B.DIRT); }
+    }
+  }
+  add(MINE_DOOR.x0, MINE_DOOR.z0, MINE_DOOR.x1, MINE_DOOR.z1, mineDoor, true);
+
   // ---- carteles (A-3): poste de troncos y un panel de 9x9 bloques con un dibujo (sin texto) ----
   const ICONS = {
     tree:  ['...G...', '..GGG..', '.GGGGG.', '..GGG..', '.GGGGG.', '...T...', '...T...'],
@@ -929,6 +953,7 @@ export function createCityGen(seed = 2) {
     mount: ['...W...', '..WWW..', '..SWS..', '.SSSSS.', '.SSSSS.', 'SSSSSSS', 'SSSSSSS'],
     fair:  ['..KKK..', '.K.O.K.', 'K..O..K', 'KOOOOOK', 'K..O..K', '.K.O.K.', '..KKK..'],
     farm:  ['...R...', '..RRR..', '.RRRRR.', 'RRRRRRR', 'RWRRRWR', 'RWRTRWR', 'RRRTRRR'],
+    mine:  ['.SSSSS.', 'SS.T.SS', 'S..T..S', '...T...', '...T...', '...T...', '...T...'],
     home:  ['...R...', '..RRR..', '.RRRRR.', 'RRRRRRR', '.WBWBW.', '.WWTWW.', '.WWTWW.'],
   };
   const ICOLOR = { '.': B.LANA_AMARILLA, G: B.LANA_VERDE, T: B.LOG, B: B.LANA_AZUL, W: B.LANA_BLANCA, S: B.STONE, R: B.LANA_ROJA, K: B.OBSIDIANA, O: B.ORO };

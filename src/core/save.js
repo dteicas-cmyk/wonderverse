@@ -6,6 +6,18 @@ const KEY = 'wonderverse-save';
 const VERSION = 1;
 const V1_DY = 16; // la isla de la V1 subió 16 bloques en el mundo grande (blocks/gen.js ISLAND.dy)
 
+// Mina: bag = minerales en la mochila (solo suben al picar y bajan justo lo que se entrega); seen = clases ya encontradas; rides = viajes en vagoneta;
+// job = tareas hechas del minero (acumulado; la tarea actual es JOBS[job % JOBS.length]); jobN = reservado; helmet = casco con linterna; met = ya conoció al minero.
+export const MINERALS = ['carbon', 'hierro', 'cobre', 'esmeralda']; // las que existen hoy (los pisos de más abajo traerán más)
+function freshMine() { return { v: 1, bag: { carbon: 0, hierro: 0, cobre: 0, esmeralda: 0 }, seen: {}, rides: 0, job: 0, jobN: 0, helmet: false, met: false }; }
+const cnt = v => Math.min(99999, Math.max(0, Math.floor(Number(v)) || 0)); // entero >= 0, nunca basura ni Infinity
+function cleanMine(m) { // guardado raro o a medias → valores por defecto; claves desconocidas, fuera
+  const b = freshMine(); if (!m || typeof m !== 'object' || Array.isArray(m)) return b;
+  for (const k of MINERALS) { b.bag[k] = cnt(m.bag?.[k]); if (m.seen?.[k] === true) b.seen[k] = true; }
+  b.rides = cnt(m.rides); b.job = cnt(m.job); b.jobN = cnt(m.jobN); b.helmet = m.helmet === true; b.met = m.met === true;
+  return b;
+}
+
 function fresh() {
   return {
     version: VERSION,
@@ -21,6 +33,7 @@ function fresh() {
     race: { stars: {}, friends: {} },  // mejor número de estrellas por pista { cheese: n } y amiguitos rescatados { cheese: true }
     villagers: { v: 1 },  // amigos de la aldea (blocks/bots.js): met, follower, done, bp (bloques puestos por el constructor), bots { id: { done, req } }
     life: { v: 1, coins: 0, stars: 0, done: 0, built: [] }, // ciudad viva (blocks/life.js): monedas 🪙, estrellas ⭐ y misiones hechas; nunca bajan
+    mine: freshMine(),    // mina (Mundo subterráneo, blocks/mine.js): mochila de minerales, hallados, viajes, tarea del minero y casco
     unlocked: [],         // ids de bloques especiales desbloqueados (ver blocks/collect.js)
     settings: { dailyLimitMin: 30, volume: 0.8, voice: false, voiceVol: 1, charVoiceVol: 1, colorblind: false, contrast: false, calm: false, easy: false, view: 'third' },
     playLog: {},          // { 'AAAA-MM-DD': minutos }
@@ -58,6 +71,7 @@ function migrate(s) {
     : obj(s.build) && s.build.v === 1 && Array.isArray(s.build.edits) ? buildV1(s.build, out) : base.build; // guardados viejos { blocks: [] } se descartan
   out.garden.bag = { ...base.garden.bag, ...(obj(s.garden?.bag) ? s.garden.bag : {}) };
   if (!Array.isArray(out.garden.taken)) out.garden.taken = [];
+  out.mine = cleanMine(s.mine);
   out.race = { ...out.race, stars: obj(s.race?.stars) ? { ...s.race.stars } : {}, friends: obj(s.race?.friends) ? { ...s.race.friends } : {} };
   if (!s.voiceOff1) out.settings.voice = false; // una sola vez: las partidas antiguas pasan a sin voz
   out.voiceOff1 = true;

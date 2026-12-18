@@ -76,6 +76,9 @@ export const BLOCKS = [
   { name: 'ladrillo de piedra', solid: true, kind: 'opaque', tiles: [67, 67, 67] },
 ];
 BLOCKS.push(...blockDefs()); // 61+: puertas, cristales y muebles de la casa (V-12, ver hogar.js); kind 'model' = cajas dibujadas por el mallado
+// Minerales de la mina (Mundo subterráneo, tanda 1): van DESPUÉS de las piezas de la casa para no mover ningún id ya guardado (157 y 158).
+B.COBRE = BLOCKS.length; BLOCKS.push({ name: 'cobre', solid: true, kind: 'opaque', tiles: [94, 94, 94] });
+B.ESMERALDA = BLOCKS.length; BLOCKS.push({ name: 'esmeralda', solid: true, kind: 'opaque', emit: true, tiles: [95, 95, 95] }); // brilla en la oscuridad
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));
 
