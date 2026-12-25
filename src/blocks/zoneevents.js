@@ -1,6 +1,5 @@
-// V-10 Eventos por zonas: 14 eventos nuevos (barrio, parque, playa, hospital, bomberos, granja) que events.js mezcla con los de siempre.
-// Cada evento lleva zone + rar (c común 60 % · u poco común 30 % · r raro 10 %); events.js prefiere los de la zona donde está Ian (zoneAt) y los de rareza sorteada.
-// Mismo contrato que events.js: BUILD[id]() → { update(dt, time), target(), marks(), prog(), done, cleanup(), dur?, debug }. Recibe el "kit" de helpers de createEvents (K).
+// V-10 Eventos por zonas: 14 eventos nuevos (barrio, parque, playa, hospital, bomberos, granja) que events.js junta con los de siempre.
+// Mismo contrato que events.js: BUILD[id]() → { update(dt, time), target(), marks(), prog(), done, cleanup(), debug }. Sin límite de tiempo: siempre tienen que poder terminarse.. Recibe el "kit" de helpers de createEvents (K).
 // Todo con dibujos: modelos de cajitas (vox.js), anillos/columnas de luz, flechas de borde, marcas del mapa. Fallar no existe: no hay prisas ni castigos (el cronómetro de la pista solo guarda un récord).
 // Recompensas: común 8-10 monedas (+⭐ a veces) · poco común 12-14 + ⭐ · raro 18-25 + ⭐⭐/⭐⭐⭐ y, en gallina dorada y cofre del cielo, un bloque de premio (prizes.js).
 import * as THREE from '../vendor/three/three.module.js';
@@ -8,18 +7,13 @@ import { part, merge, BOX, SPH, CYL, CONE, MAT } from './vox.js';
 import { FARM, HOSPITAL, SKY } from './city.js';
 import { B } from './world.js';
 
-export const ZONES = [ // centro y radio de cada zona (fuera de todas: 'barrio')
-  { id: 'parque', x: 76, z: 76, r: 34 }, { id: 'hospital', x: 28, z: 78, r: 32 }, { id: 'bomberos', x: 122, z: 42, r: 34 },
-  { id: 'playa', x: 100, z: 185, r: 48 }, { id: 'granja', x: 220, z: 180, r: 52 },
-];
-export function zoneAt(x, z) { let b = 'barrio', bd = 1e9; for (const q of ZONES) { const d = Math.hypot(x - q.x, z - q.z) - q.r; if (d < 0 && d < bd) { bd = d; b = q.id; } } return b; }
 export const ZONE_DEFS = [
-  { id: 'perro', icon: '🐕', color: '#d9a05a', zone: 'barrio', rar: 'c' }, { id: 'robot', icon: '🤖', color: '#46d8ff', zone: 'barrio', rar: 'r' },
-  { id: 'hojas', icon: '🍂', color: '#f08a24', zone: 'parque', rar: 'c' }, { id: 'pista', icon: '🏁', color: '#ffd23f', zone: 'parque', rar: 'u' }, { id: 'portal', icon: '🌀', color: '#a56cff', zone: 'parque', rar: 'r' },
-  { id: 'castillo', icon: '🏰', color: '#f3d58a', zone: 'playa', rar: 'c' }, { id: 'delfin', icon: '🐬', color: '#4aa8ff', zone: 'playa', rar: 'r' },
-  { id: 'medicinas', icon: '💊', color: '#ff5a6e', zone: 'hospital', rar: 'c' }, { id: 'mascota', icon: '🩺', color: '#46e0c0', zone: 'hospital', rar: 'r' },
-  { id: 'simulacro', icon: '🚒', color: '#ff5a3a', zone: 'bomberos', rar: 'c' }, { id: 'desfile', icon: '🎆', color: '#ffb02e', zone: 'bomberos', rar: 'r' },
-  { id: 'manzanas', icon: '🍎', color: '#ff4d4d', zone: 'granja', rar: 'c' }, { id: 'animales', icon: '🐄', color: '#e8e0d0', zone: 'granja', rar: 'u' }, { id: 'gallina', icon: '🐓', color: '#ffd23f', zone: 'granja', rar: 'r' },
+  { id: 'perro', icon: '🐕', color: '#d9a05a' }, { id: 'robot', icon: '🤖', color: '#46d8ff' },
+  { id: 'hojas', icon: '🍂', color: '#f08a24' }, { id: 'pista', icon: '🏁', color: '#ffd23f' }, { id: 'portal', icon: '🌀', color: '#a56cff' },
+  { id: 'castillo', icon: '🏰', color: '#f3d58a' }, { id: 'delfin', icon: '🐬', color: '#4aa8ff' },
+  { id: 'medicinas', icon: '💊', color: '#ff5a6e' }, { id: 'mascota', icon: '🩺', color: '#46e0c0' },
+  { id: 'simulacro', icon: '🚒', color: '#ff5a3a' }, { id: 'desfile', icon: '🎆', color: '#ffb02e' },
+  { id: 'manzanas', icon: '🍎', color: '#ff4d4d' }, { id: 'animales', icon: '🐄', color: '#e8e0d0' }, { id: 'gallina', icon: '🐓', color: '#ffd23f' },
 ];
 
 const GRID = [4, 52, 100, 148, 196]; // centros de las calles
@@ -106,7 +100,7 @@ export function createZoneEvents(K) {
   function chase({ geo, icon, homeIcon, speed, flee, start, homePick, rewardC, rewardS, face, rest = '💤' }) {
     const mesh = meshOf(geo), spr = sprite(rest, 1.6, { depthTest: false }), homeSpr = sprite(homeIcon, 2.6, { depthTest: false }); homeSpr.visible = false; spr.visible = false;
     const beacons = beaconSet(1, 0xffd266), R = { i: start[0], j: start[1], pi: -1, pj: -1, ti: start[0], tj: start[1], lane: (Math.random() < .5 ? -1 : 1) * rnd(1, 2.2), x: GRID[start[0]], z: GRID[start[1]], yaw: 0, st: 'run', tired: 0, rest: 0, y: GY1, ph: rnd(0, 6) }, home = { x: 0, z: 0 };
-    R.x += R.lane; R.z += R.lane; const ev = { n: 0, total: 2, done: false, dur: 240, runner: R, home };
+    R.x += R.lane; R.z += R.lane; const ev = { n: 0, total: 2, done: false, runner: R, home };
     const nextNode = () => {
       const c = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [R.i + a, R.j + b]).filter(([a, b]) => a >= 0 && a <= 4 && b >= 0 && b <= 4 && !(a === R.pi && b === R.pj)); if (!c.length) return [R.pi, R.pj];
       if (Math.random() < .6) { c.sort((p, q) => Math.hypot(GRID[q[0]] - player.x, GRID[q[1]] - player.z) - Math.hypot(GRID[p[0]] - player.x, GRID[p[1]] - player.z)); return c[0]; } return pick(c);
@@ -180,7 +174,7 @@ export function createZoneEvents(K) {
     while (gp.length < 3) gp.push(streetPtNear(rbx, rbz, 15, 90));
     const broken = meshOf(robotGeo(false)), fixed = meshOf(robotGeo(true)); fixed.visible = false; broken.position.set(rbx, GY1, rbz); fixed.position.set(rbx, GY1, rbz);
     const g = gather(gp, gearGeo(), { lift: .8, spin: 2 }), beacons = beaconSet(4, 0xffc94a), head = sprite('🔧❓', 2.2, { depthTest: false }), carry = sprite('⚙️', 1.4, { depthTest: false }); carry.visible = false;
-    const ev = { n: 0, total: 4, done: false, carry: 0, dur: 300, ft: 0, robot: { x: rbx, z: rbz } };
+    const ev = { n: 0, total: 4, done: false, carry: 0, ft: 0, robot: { x: rbx, z: rbz } };
     Object.assign(ev, {
       update(dt, time) {
         g.draw(time); const yaw = Math.atan2(player.x - rbx, player.z - rbz) * (ev.done ? 0 : .5); broken.rotation.y = fixed.rotation.y = yaw;
@@ -213,7 +207,7 @@ export function createZoneEvents(K) {
     const g = gather(pts, pileG, { lift: 0, bob: 0, spin: 0 }), beacons = beaconSet(8, 0xffa63a);
     const lf = P(BOX, 0, 0, 0, 0xffffff, { sx: .34, sy: .03, sz: .24 }), leafG = merge([lf]), L = instanced(leafG, 44), leaves = Array.from({ length: 44 }, (_, i) => ({ x: rnd(58, 94), y: rnd(GY1, GY1 + 12), z: rnd(58, 94), s: rnd(.7, 1.3), sp: rnd(.7, 1.5), ph: rnd(0, 6.28), c: LC[i % 5] }));
     leaves.forEach((l, i) => L.setColorAt(i, new THREE.Color(l.c))); L.instanceColor.needsUpdate = true; leafG.computeBoundingSphere?.();
-    const ev = { n: 0, total: 8, done: false, dur: 220 };
+    const ev = { n: 0, total: 8, done: false };
     Object.assign(ev, {
       update(dt, time) {
         g.draw(time); for (const l of leaves) { l.y -= l.sp * dt; l.x += Math.sin(time * 1.3 + l.ph) * dt * 1.2; l.z += Math.cos(time * .9 + l.ph) * dt * .8; if (l.y < GY1 + .05) { l.y = GY1 + rnd(9, 13); l.x = rnd(58, 94); l.z = rnd(58, 94); } }
@@ -236,7 +230,7 @@ export function createZoneEvents(K) {
     const hurG = merge([P(BOX, -.9, .35, 0, 0xfff3e0, { sx: .1, sy: .7, sz: .1 }), P(BOX, .9, .35, 0, 0xfff3e0, { sx: .1, sy: .7, sz: .1 }), P(BOX, 0, .62, 0, 0xe23b3b, { sx: 1.9, sy: .14, sz: .1 }), P(BOX, 0, .62, 0, 0xffffff, { sx: .5, sy: .15, sz: .11 })]);
     const H = []; for (let i = 0; i < CP.length; i++) { const a = CP[i], b = CP[(i + 1) % CP.length]; H.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2]); }
     const hur = instanced(hurG, H.length); H.forEach((h, i) => put(hur, i, h[0], GY1, h[1], 1, h[2])); hur.instanceMatrix.needsUpdate = true;
-    const best0 = Number(save?.get?.().life?.parkBest) || 0, ev = { n: 0, total: CP.length, done: false, dur: 420, el: 0, started: false, best: best0, cp: CP };
+    const best0 = Number(save?.get?.().life?.parkBest) || 0, ev = { n: 0, total: CP.length, done: false, el: 0, started: false, best: best0, cp: CP };
     Object.assign(ev, {
       update(dt, time) {
         if (ev.started && !ev.done) ev.el += dt; const cur = CP[ev.n];
@@ -264,7 +258,7 @@ export function createZoneEvents(K) {
     const lidG = merge([P(BOX, 0, .22, .55, 0x7a4d2c, { sx: 1.7, sy: .44, sz: 1.1 }), P(BOX, -.55, .22, .56, 0xf2c14e, { sx: .16, sy: .46, sz: 1.12 }), P(BOX, .55, .22, .56, 0xf2c14e, { sx: .16, sy: .46, sz: 1.12 }), P(BOX, 0, .38, 1.12, 0xffe08a, { sx: .3, sy: .3, sz: .06 })]);
     const chest = new THREE.Group(), cb = new THREE.Mesh(chestBase, MAT), lid = new THREE.Mesh(lidG, MAT); lid.position.set(0, 1.0, -.55); chest.add(cb, lid); chest.position.set(ISL.x, ISL.y + 1.1, ISL.z); chest.scale.setScalar(1.3); chest.visible = false; scene.add(chest);
     const sp = sprite('✨', 2.6, { depthTest: false }); sp.visible = false;
-    const ev = { n: 0, total: 3, done: false, dur: 480, opened: false, openT: 0, away: false, tpT: 0 };
+    const ev = { n: 0, total: 3, done: false, opened: false, openT: 0, away: false, tpT: 0 };
     const onIsland = () => player.y > 40 && Math.hypot(player.x - ISL.x, player.z - ISL.z) < 14;
     function go(x, z, yaw) { flash('#c8b0ff'); sfx('star'); sfx('event'); K.tp?.(x, z, yaw); ev.tpT = 1.2; }
     function enter() { ev.n = Math.max(ev.n, 1); ev.away = true; go(ISL.x - 5, ISL.z - 3, -2.4); }
@@ -279,7 +273,7 @@ export function createZoneEvents(K) {
         lid.rotation.x = -Math.min(1.9, (ev.openT += ev.opened ? dt : 0) * 3.2); chest.position.y = ISL.y + 1.1 + Math.sin(time * 2) * .05; sp.position.set(ISL.x, ISL.y + 4.2, ISL.z);
         if (ev.backT > 0 && (ev.backT -= dt) <= 0 && !ev.done) reward(ev, 8, 1);
         if (ev.tpT > 0) return;
-        if (!ev.away && !ev.done && Math.hypot(player.x - base[0], player.z - base[1]) < 2.1 && Math.abs(player.y - GY1) < 4) enter();
+        if (!ev.away && !ev.done && !riding() && Math.hypot(player.x - base[0], player.z - base[1]) < 2.1 && Math.abs(player.y - GY1) < 4) enter();
         else if (isl && !ev.opened && Math.hypot(player.x - ISL.x, player.z - ISL.z) < 3 && Math.abs(player.y - ISL.y - 1) < 4) openChest();
         else if (isl && ev.opened && Math.hypot(player.x - IP.x, player.z - IP.z) < 2.3) back();
         else if (ev.away && !isl && player.y < 40 && ev.age > 4) ev.away = false; // se cayó de la isla: vuelve a buscar el portal del parque
@@ -303,12 +297,13 @@ export function createZoneEvents(K) {
     const N = 12, poleG = merge([P(BOX, 0, 1.2, 0, 0x6a4a2a, { sx: .14, sy: 2.4, sz: .14 }), P(BOX, .45, 2.05, 0, 0xffd23f, { sx: .8, sy: .5, sz: .05 }), P(BOX, .45, 2.05, 0, 0xe23b3b, { sx: .3, sy: .5, sz: .06 })]);
     const poles = instanced(poleG, 4); [[SZ.x0, SZ.z0], [SZ.x1 + 1, SZ.z0], [SZ.x0, SZ.z1 + 1], [SZ.x1 + 1, SZ.z1 + 1]].forEach(([x, z], i) => put(poles, i, x, GY1 - 1, z, 1, i * 1.57)); poles.instanceMatrix.needsUpdate = true;
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(SZ.x1 - SZ.x0 + 1, SZ.z1 - SZ.z0 + 1), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending })); pl.rotation.x = -Math.PI / 2; pl.position.set((SZ.x0 + SZ.x1 + 1) / 2, GY1 + .04, (SZ.z0 + SZ.z1 + 1) / 2); pl.frustumCulled = false; scene.add(pl);
-    const cx = (SZ.x0 + SZ.x1 + 1) / 2, cz = (SZ.z0 + SZ.z1 + 1) / 2, beacons = beaconSet(1, 0xffe08a), hint = sprite('🧱', 2, { depthTest: false }), crab = sprite('🦀', 2.4), ev = { n: 0, total: N, done: false, dur: 420, count: 0, pt: 0 };
+    const cx = (SZ.x0 + SZ.x1 + 1) / 2, cz = (SZ.z0 + SZ.z1 + 1) / 2, beacons = beaconSet(1, 0xffe08a), hint = sprite('🧱', 2, { depthTest: false }), crab = sprite('🦀', 2.4), ev = { n: 0, total: N, done: false, count: 0, base: null, pt: 0 };
     crab.center.set(.5, 0); crab.position.set(SZ.x1 + 3.5, GY1, cz);
+    const loadedAll = () => [[SZ.x0, SZ.z0], [SZ.x1, SZ.z0], [SZ.x0, SZ.z1], [SZ.x1, SZ.z1]].every(([x, z]) => world.loaded(x, z));
     function count() { let c = 0; /* las palmeras de al lado no cuentan */ for (let x = SZ.x0; x <= SZ.x1; x++) for (let z = SZ.z0; z <= SZ.z1; z++) { if (!world.loaded(x, z)) continue; for (let y = GY1; y <= GY1 + 5; y++) { const id = world.get(x, y, z); if (id !== 0 && id !== B.PALMAS && id !== B.PALMA) c++; } } return c; }
     Object.assign(ev, {
       update(dt, time) {
-        ev.pt -= dt; if (ev.pt <= 0 && !ev.done) { ev.pt = .35; const c = count(); if (c > ev.count) { sfx('pop'); burst(cx, GY1 + 1.5, cz, 0xf3d58a); } ev.count = c; ev.n = Math.min(N, c); if (c >= N) { retex(crab, '🦀', 2.4); retex(hint, '👍', 2.4); sfx('star'); puff(cx, GY1 + 3, cz, COLS, '🏆'); reward(ev, 10, 1); } }
+        ev.pt -= dt; if (ev.pt <= 0 && !ev.done) { ev.pt = .35; const c = loadedAll() ? count() : null; if (c != null) { ev.base = Math.min(ev.base ?? c, c); const made = c - ev.base; if (made > ev.count) { sfx('pop'); burst(cx, GY1 + 1.5, cz, 0xf3d58a); } ev.count = made; ev.n = Math.min(N, made); if (made >= N) { retex(crab, '🦀', 2.4); retex(hint, '👍', 2.4); sfx('star'); puff(cx, GY1 + 3, cz, COLS, '🏆'); reward(ev, 10, 1); } } }
         beacons.set(0, cx, GY1, cz, !ev.done, time, .7, 2.3); hint.position.set(cx, GY1 + 3.4 + Math.sin(time * 3) * .3, cz); hint.visible = !ev.done || time % 1 < .8;
         crab.position.y = GY1 + (ev.done ? Math.abs(Math.sin(time * 7)) * .9 : Math.abs(Math.sin(time * 1.5)) * .15); crab.position.x = SZ.x1 + 3.5 + Math.sin(time * .8) * .8;
       },
@@ -330,7 +325,7 @@ export function createZoneEvents(K) {
     const dm = meshOf(dg), Dl = { x: 118, z: 184, cx: 118, cz: 184, yaw: 0, st: 'lost', y: WY, jp: 0, rx: 0 }, head = sprite('🐬❓', 2.4, { depthTest: false }), beacons = beaconSet(1, 0x66d9ff);
     const buoyG = merge([P(CONE, 0, .6, 0, 0xe23b3b, { sx: .5, sy: 1.2, sz: .5 }), P(CYL, 0, .5, 0, 0xffffff, { sx: .52, sy: .22, sz: .52 }), P(SPH, 0, 1.3, 0, 0xffd23f, { sx: .14, sy: .14, sz: .14 })]), buoys = instanced(buoyG, 2);
     [[SEA.x - 6, SEA.z], [SEA.x + 6, SEA.z]].forEach(([x, z], i) => put(buoys, i, x, WY, z, 1.6)); buoys.instanceMatrix.needsUpdate = true;
-    const hadBoat = !!K.boat?.summon(110, 24, 176, 0), ev = { n: 0, total: 2, done: false, dur: 420, dolphin: Dl, hadBoat };
+    const hadBoat = !!K.boat?.summon(110, 24, 176, 0), ev = { n: 0, total: 2, done: false, dolphin: Dl, hadBoat };
     const inW = () => world.get(Math.floor(player.x), 23, Math.floor(player.z)) === B.WATER && player.y < 26;
     Object.assign(ev, {
       update(dt, time) {
@@ -360,7 +355,7 @@ export function createZoneEvents(K) {
     const pts = ADDR.map(p => p.slice()).sort(() => Math.random() - .5).filter((p, i, a) => a.slice(0, i).every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 24)).slice(0, 3); while (pts.length < 3) pts.push(ADDR[pts.length]);
     const boxG = merge([P(BOX, 0, .4, 0, 0xf4f6fa, { sx: .9, sy: .7, sz: .7 }), P(BOX, 0, .4, .36, 0xe23b3b, { sx: .5, sy: .16, sz: .04 }), P(BOX, 0, .4, .36, 0xe23b3b, { sx: .16, sy: .5, sz: .04 }), P(BOX, 0, .78, 0, 0x46e0c0, { sx: .96, sy: .1, sz: .76 })]);
     const crate = instanced(boxG, 3), beacons = beaconSet(4, 0xff5a6e), carry = sprite('💊', 1.4, { depthTest: false }), houses = pts.map(() => sprite('🏠', 2.4, { depthTest: false })), got = [false, false, false]; carry.visible = false;
-    const ev = { n: 0, total: 4, done: false, dur: 300, carry: 0, taken: false, pts };
+    const ev = { n: 0, total: 4, done: false, carry: 0, taken: false, pts };
     Object.assign(ev, {
       update(dt, time) {
         const px = HOSPITAL.x, pz = HOSPITAL.z;
@@ -389,7 +384,7 @@ export function createZoneEvents(K) {
     const im = instanced(cg, 3), cl = CROOF.map(([x, y, z], i) => ({ x, y: y + 2.3, z, by: y + 2.3, hp: 3, alive: true, sc: 1, ph: i * 2, st: 0, pt: 0 })), beacons = beaconSet(3, 0x59d0ff);
     const onHit = t => { if (!t.alive) return; t.hp--; t.sh = .35; sfx('boing'); sfx('pop'); burst(t.x, t.y, t.z, 0x59d0ff); if (t.hp <= 0) { t.alive = false; t.st = 1; t.pt = 0; ev.n++; sfx('star'); burst(t.x, t.y, t.z, 0xffffff); puff(t.x, t.y, t.z, ['#59d0ff', '#fff', '#ffd23f'], '💦'); coin(t.x, t.y - 1, t.z, 2); if (ev.n >= 3) reward(ev, 10, Math.random() < .6 ? 1 : 0); } };
     const cannon = makeCannon({ targets: () => cl.filter(c => c.alive), hitR: 3, onHit });
-    const ev = { n: 0, total: 3, done: false, dur: 260, cl, cannon };
+    const ev = { n: 0, total: 3, done: false, cl, cannon };
     Object.assign(ev, {
       update(dt, time) {
         cannon.update(dt);
@@ -409,7 +404,7 @@ export function createZoneEvents(K) {
   // ---- 🎆 desfile (bomberos, raro): atraviesa 5 aros por la calle principal (z 100) con cualquier vehículo; con vehículo, ⭐ extra ----
   BUILD.desfile = () => {
     const RX = [28, 58, 90, 124, 158], N = RX.length, rings = RX.map((x, i) => { const m = new THREE.Mesh(torusG, torusMs.dim); m.position.set(x, GY1 + 3.4, 100); m.rotation.y = Math.PI / 2; m.frustumCulled = false; scene.add(m); return m; });
-    const beacons = beaconSet(N, 0xffd23f), ev = { n: 0, total: N, done: false, dur: 300, rode: true, rx: RX };
+    const beacons = beaconSet(N, 0xffd23f), ev = { n: 0, total: N, done: false, rode: true, rx: RX };
     Object.assign(ev, {
       update(dt, time) {
         rings.forEach((m, i) => { m.material = i < ev.n ? torusMs.red : i === ev.n ? torusMs.gold : torusMs.dim; m.visible = i >= ev.n || time % .5 < .35 && i === ev.n - 1; const s = i === ev.n ? 1 + Math.sin(time * 5) * .06 : 1; m.scale.setScalar(s); m.rotation.z = time * (i === ev.n ? 1.2 : 0); beacons.set(i, RX[i], GY1, 100, i === ev.n, time, 1, 1.5); });
@@ -434,7 +429,7 @@ export function createZoneEvents(K) {
     for (let k = 0; k < 300 && pts.length < 10; k++) { const [tx, tz] = FARM.trees[k % FARM.trees.length], a = rnd(0, 6.28), r = rnd(1.8, 4.2), x = tx + Math.cos(a) * r, z = tz + Math.sin(a) * r; if (x < FARM.x0 + 1 || x > FARM.x1 - 1 || z < FARM.z0 + 1 || z > FARM.z1 - 1 || surfY(x | 0, z | 0) !== GY1 || pts.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.8)) continue; pts.push([x, z]); }
     while (pts.length < 10) pts.push([FARM.trees[0][0] - 3, FARM.trees[0][1] + pts.length]);
     const ag = merge([P(SPH, 0, .3, 0, 0xd8262a, { sx: .34, sy: .31, sz: .34 }), P(SPH, -.1, .42, .12, 0xff7a6a, { sx: .08, sy: .06, sz: .06 }), P(BOX, 0, .62, 0, 0x6a4326, { sx: .05, sy: .14, sz: .05 }), P(BOX, .1, .64, 0, 0x4cc65a, { sx: .2, sy: .04, sz: .1, rz: .3 })]);
-    const g = gather(pts, ag, { lift: .1, bob: .06, spin: 1.2, scale: 1.6 }), beacons = beaconSet(10, 0xff4d4d), ev = { n: 0, total: 10, done: false, dur: 240 };
+    const g = gather(pts, ag, { lift: .1, bob: .06, spin: 1.2, scale: 1.6 }), beacons = beaconSet(10, 0xff4d4d), ev = { n: 0, total: 10, done: false };
     Object.assign(ev, {
       update(dt, time) { g.draw(time); g.items.forEach((it, i) => { beacons.set(i, it.x, GY1, it.z, it.alive, time, .7, .9); if (it.alive && ok(it.x, it.z, 2.3)) { g.kill(i); ev.n++; sfx('pop'); burst(it.x, GY1 + .7, it.z, 0xd8262a); coin(it.x, GY1 + 1.2, it.z); if (ev.n >= 10) reward(ev, 8, Math.random() < .5 ? 1 : 0); } }); },
       target() { const a = near(g.items, player.x, player.z); return a && { x: a.x, y: GY1 + 2, z: a.z, icon: '🍎' }; },
@@ -451,7 +446,7 @@ export function createZoneEvents(K) {
     const M = K.farm.models, kinds = ['cow', 'cow', 'pig', 'pig', 'hen'], SPD = { cow: 2.1, pig: 3, hen: 3.6 }, ims = { cow: instanced(M.cow, 2), pig: instanced(M.pig, 2), hen: instanced(M.hen, 1) }, idx = { cow: 0, pig: 0, hen: 0 };
     const inFence = (x, z) => x > FARM.x0 + 1.2 && x < FARM.x1 - 1.2 && z > FARM.z0 + 1.2 && z < FARM.z1 - 1.2;
     const an = kinds.map((k, n) => { let x = 0, z = 0; for (let t = 0; t < 40; t++) { x = rnd(FARM.x0 - 18, FARM.x1 + 14); z = rnd(FARM.z0 - 14, FARM.z1 + 6); if (!inFence(x, z) && !(z > 143 && z < 154) && Math.hypot(x - FARM.gate.x, z - FARM.gate.z) > 6 && x > 196 && x < 246 && z > 154 && z < 204) break; } return { k, i: idx[k]++, x, z, yaw: rnd(0, 6.28), home: false, wait: rnd(0, 2), tx: x, tz: z, ph: n * 1.7, alive: true }; });
-    const ev = { n: 0, total: 5, done: false, dur: 300, an };
+    const ev = { n: 0, total: 5, done: false, an };
     Object.assign(ev, {
       update(dt, time) {
         for (const a of an) {
@@ -483,7 +478,7 @@ export function createZoneEvents(K) {
   // ---- 🐓 gallina dorada (granja, raro): una gallina de oro brillante se esconde por la granja; se escapa 2 veces antes de dejarse coger ----
   BUILD.gallina = () => {
     const SP = [[210, 168], [231, 169], [214, 195], [225, 189], [233, 182], [211, 190], [228, 176], [207, 181]].map(p => p.slice()).sort(() => Math.random() - .5), H = { k: 0, x: SP[0][0], z: SP[0][1], yaw: 0, st: 'hide', t: 0, sx: 0, sz: 0, y: GY1 }, hm = new THREE.Mesh(K.farm.models.gold, MAT); hm.frustumCulled = false; hm.scale.setScalar(1.25); scene.add(hm);
-    const beacons = beaconSet(1, 0xffd23f), spk = sprite('✨', 2.2, { depthTest: false }), ev = { n: 0, total: 3, done: false, dur: 360, H, SP };
+    const beacons = beaconSet(1, 0xffd23f), spk = sprite('✨', 2.2, { depthTest: false }), ev = { n: 0, total: 3, done: false, H, SP };
     function scare() { H.k++; ev.n = H.k; H.st = 'run'; H.t = 0; H.sx = H.x; H.sz = H.z; H.tx = SP[H.k][0]; H.tz = SP[H.k][1]; sfx('quack'); sfx('pop'); burst(H.x, GY1 + 1, H.z, 0xffd23f); puff(H.x, GY1 + 2, H.z, COLS, '✨'); life.give(1); }
     Object.assign(ev, {
       update(dt, time) {

@@ -151,7 +151,7 @@ export function createFair({ scene, world, camera, player, host, life, save, sfx
   function c_puffFront(icon) { const y = player.yaw || 0; puff(player.x - Math.sin(y) * 3, eyeY() + .6, player.z - Math.cos(y) * 3, icon); }
   function start(i) {
     if (G || dead || i < 0 || i >= STARTS.length) return false; const st = STARTS[i];
-    if (events?.active) events.stop(true); life.blocked = true; life.hideArrow = true; guide?.hide?.();
+    if (events?.active) events.stop(true); guide?.hide?.();
     const lv = easy ? Math.min(3, getLv(st.id)) : getLv(st.id); ctx.level = lv; ctx.help = false; ctx.st = st; ctx.group = st.ride ? rideGroup : group;
     G = { id: st.id, icon: st.icon, i, game: null, done: false, coins: 0, t: 0, level: lv, help: false, fails: 0, rest: 0 }; G.game = MAKERS[st.id](ctx);
     armed[i] = false; dwell = 0; chipKey = ''; bub.style.display = 'none'; shownI = -1;
@@ -169,7 +169,7 @@ export function createFair({ scene, world, camera, player, host, life, save, sfx
   }
   function end(quiet = true) {
     if (!G) return; try { G.game.cleanup(); } catch { /* sin errores al salir */ } G = null; chip.style.display = 'none'; exitB.style.display = 'none'; lvPop?.remove(); lvPop = null;
-    if (actBtn) { actBtn.remove(); actBtn = null; window.removeEventListener('resize', lay); } life.blocked = false; life.hideArrow = false; life.quietT = 0; if (prevView && view) { const v = prevView; prevView = null; view.set(v); } if (!quiet) sfx('tap');
+    if (actBtn) { actBtn.remove(); actBtn = null; window.removeEventListener('resize', lay); } if (prevView && view) { const v = prevView; prevView = null; view.set(v); } if (!quiet) sfx('tap');
   }
 
   function update(dt, time, busy) {
@@ -187,7 +187,7 @@ export function createFair({ scene, world, camera, player, host, life, save, sfx
       G.t += dt; const st = STARTS[G.i];
       if (st.ride && rd !== st.ride) { end(true); return; } // se bajó del vehículo
       if (Math.hypot(player.x - st.w.cx, player.z - st.w.cz) > st.w.r) { end(true); return; } // se alejó demasiado
-      life.blocked = true; G.game.update(dt, time); paintChip(prog());
+      G.game.update(dt, time); paintChip(prog());
       if (G.done) { G.rest -= dt; if (G.rest <= 0) restart(); }
       return;
     }

@@ -1,5 +1,7 @@
 # Ciudad viva (ideas de Diego, 2026-12-11)
 
+> 2026-12-25: las misiones van de una en una con el plan 📋 (src/blocks/plan.js). Lo que aquí diga de vecinos con ❗ o eventos al azar ya no vale.
+
 ## Regla principal
 "El jugador nunca debe preguntarse qué hacer. Siempre debe haber al menos una misión disponible, un evento visible en el mapa y una sorpresa potencial cerca de su posición. La ciudad debe sentirse viva, amable y llena de pequeñas aventuras."
 Ian nunca debe pasar más de 2-3 minutos sin una misión, un evento o una sorpresa. No pensar "¿qué hago?", sino "¿qué está pasando ahora?".

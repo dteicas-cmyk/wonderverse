@@ -1,8 +1,9 @@
 // Ciudad viva V-3: eventos de ciudad ("algo está pasando"). Solo en el mundo 'city'; se apoya en la API de life.js (monedas, confeti, vecinos).
-// Cada 3-5 minutos de juego (dt x life.timeScale) empieza UN evento (nunca dos a la vez) que dura 2-4 minutos o hasta completarlo.
+// Los empieza el plan (blocks/plan.js) con start(id): UN evento cada vez, sin límite de tiempo. Se dejan con el ❌ del chip.
+// Avisos: onDone (terminado y despedido), onQuit (❌) y onCut (lo corta la feria o un oficio con stop()).
 // Eventos (tabla EVENTS): 🎈 festival de globos · 🐥 invasión de patitos · 🎁 lluvia de regalos · 🍦 camión de helados · 👴 abuelito sin gafas · 🦠 ¡Defiende la ciudad! (virus graciosos + cañón de pelotas, V-4) · 🚛 camión de piedras volcado + excavadora (V-5; la excavadora la crea build.js escondida y el evento la enseña con digger.show/hide).
 // Todo con dibujos: aviso grande que bota, icono + puntitos de progreso arriba, flecha de borde, iconos en el mapa. Nada de texto, nada hace daño.
-// Para añadir un evento: una entrada en EVENTS (id, icon, color) y una función en BUILD que devuelve
+// Para añadir un evento: una entrada en EVENTS (id, icon, color), ponerlo en las tandas de plan.js y una función en BUILD que devuelve
 //   { update(dt, time), target() -> {x,y,z,icon}|null, marks() -> [...], prog() -> {n, total, extra}, done, cleanup() }.
 // Rendimiento: todo instanciado (globos, patitos, regalos: 1-6 llamadas de dibujo) y el camión es UNA malla; al acabar se quita todo.
 import * as THREE from '../vendor/three/three.module.js';
@@ -10,18 +11,18 @@ import { B, H, CS, CH, ckey } from './world.js';
 import { edgeArrow } from '../core/ui.js';
 import { say } from '../core/audio.js';
 import { part, merge, BOX, SPH, CYL, CONE, HALF, MAT } from './vox.js';
-import { createZoneEvents, ZONE_DEFS, zoneAt } from './zoneevents.js';
+import { createZoneEvents, ZONE_DEFS } from './zoneevents.js';
 
 const GY1 = 25;
-// zone = dónde pasa (any = en cualquier sitio) · rar = rareza: c común 60 % · u poco común 30 % · r raro 10 % (V-10). Los eventos nuevos por zonas están en zoneevents.js (ZONE_DEFS).
+// Los eventos nuevos por zonas están en zoneevents.js (ZONE_DEFS).
 export const EVENTS = [
-  { id: 'globos', icon: '🎈', color: '#ff5a5a', zone: 'any', rar: 'c' },
-  { id: 'patitos', icon: '🐥', color: '#ffc61a', zone: 'parque', rar: 'c' },
-  { id: 'regalos', icon: '🎁', color: '#9a5cf0', zone: 'any', rar: 'c' },
-  { id: 'helados', icon: '🍦', color: '#ff8fb8', zone: 'barrio', rar: 'c' },
-  { id: 'abuelito', icon: '👓', color: '#6a9bd8', zone: 'barrio', rar: 'u' },
-  { id: 'virus', icon: '🦠', color: '#7ad04a', zone: 'any', rar: 'u' },
-  { id: 'camion', icon: '🚛', color: '#ffc61a', zone: 'any', rar: 'u' },
+  { id: 'globos', icon: '🎈', color: '#ff5a5a' },
+  { id: 'patitos', icon: '🐥', color: '#ffc61a' },
+  { id: 'regalos', icon: '🎁', color: '#9a5cf0' },
+  { id: 'helados', icon: '🍦', color: '#ff8fb8' },
+  { id: 'abuelito', icon: '👓', color: '#6a9bd8' },
+  { id: 'virus', icon: '🦠', color: '#7ad04a' },
+  { id: 'camion', icon: '🚛', color: '#ffc61a' },
   ...ZONE_DEFS,
 ];
 const FOUNTAIN = { x: 124.5, z: 76.5, r: 9, orbit: 2.3, y: 25.15, icon: '⛲' }; // fuente de la plaza (agua en y 24)
@@ -36,7 +37,7 @@ const FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif
 
 
 export function createEvents({ scene, world, camera, player, host, life, save = null, sfx, parts, nudge, getRide, digger = null, easy = false, farm = null, tp = null, prize = null, boat = null }) {
-  let dead = false, E = null, nextT = rnd(100, 150), lastId = null, time0 = 0, blinkT = 0;
+  let dead = false, E = null, time0 = 0;
   const anims = new Set(), nodes = [], D = new THREE.Object3D(), v3 = new THREE.Vector3();
   const mk = (tag, css, html = '') => { const n = document.createElement(tag); n.style.cssText = css; if (html) n.innerHTML = html; return n; };
   const anim = (node, kf, opt) => { const a = node.animate(kf, { fill: 'forwards', ...opt }); anims.add(a); const d = () => anims.delete(a); a.finished.then(d, d); return a; };
@@ -118,7 +119,10 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
   // ---- pantalla: aviso grande que bota, icono + puntitos de progreso, flecha ----
   const chip = mk('div', 'position:absolute;top:120px;right:16px;z-index:7;display:none;align-items:center;gap:10px;padding:4px 18px 4px 8px;border-radius:50px;background:linear-gradient(#1c1f33,#0d0e1a);border:2px solid #d9b45a;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 16px rgba(255,205,100,.35),0 6px 12px rgba(0,0,0,.4);pointer-events:none');
   const chipIcon = mk('div', 'font-size:44px;line-height:1'), chipPips = mk('div', 'display:flex;gap:5px;flex-wrap:wrap;max-width:150px;align-items:center'), chipExtra = mk('div', 'font-size:30px;line-height:1;color:#ffe9a8;font-weight:700;font-family:ui-rounded,system-ui,sans-serif');
-  chip.append(chipIcon, chipPips, chipExtra); chip.setAttribute('aria-hidden', 'true'); host.append(chip); nodes.push(chip);
+  const quitB = mk('button', 'width:64px;height:64px;flex:none;border-radius:50%;border:4px solid #d9b45a;background:linear-gradient(#ffb0a8,#ff6f63);box-shadow:0 4px 0 #c9453a;font-size:32px;line-height:1;padding:0;margin-right:-12px;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:none;pointer-events:auto', '❌');
+  quitB.setAttribute('aria-label', 'Dejar el evento');
+  for (const e of ['touchstart', 'mousedown']) quitB.addEventListener(e, q => q.stopPropagation(), { passive: true });
+  chip.append(chipIcon, chipPips, chipExtra, quitB); host.append(chip); nodes.push(chip);
   let chipKey = '';
   function paintChip(def, n, total, extra) {
     const k = `${def.id}|${n}|${total}|${extra}`; if (k === chipKey) return; chipKey = k;
@@ -379,7 +383,7 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
     mesh.position.set(C.x, GY1, C.z);
     const head = sprite('👓❓', 2.4, { depthTest: false }), gl = sprite('👓', 2, { depthTest: false });
     const glassSpr = sprite('👓', 1.4, { depthTest: false }); glassSpr.visible = false;
-    const ev = { n: 0, total: 2, done: false, carry: 0, phase: 1, dur: 1500, hT: 0, jT: 0, car: C, glasses: G, gone: false };
+    const ev = { n: 0, total: 2, done: false, carry: 0, phase: 1, hT: 0, jT: 0, car: C, glasses: G, gone: false };
     const cd = () => Math.hypot(C.x - player.x, C.z - player.z);
     function finish() {
       ev.phase = 3; ev.n = 2; ev.carry = 0; ev.done = true; glassSpr.visible = false; C.pause = 1.2; C.speed = 3.2;
@@ -464,7 +468,7 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
     const vs = Array.from({ length: N }, (_, k) => ({ k, st: 'wait', x: SPAWN.x, z: SPAWN.z, i: si, j: sj, pi: -1, pj: -1, ti: si, tj: sj, ph: rnd(0, 6.28), lane: (k % 2 ? 1 : -1) * rnd(.8, 1.8), kx: 0, kz: 0, cool: 0, t: 0, yaw: 0, sc: 0, col: VCOL[k % 3], stT: rnd(1, 2.5), hy: 0 }));
     const stains = Array.from({ length: STAINS }, () => ({ owner: -1 })); let stainI = 0;
     const balls = Array.from({ length: BALLS }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, tg: null })); let ballI = 0;
-    const ev = { n: 0, total: N, done: false, dur: rnd(180, 240), spawned: 0, spT: .3, firing: false, cd: 0, shots: 0 };
+    const ev = { n: 0, total: N, done: false, spawned: 0, spT: .3, firing: false, cd: 0, shots: 0 };
     const eyeY = () => { const r = getRide?.(); return player.y + (r ? ({ moto: 1.9, jeep: 2.1, heli: 2.4, boat: 2.0 }[r] || 2) : 1.45); };
     const tgY = v => GY1 + 1.2 + v.hy;
     function nextNode(v) {
@@ -511,7 +515,7 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
     Object.assign(ev, {
       update(dt, time) {
         // aparición escalonada por el borde
-        if (ev.spawned < N && !ev.byeing) { ev.spT -= dt; if (ev.spT <= 0) { ev.spT = spawnEvery; const v = vs[ev.spawned++]; v.st = 'alive'; v.x = SPAWN.x; v.z = SPAWN.z; [v.ti, v.tj] = nextNode(v); sfx('boing'); } }
+        if (ev.spawned < N) { ev.spT -= dt; if (ev.spT <= 0) { ev.spT = spawnEvery; const v = vs[ev.spawned++]; v.st = 'alive'; v.x = SPAWN.x; v.z = SPAWN.z; [v.ti, v.tj] = nextNode(v); sfx('boing'); } }
         ev.cd -= dt; if (ev.firing && ev.cd <= 0) { fire(null); ev.cd = .26; }
         for (const v of vs) {
           if (v.st === 'wait' || v.st === 'gone') continue;
@@ -525,8 +529,6 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
             v.stT -= dt; if (v.stT <= 0 && land > .5) { v.stT = rnd(2.2, 3.5); const i = stainI; stainI = (stainI + 1) % STAINS; stains[i].owner = v.k; stain.setColorAt(i, new THREE.Color(v.col)); stain.instanceColor.needsUpdate = true; put(stain, i, v.x + rnd(-.4, .4), GY1 + .04, v.z + rnd(-.4, .4), rnd(1, 1.5), rnd(0, 6.28)); stain.instanceMatrix.needsUpdate = true; }
             const dp = Math.hypot(v.x - player.x, v.z - player.z); // si tocan a Ian: rebotan y se ríen
             if (dp < 2.4 && Math.abs(player.y - GY1) < 5 && v.cool <= 0 && dp > .01) { v.cool = 1.2; v.kx = (v.x - player.x) / dp * 9; v.kz = (v.z - player.z) / dp * 9; v.ph = -time * 3.3 + Math.PI / 2; sfx('giggle'); }
-          } else if (v.st === 'bye') { // despedida: botan y se encogen con una risita
-            v.t += dt; const e = Math.min(1, v.t / .95); v.sc = Math.max(.001, 1 - e * e); v.hy = hop * 1.8 * (1 - e * .4); if (v.t >= .95) { v.st = 'gone'; hide(body, v.k); hide(face, v.k); for (let i = 0; i < STAINS; i++) if (stains[i].owner === v.k) { stains[i].owner = -1; hide(stain, i); } stain.instanceMatrix.needsUpdate = true; continue; }
           } else { // se infla (boing) y explota
             v.t += dt; const e = Math.min(1, v.t / .5); v.sc = 1 + .75 * e * e + Math.sin(e * 25) * .06 * e; if (v.t >= .5) { finishPop(v, time); continue; }
           }
@@ -553,7 +555,6 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
         }
         ballIM.instanceMatrix.needsUpdate = true;
       },
-      bye() { ev.byeing = true; ev.firing = false; let any = false; for (const v of vs) { if (v.st === 'alive') { v.st = 'bye'; v.t = rnd(0, .15); any = true; } else if (v.st === 'wait') v.st = 'gone'; } if (any) sfx('giggle'); },
       target() { const v = nearest(); return v ? { x: v.x, y: GY1 + 3, z: v.z, icon: '🦠' } : (ev.spawned < N ? { x: SPAWN.x, y: GY1 + 3, z: SPAWN.z, icon: '🦠' } : null); },
       marks: () => vs.filter(v => v.st === 'alive').map(v => ({ x: v.x, z: v.z, icon: '🦠', s: 46, ring: '#7ad04a' })),
       prog: () => ({ n: ev.n, total: N }),
@@ -699,48 +700,38 @@ export function createEvents({ scene, world, camera, player, host, life, save = 
   const ZE = createZoneEvents({ scene, world, camera, player, host, life, save, sfx, say, mk, anim, puff, burst, sprite, dropSprite, retex, beaconSet, instanced, put, hide, dropIM, surfY, riding, screenOf, rnd, irnd, pick, COLS, GY1, easy, getRide, farm, tp, prize, boat });
   Object.assign(BUILD, ZE.BUILD);
 
-  // ======================================================================== planificador ========================================================================
+  // ======================================================================== empezar y acabar ========================================================================
   function start(id) {
     if (E || dead) return false; const def = EVENTS.find(e => e.id === id); if (!def) return false;
-    const ev = BUILD[id](); E = { def, ev, t: 0, dur: ev.dur || rnd(120, 240), lingerT: 0 }; lastId = id; chipKey = '';
-    chip.style.display = 'flex'; banner(def); sfx('event'); life.quietT = 0; life.hideArrow = true; paintChip(def, 0, ev.prog().total, ''); return true;
+    const ev = BUILD[id](); E = { def, ev, lingerT: 0 }; chipKey = '';
+    chip.style.display = 'flex'; banner(def); sfx('event'); paintChip(def, 0, ev.prog().total, ''); return true;
   }
+  function clear() { E.ev.cleanup(); E = null; chip.style.display = 'none'; arrow.hide(); }
+  // stop(): lo cierra desde fuera (feria, oficio). Si ya estaba terminado cuenta como hecho (onDone); si no, como cortado (onCut).
   function stop(quiet = true) {
-    if (!E) return; E.ev.cleanup(); E = null; chip.style.display = 'none'; arrow.hide(); life.hideArrow = false; nextT = rnd(120, 180); life.quietT = 0; if (!quiet) sfx('tap');
+    if (!E) return; const id = E.def.id, done = E.ev.done; clear(); if (!quiet) sfx('tap');
+    (done ? api.onDone : api.onCut)?.(id);
   }
-  // Elige el siguiente: primero la rareza (60/30/10), luego entre los de esa rareza pesa más la zona donde está Ian (x6; 'any' x2; el resto x1).
-  function pickEvent(zone = zoneAt(player.x, player.z), r = Math.random()) {
-    const rar = r < .6 ? 'c' : r < .9 ? 'u' : 'r'; let pool = EVENTS.filter(e => e.id !== lastId && e.rar === rar); if (!pool.length) pool = EVENTS.filter(e => e.id !== lastId);
-    const w = e => (e.zone === zone ? 6 : e.zone === 'any' ? 2 : 1); let t = Math.random() * pool.reduce((a, e) => a + w(e), 0);
-    for (const e of pool) { t -= w(e); if (t <= 0) return e; } return pool[0];
+  function quit() { // ❌ del chip: se deja sin castigo
+    if (!E || E.ev.done) return; const id = E.def.id; clear(); sfx('tap'); api.onQuit?.(id);
   }
+  quitB.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); quit(); });
   function update(dt, time, busy) {
-    time0 = time; if (busy || dead) return;
-    const tdt = dt * life.timeScale;
-    if (E) {
-      E.t += tdt; E.ev.update(dt, time); const p = E.ev.prog(); paintChip(E.def, p.n, p.total, p.extra);
-      aim(E.ev.done || E.ev.byeing ? null : E.ev.target());
-      if (E.ev.done) { E.lingerT += dt; if (E.lingerT > 3.5) stop(); }
-      else if (E.t > E.dur) { if (E.ev.bye) { if (!E.ev.byeing) E.ev.bye(); E.lingerT += dt; if (E.lingerT > 1.1) stop(false); } else stop(false); }
-      return;
-    }
-    nextT -= tdt;
-    if (nextT <= 0 || (life.quietT >= 150 && !life.busy && !life.blocked)) {
-      if (life.busy || life.blocked) { nextT = 20; return; } // con una misión o una obra en marcha, se espera
-      start(pickEvent().id);
-    }
+    time0 = time; if (busy || dead || !E) return;
+    E.ev.update(dt, time); const p = E.ev.prog(); paintChip(E.def, p.n, p.total, p.extra); quitB.style.visibility = E.ev.done ? 'hidden' : '';
+    aim(E.ev.done ? null : E.ev.target());
+    if (E.ev.done) { E.lingerT += dt; if (E.lingerT > 3.5) stop(); }
   }
   const api = {
-    update, start, stop, EVENTS, pickEvent, zoneAt: () => zoneAt(player.x, player.z),
+    update, start, stop, quit, EVENTS, onDone: null, onQuit: null, onCut: null,
     marks: () => (E ? E.ev.marks() : []),
     get active() { return !!E; },
-    get state() { return E ? { id: E.def.id, t: +E.t.toFixed(1), dur: +E.dur.toFixed(0), n: E.ev.prog().n, total: E.ev.prog().total, done: E.ev.done, carry: E.ev.carry } : null; },
-    get ev() { return E?.ev || null; },
-    get nextT() { return nextT; }, set nextT(v) { nextT = v; },
+    get state() { return E ? { id: E.def.id, n: E.ev.prog().n, total: E.ev.prog().total, done: E.ev.done, carry: E.ev.carry } : null; },
+    get ev() { return E?.ev || null; }, get quitBtn() { return quitB; }, get chip() { return chip; },
     dispose() {
       dead = true; ZE.dispose(); if (E) { E.ev.cleanup(); E = null; } anims.forEach(a => a.cancel()); nodes.forEach(n => n.remove()); arrow.remove();
       for (const s of [...sprites]) dropSprite(s); for (const m of spriteMats.values()) m.dispose(); for (const t of texCache.values()) t.dispose();
-      ringG.dispose(); colG.dispose(); ringM.dispose(); colM.dispose(); life.hideArrow = false;
+      ringG.dispose(); colG.dispose(); ringM.dispose(); colM.dispose();
     },
   };
   return api;

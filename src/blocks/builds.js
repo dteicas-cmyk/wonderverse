@@ -1,18 +1,16 @@
-// Ciudad viva V-2: misiones de construir. Un vecino espera en la puerta de la parcela con ❗ y un bocadillo de dibujos; ✅ para aceptar;
-// flechas al sitio; piezas fantasma brillantes que se rellenan (la barra elige sola el material); al acabar: confeti, fanfarria y un REGALO
-// (un bloque nuevo para la barra). Solo en el mundo 'city'. Todo con dibujos; ningún texto para el niño.
-// Para una misión nueva: una fila en DEFS (id, icon, ask, site, cells(easy) -> [[x,y,z,bloque]], gift: [bloques], logs: n si hay que traer troncos).
-// Una misión de construir a la vez (y bloquea las micromisiones de life.js mientras dura); abandonar con ❌ no quita nada: lo puesto se queda en el mundo.
+// Ciudad viva V-2: misiones de construir. El plan (blocks/plan.js) llama a start(id); flechas al sitio; piezas fantasma brillantes que se rellenan
+// (la barra elige sola el material); al acabar: confeti, fanfarria, el vecino que viene a dar las gracias y un REGALO (un bloque nuevo para la barra).
+// Solo en el mundo 'city'. Todo con dibujos; ningún texto para el niño.
+// Para una misión nueva: una fila en DEFS (id, icon, ask, site, cells(easy) -> [[x,y,z,bloque]], gift: [bloques], logs: n si hay que traer troncos) y ponerla en las tandas de plan.js.
+// Una misión de construir a la vez; abandonar con ❌ no quita nada: lo puesto se queda en el mundo. onDone / onQuit avisan de cómo acaba.
 import * as THREE from '../vendor/three/three.module.js';
 import { B, BLOCKS } from './world.js';
 import { createAvatar } from './avatar.js';
-import { PLOT, LOGPILE } from './city.js';
+import { LOGPILE } from './city.js';
 import { icon as blockIcon } from './hotbar.js';
 import { edgeArrow } from '../core/ui.js';
 
 const GY1 = 25;
-const DOOR = { x: 109.6, z: 122.8 }; // junto a la puerta de la parcela (hueco de la valla x=107, z 118..121), dentro, al lado del camino
-const NUMS = ['0️⃣', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣'];
 const fillBox = (out, x0, y0, z0, x1, y1, z1, id) => { for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) out.push([x, y, z, id]); return out; };
 
 export const DEFS = [
@@ -72,28 +70,17 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
     c.font = `96px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e, 64, 70);
     const t = new THREE.CanvasTexture(cv); texCache.set(e, t); return t;
   }
-  function balloonTex() {
-    if (texCache.has('balloon')) return texCache.get('balloon');
-    const cv = document.createElement('canvas'); cv.width = cv.height = 192; const c = cv.getContext('2d');
-    c.fillStyle = '#fff'; c.strokeStyle = '#ff9f1a'; c.lineWidth = 12; c.beginPath(); c.arc(96, 86, 74, 0, 7); c.fill(); c.stroke();
-    c.beginPath(); c.moveTo(72, 150); c.lineTo(96, 188); c.lineTo(120, 150); c.closePath(); c.fill(); c.stroke();
-    c.beginPath(); c.arc(96, 86, 62, 0, 7); c.fillStyle = '#fff'; c.fill();
-    c.font = `92px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🏗️', 96, 92);
-    const t = new THREE.CanvasTexture(cv); texCache.set('balloon', t); return t;
-  }
   function sprite(tex, scale, depthTest = true) {
     const m = new THREE.SpriteMaterial({ map: tex, transparent: true, fog: false, depthTest, depthWrite: false });
     const s = new THREE.Sprite(m); s.scale.set(scale, scale, 1); s.renderOrder = depthTest ? 4 : 6; s.frustumCulled = false; s.visible = false; scene.add(s); sprites.add(s); return s;
   }
 
-  // ---- el vecino de la puerta ----
+  // ---- el vecino que viene a dar las gracias ----
   const nb = (() => {
     const av = createAvatar({ shirt: 1, hat: 1, hairC: 0x4a3320, skinC: 0xe8b48a, pants: 0x3b4b6b }); av.root.visible = false; scene.add(av.root);
-    const mkr = sprite(balloonTex(), 3.4, false);
-    return { av, mk: mkr, x: DOOR.x, y: GY1, z: DOOR.z, yaw: -Math.PI / 2, hop: 0, waveT: 0, on: false, s: { x: 0, y: 0, z: 0, speed: 0, mx: 0, mz: 0, camYaw: 0, onGround: true, vy: 0, wet: false, groundY: 0, face: 0, wave: false } };
+    return { av, x: 0, y: GY1, z: 0, yaw: -Math.PI / 2, hop: 0, waveT: 0, on: false, s: { x: 0, y: 0, z: 0, speed: 0, mx: 0, mz: 0, camYaw: 0, onGround: true, vy: 0, wet: false, groundY: 0, face: 0, wave: false } };
   })();
-  const setNb = (on, x, y, z) => { nb.on = on; nb.av.root.visible = on; if (x != null) { nb.x = x; nb.y = y; nb.z = z; } if (!on) nb.mk.visible = false; };
-  const ndist = () => Math.hypot(nb.x - player.x, nb.z - player.z);
+  const setNb = (on, x, y, z) => { nb.on = on; nb.av.root.visible = on; if (x != null) { nb.x = x; nb.y = y; nb.z = z; } };
   function updNb(dt, time) {
     if (!nb.on) return;
     const dx = player.x - nb.x, dz = player.z - nb.z, s = nb.s;
@@ -101,8 +88,6 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
     if (nb.hop > 0) nb.hop = Math.max(0, nb.hop - dt); if (nb.waveT > 0) nb.waveT -= dt;
     s.x = nb.x; s.y = nb.y + (nb.hop > 0 ? Math.abs(Math.sin(nb.hop * 6)) * .6 : 0); s.z = nb.z; s.speed = 0; s.mx = s.mz = 0; s.groundY = nb.y; s.face = nb.yaw; s.camYaw = nb.yaw; s.wave = nb.waveT > 0 || nb.hop > 0; s.onGround = !(nb.hop > 0);
     nb.av.update(dt, s);
-    const m = nb.mk; m.visible = S === 'offer' && ndist() < 150;
-    if (m.visible) { m.position.set(nb.x, nb.y + 3.5 + Math.abs(Math.sin(time * 3.2)) * .7, nb.z); const dd = Math.hypot(nb.x - camera.position.x, nb.z - camera.position.z), k = 3.4 * Math.max(.4, Math.min(2.2, dd / 14)) * (1 + Math.sin(time * 6.4) * .05); m.scale.set(k, k, 1); }
   }
   const anchor = () => { v3.set(nb.x, nb.y + 2.4, nb.z).project(camera); if (v3.z > 1) return null; const r = host.getBoundingClientRect(); return { x: r.left + (v3.x * .5 + .5) * r.width, y: r.top + (1 - (v3.y * .5 + .5)) * r.height }; };
   const talk = (icons, duration = 5000, key) => say('', { icons, anchor, key: 'builds', duration, line: key ? ['vecino', key] : undefined });
@@ -159,60 +144,49 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
   const dogSit = () => { dogPlace(89.5, 139.5, 0); dog.state = 'sit'; }; // dentro de la caseta, mirando a la puerta (sur)
   const dogRun = () => { dogPlace(94.5, 143.5, Math.PI / 2); dog.tx = 89.5; dog.tz = 141.6; dog.next = [89.5, 139.5]; dog.state = 'run'; };
 
-  // ---- pantalla: misión actual (dentro del contador de life.js), ✅ del vecino ----
+  // ---- pantalla: misión actual (dentro del contador de life.js) ----
   const missBox = mk('div', 'display:none;align-items:center;gap:10px;padding:6px 8px 6px 22px;border-radius:60px;background:#fffdf6;border:5px solid #fff;box-shadow:0 0 0 3px #f0b46a,0 10px 20px rgba(0,0,0,.3);pointer-events:auto');
   const missIcons = mk('div', 'display:flex;gap:6px;align-items:center;font-size:52px;line-height:1');
   const barOut = mk('div', 'width:150px;height:26px;border-radius:14px;background:#e9e1d0;border:3px solid #fff;box-shadow:inset 0 2px 4px rgba(0,0,0,.2);overflow:hidden;display:none'), barIn = mk('div', 'height:100%;width:0;background:linear-gradient(#ffd86b,#ff9f1a);transition:width .3s');
   barOut.append(barIn);
   const quit = mk('button', 'width:84px;height:84px;border-radius:50%;border:5px solid #fff;background:linear-gradient(#ffb0a8,#ff6f63);box-shadow:0 6px 0 #c9453a,0 10px 16px rgba(0,0,0,.3);font-size:44px;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:none', '❌');
   quit.setAttribute('aria-label', 'Dejar la obra'); isolate(quit); isolate(missBox);
-  missBox.append(missIcons, barOut, quit); (life.hud || host).append(missBox); nodes.push(missBox);
-  const okBtn = mk('button', 'position:absolute;left:50%;bottom:210px;margin-left:-60px;width:120px;height:120px;border-radius:50%;border:6px solid #fff;background:linear-gradient(#b8f5a0,#4cc65a);box-shadow:0 8px 0 #2f8f3a,0 14px 22px rgba(0,0,0,.3);font-size:70px;line-height:1;padding:0;cursor:pointer;z-index:7;display:none;align-items:center;justify-content:center;touch-action:none', '<span style="pointer-events:none;animation:wvBuildPulse 1s ease-in-out infinite">✅</span>');
-  okBtn.setAttribute('aria-label', 'Aceptar la obra'); isolate(okBtn); host.append(okBtn); nodes.push(okBtn);
-  const st = document.createElement('style'); st.textContent = '@keyframes wvBuildPulse{0%,100%{scale:1}50%{scale:1.1}}'; document.head.append(st); nodes.push(st);
+  missBox.className = 'wv-miss'; missBox.append(missIcons, barOut, quit); (life.hud || host).append(missBox); nodes.push(missBox);
   const arrow = edgeArrow(host, { icon: '🌉' }); nodes.push(arrow.el);
   const arrowIcon = arrow.el.querySelector('.wv-edge-i');
   const aim = (x, y, z, e) => { if (arrowIcon && arrowIcon.textContent !== e) arrowIcon.textContent = e; v3.set(x, y, z).project(camera); arrow.update(v3.x, v3.y, v3.z > 1); };
 
   // ---- estado ----
-  // 'wait' (cuenta atrás) · 'offer' (el vecino espera en la puerta) · 'fetch' (traer troncos) · 'site' (ir al sitio) · 'build' (fantasmas)
+  // 'idle' (sin obra) · 'fetch' (traer troncos) · 'site' (ir al sitio) · 'build' (fantasmas)
   const touched = new Set(); let dogChecked = false;
-  let S = 'wait', cd = 8, D = null, cells = [], logs = 0, logsAnim = 0, greeted = false, progress = 0, total = 0, missingN = 0, pollT = 0, needId = null, lastNeedKey = '';
+  let S = 'idle', D = null, cells = [], logs = 0, logsAnim = 0, progress = 0, total = 0, missingN = 0, pollT = 0, needId = null, lastNeedKey = '';
   const log = [], ev = (...a) => { log.push(a.join(' ')); if (log.length > 40) log.shift(); };
-  const inPlot = () => player.x > PLOT.x0 - 3 && player.x < PLOT.x1 + 4 && player.z > PLOT.z0 - 3 && player.z < PLOT.z1 + 4;
   const active = () => S === 'fetch' || S === 'site' || S === 'build';
 
-  function candidates() {
-    const built = builtList(), left = DEFS.filter(d => !built.includes(d.id));
-    const pool = left.length ? left : DEFS.filter(d => d.cells(easy).some(([x, y, z]) => !BLOCKS[world.get(x, y, z)]?.solid)); // todas hechas: solo las que ya no están
-    return pool;
-  }
-  function makeOffer(id) {
-    const pool = candidates(); let d = id ? DEFS.find(q => q.id === id) : null;
-    if (!d) { const built = builtList(); d = !built.length ? pool.find(q => q.id === 'puente') || pool[0] : pool[(Math.random() * pool.length) | 0]; }
-    if (!d) return false;
-    D = d; S = 'offer'; greeted = false; setNb(true, DOOR.x, GY1, DOOR.z); nb.waveT = 2; nb.yaw = -Math.PI / 2; ev('offer', d.id); sfx('pop');
-    return true;
+  // ¿Está ya toda la obra en el mundo? (se cargan sus trozos, con los cambios guardados, para mirarlo de verdad)
+  function complete(id) {
+    const d = DEFS.find(q => q.id === id); if (!d) return false;
+    return d.cells(easy).every(([x, y, z]) => { world.ensure(x >> 4, z >> 4); return !!BLOCKS[world.get(x, y, z)]?.solid; });
   }
   function paintHud() {
-    if (!active()) { missBox.style.display = 'none'; life.blocked = false; return; }
-    life.blocked = true; missBox.style.display = 'flex'; missIcons.textContent = ''; barOut.style.display = 'none';
+    if (!active()) { missBox.style.display = 'none'; return; }
+    missBox.style.display = 'flex'; missIcons.textContent = ''; barOut.style.display = 'none';
     if (S === 'fetch') { for (let k = 0; k < D.logs; k++) { const s = mk('span', `font-size:40px;opacity:${k < logs ? 1 : .35}`, '🪵'); missIcons.append(s); } }
     else if (S === 'site') for (const e of [D.icon, '📍']) missIcons.append(mk('span', '', e));
     else { missIcons.append(mk('span', '', D.icon)); barOut.style.display = 'block'; barIn.style.width = Math.round(progress * 100) + '%'; }
   }
-  function accept() {
-    if (S !== 'offer' || !D || life.busy) return false;
-    okBtn.style.display = 'none'; setNb(false); sfx('ok'); ev('accept', D.id);
-    cells = D.cells(easy); total = cells.length; logs = 0; logsAnim = 0; progress = 0;
+  function start(id) {
+    const d = DEFS.find(q => q.id === id); if (!d || active() || dead) return false;
+    D = d; setNb(false); sfx('ok'); ev('accept', D.id);
+    cells = D.cells(easy); total = cells.length; logs = 0; logsAnim = 0; progress = 0; lastNeedKey = '';
     S = D.logs && !touched.has(D.id) ? 'fetch' : 'site'; // si ya se empezó a construir, los troncos ya se trajeron
     paintHud(); return true;
   }
   function abandon() {
-    if (!active()) return; ev('abandon', D.id); sfx('tap');
-    S = 'offer'; greeted = false; setNb(true, DOOR.x, GY1, DOOR.z); beaconAt(null); carrySpr.visible = false; hotbar.glow?.(null); clearGhosts(); arrow.hide(); paintHud();
+    if (!active()) return; const id = D.id; ev('abandon', id); sfx('tap');
+    S = 'idle'; D = null; beaconAt(null); carrySpr.visible = false; hotbar.glow?.(null); clearGhosts(); arrow.hide(); paintHud(); api.onQuit?.(id);
   }
-  press(quit, abandon); press(okBtn, accept);
+  press(quit, abandon);
 
   function clearGhosts() { for (const g of ghosts.values()) g.m.count = 0; used.clear(); }
   function sync() { // coloca fantasmas en los huecos y elige el material que hace falta
@@ -261,7 +235,7 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
   }
   function finish() {
     const d = D, c = irnd(d.coins[0], d.coins[1]);
-    S = 'done'; clearGhosts(); ev('complete', d.id, c); markBuilt(d.id); beaconAt(null); carrySpr.visible = false; hotbar.glow?.(null); lastNeedKey = ''; arrow.hide(); paintHud();
+    S = 'idle'; clearGhosts(); ev('complete', d.id, c); markBuilt(d.id); beaconAt(null); carrySpr.visible = false; hotbar.glow?.(null); lastNeedKey = ''; arrow.hide(); paintHud();
     life.give(c, 1); life.celebrate(c, 1);
     const [gx, gy, gz] = groundNear(); setNb(true, gx, gy, gz); nb.hop = 2.6; nb.waveT = 3; parts.burst(Math.floor(gx), Math.floor(gy), Math.floor(gz), 0xffe066);
     for (const [dx, dz, cc] of [[1, 0, 0xff8fa3], [-1, 0, 0x6ad1ff], [0, 1, 0x8be05a]]) parts.burst(Math.floor(gx + dx), Math.floor(gy), Math.floor(gz + dz), cc);
@@ -269,22 +243,13 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
     if (d.id === 'caseta') later(() => { dogRun(); sfx('quack'); }, 1200);
     const g = gift(); if (g != null) later(() => popGift(g), 1800); ev('gift', g);
     later(() => { setNb(false); }, 5200);
-    cd = rnd(180, 360); S = 'wait'; D = null; // la siguiente, al cabo de 3-6 minutos de juego (o antes si Ian vuelve a la parcela, ver update)
-    api.lastGift = g;
+    D = null; api.lastGift = g; api.onDone?.(d.id);
   }
 
   function update(dt, time, busy) {
     if (busy) { arrow.hide(); return; } // oficio o feria en marcha: sin flecha de la obra (vuelve al acabar)
-    const tdt = dt * (life.timeScale || 1);
     updNb(dt, time); updDog(dt, time);
     if (!dogChecked && Math.hypot(89.5 - player.x, 139.5 - player.z) < 60 && world.loaded(89, 139)) { dogChecked = true; if (builtList().includes('caseta') && DEFS[1].cells().every(([x, y, z]) => BLOCKS[world.get(x, y, z)]?.solid)) dogSit(); }
-    if (S === 'wait') { cd -= tdt; if (cd <= 0 && inPlot() && !life.busy) makeOffer(); }
-    if (S === 'offer') {
-      const d = ndist(), show = !!D && !life.busy && d < 9 && nb.on;
-      if (d < 7 && !greeted && nb.on) { greeted = true; nb.waveT = 2.6; sfx('pop'); talk(D.ask, 6500, D.id); }
-      if (d > 14) greeted = false;
-      if (show !== (okBtn.style.display !== 'none')) okBtn.style.display = show ? 'flex' : 'none';
-    } else if (okBtn.style.display !== 'none') okBtn.style.display = 'none';
     // troncos sobre Ian y flechas
     let ae = null; carrySpr.visible = false;
     if (S === 'fetch') {
@@ -301,13 +266,11 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
       const t = D?.site; if (t && Math.hypot(t.x - player.x, t.z - player.z) > 22) ae = [t.x, GY1 + 3, t.z, D.icon];
     }
     if (S === 'fetch' || (S === 'site' && D?.logs)) { carrySpr.material.map = emojiTex('🪵'); carrySpr.visible = logs > 0; carrySpr.position.set(player.x, player.y + (CARRY_H[getRide?.()] || 2.5) + Math.sin(time * 4) * .12, player.z); }
-    life.hideArrowB = active();
     if (ae) aim(ae[0], ae[1], ae[2], ae[3]); else arrow.hide();
     if (S === 'build') { bcSpr.visible = false; }
   }
 
   function marks() {
-    if (S === 'offer' && D && nb.on) return [{ x: nb.x, z: nb.z, icon: '👷', badge: '🏗️' }];
     if (S === 'fetch') return [{ x: LOGPILE.x, z: LOGPILE.z, icon: '🪵', badge: '📍' }];
     if (S === 'site' || S === 'build') return [{ x: D.site.x, z: D.site.z, icon: D.icon, badge: '🚧' }];
     return [];
@@ -315,12 +278,13 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
 
   // para pruebas y para build.js
   const api = {
-    update, marks, sync, accept, abandon, DEFS, log,
+    update, marks, sync, start, abandon, complete, DEFS, log, onDone: null, onQuit: null,
     onPlace() { if (S === 'build') { pollT = 0; lastNeedKey = ''; sync(); } },
-    get state() { return { S, id: D?.id || null, logs, progress, total, missing: missingN, cd, cells: cells.length, built: builtList(), nbOn: nb.on, greeted, need: needId, lastGift: api.lastGift ?? null, dog: dog.state, dogPos: [dog.x, dog.z] }; },
-    get nb() { return nb; }, get okBtn() { return okBtn; }, get quitBtn() { return quit; }, get missBox() { return missBox; }, get cdEnd() { return cd; }, set cd(v) { cd = v; },
+    get active() { return active(); },
+    get state() { return { S, id: D?.id || null, logs, progress, total, missing: missingN, cells: cells.length, built: builtList(), nbOn: nb.on, need: needId, lastGift: api.lastGift ?? null, dog: dog.state, dogPos: [dog.x, dog.z] }; },
+    get nb() { return nb; }, get quitBtn() { return quit; }, get missBox() { return missBox; },
     get ghostCount() { let n = 0; for (const g of ghosts.values()) n += g.m.count; return n; },
-    force(id) { if (active()) abandon(); S = 'wait'; return makeOffer(id); },
+    force(id) { if (active()) abandon(); return start(id); }, // para pruebas
     fill(n = 1e9, upTo) { // para pruebas: pone los bloques que faltan (n como máximo) con el sistema de cambios real
       let k = 0; edits.begin();
       for (const [x, y, z, id] of cells) { if (k >= n) break; if (BLOCKS[world.get(x, y, z)]?.solid) continue; edits.setCell(x, y, z, id); k++; }
@@ -332,7 +296,7 @@ export function createBuilds({ scene, world, camera, player, host, atlas, save, 
       scene.remove(nb.av.root); nb.av.dispose(); scene.remove(bc); scene.remove(dog.g); dogMats.forEach(m => m.dispose());
       for (const s of [...sprites]) { scene.remove(s); s.material.dispose(); }
       for (const g of ghosts.values()) { scene.remove(g.m); g.m.dispose(); g.mat.dispose(); g.tex.dispose(); } geo.dispose(); ringG.dispose(); colG.dispose(); ringM.dispose(); colM.dispose();
-      for (const t of texCache.values()) t.dispose(); life.blocked = false; life.hideArrowB = false;
+      for (const t of texCache.values()) t.dispose();
     },
   };
   return api;

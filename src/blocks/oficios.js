@@ -172,7 +172,7 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
   function start(i) {
     if (typeof i === 'string') i = STARTS.findIndex(s => s.key === i || s.id === i);
     if (G || dead || i < 0 || i >= STARTS.length) return false; const st = STARTS[i];
-    if (events?.active) events.stop(true); life.blocked = true; life.hideArrow = true; guide?.hide?.();
+    if (events?.active) events.stop(true); guide?.hide?.();
     const lv = easy ? Math.min(3, getLv(st.id)) : getLv(st.id);
     G = { id: st.id, icon: st.icon, i, game: null, done: false, coins: 0, t: 0, level: lv, help: helpNext[st.id], rest: 0 }; make();
     armed[i] = false; dwell = 0; chipKey = ''; bub.style.display = 'none'; shownI = -1; chip.style.display = 'flex'; exitB.style.display = 'flex'; sfx('event');
@@ -185,7 +185,7 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
     if (!G.done) { // turno abandonado (❌ o alejarse): sin castigo; tras 3 seguidos baja 1 nivel y el siguiente trae ayuda
       abandon[G.id]++; if (abandon[G.id] >= 3) { abandon[G.id] = 0; helpNext[G.id] = true; if (G.level > 1) setLv(G.id, G.level - 1); }
     }
-    disposeGame(); G = null; chip.style.display = 'none'; exitB.style.display = 'none'; lvPop?.remove(); lvPop = null; life.blocked = false; life.hideArrow = false; life.quietT = 0; if (!quiet) sfx('tap');
+    disposeGame(); G = null; chip.style.display = 'none'; exitB.style.display = 'none'; lvPop?.remove(); lvPop = null; if (!quiet) sfx('tap');
   }
 
   const siteOk = i => { const s = SITES[STARTS[i].key]; if (!s.exists) return true; return world.loaded(Math.floor(s.x), Math.floor(s.z)) && s.exists(world); }; // algún sitio (parque de bici) solo existe si el trozo no se modificó
@@ -201,7 +201,7 @@ export function createOficios({ scene, world, camera, player, host, life, save, 
     if (G) {
       G.t += dt; const st = STARTS[G.i];
       if (Math.hypot(player.x - st.w.cx, player.z - st.w.cz) > st.w.r) { end(true); return; } // se alejó demasiado
-      life.blocked = true; G.game.update(dt, time); paintChip(G.game.prog());
+      G.game.update(dt, time); paintChip(G.game.prog());
       if (G.done) { G.rest -= dt; if (G.rest <= 0) restart(); }
       return;
     }

@@ -1,3 +1,14 @@
+## 2026-12-25 · Plan de misiones: de una en una (wv-c.45)
+- Diego: "cada vez que te cruzas con alguien, una misión; es un lío". Ahora hay UNA misión cada vez (src/blocks/plan.js, nuevo). Ya no hay vecinos con ❗, ni obras que se ofrecen en la puerta, ni eventos al azar: recados (life.js), obras (builds.js) y eventos (events.js) solo empiezan cuando los pide el plan con start(id) y avisan con onDone/onQuit. ESTO SUSTITUYE la regla de "vida" de eventos al azar cada 2-3 min: el ritmo lo da la siguiente llamada (12 s después de acabar una).
+- Hilo conductor: llama Menta (tarjeta arriba: Menta + quién espera + dibujo de la misión, 📞 sí / ❌ ahora no). En los recados, la flecha lleva hasta el vecino, que espera quieto (fase 'meet') y lo cuenta allí con su voz.
+- Sin insistir: el timbre suena una vez (3 toques). Si dice que no o deja la misión a medias, silencio (fase 'off') hasta que elija en el panel; al volver a entrar en la ciudad se llama una vez.
+- Panel 📋 (bajo la tienda): hechas ✅, la de ahora y las que quedan; se puede tocar CUALQUIERA de las pendientes para hacerla. 🏆 = tandas completas.
+- Tandas (TANDAS en plan.js): T1 de 8; T2-T7 de 5 con misiones nuevas y más largas (lv = nivel: más entregas, más cosas, más lejos, más monedas); desde la T8 se generan solas sin fin. Dejar 3 veces una misión le baja el nivel. Premio de tanda: 50 / 30 monedas.
+- Los eventos ya no caducan. El portal no se puede cruzar en vehículo y el castillo solo cuenta la arena puesta durante el evento.
+- Guardado: save.life.plan = { t, list, total }; las obras ya construidas cuentan como hechas al llegar su turno.
+- Probado (Playwright 1180x820 y 820x1180 táctil, con teletransporte): T1 entera, 21/21 eventos, 14 recados en nivel 0 y 4, 4 obras, tandas 8-10, decir que no, elegir otra, abandonar, feria a mitad, recarga, guardados antiguos y corruptos; 0 errores de consola. Sin probar: iPad real, sonido del timbre y voces, llegar a pie.
+- Pendiente: Menta no tiene frase propia para la llamada ("¡Te están esperando!"); usa '¡Vamos!'. Grabarla necesita la clave de ElevenLabs. La voz tip-vecinos ya no se usa. Una llamada puede empezar debajo de la pantalla de subida de rango (dura unos 4 s; la tarjeta sigue después).
+
 ## 2026-12-18 · Repaso general a petición de Diego (wv-c.39)
 - Revisado en 1180x820, 820x1180, 1024x768 y 768x1024 (táctil): botones a pie, en los 6 vehículos, durante un evento, 3 oficios, feria y obra; prueba de humo de los 21 eventos, 9 oficios y 3 casetas; guardado al recargar (monedas, bloques puestos, vehículos al garaje). 0 errores en consola.
 - Arreglado (barra de bloques en VERTICAL): con 16 bloques la barra se convertía en una cuadrícula de 4 filas en mitad de la pantalla. Ahora, con muchos bloques, en las dos posiciones es una fila abajo con ◀ ▶, desplazada a la derecha para dejar libre el joystick (hotbar.js, clase .many para ambas orientaciones).
@@ -52,6 +63,7 @@
 - Pistas: kart.js exporta kartRig (rivales) y wheelGeo; oficiosgames3.js exporta circuit (polilínea suavizada con Chaikin), SITES3; BIKEPARK en city.js tiene ramps con `lip` (borde) para colocar estrellas.
 
 ## Próxima tarea
+**2026-12-25: ESPERAR a que Diego/Ian prueben el plan de misiones (wv-c.45) y digan qué sigue. Las misiones nuevas se añaden a TANDAS en plan.js, nunca como ofertas sueltas ni eventos al azar.**
 **2026-12-18: MUNDO SUBTERRÁNEO (hilo "Añadir mundo subterráneo") TERMINADO: las 5 tandas hechas (wv-c.40..44). Próxima tarea: ESPERAR a que Diego/Ian lo prueben en el iPad (fluidez en pisos 2-3, si Ian entiende el puente de la cámara del tesoro, tamaño de toque de los topos, si se ve la vagoneta fantasma) y digan qué sigue. No empezar nada nuevo sin su visto bueno.**
 - 2026-12-19 (tarea nocturna): sin cambios en el juego; se sigue esperando la prueba de Diego/Ian del mundo subterráneo.
 - 2026-12-22 (tarea nocturna): sin cambios en el juego; Diego aún no ha dicho nada de la prueba del mundo subterráneo. Se sigue esperando.
