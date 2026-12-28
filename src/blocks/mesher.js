@@ -3,6 +3,7 @@
 // ChunkView carga, malla y descarga trozos alrededor del jugador poco a poco (presupuesto de tiempo por fotograma).
 import * as THREE from '../vendor/three/three.module.js';
 import { BLOCKS, OPAQUE, IS_RAIL, B, H, CS, ckey, kcx, kcz } from './world.js';
+import { isHueco } from './hogar.js';
 import { tileUV } from './textures.js';
 
 const AXL = [.8, 1, .7]; // brillo por eje de la cara (x, y, z); abajo se sustituye por .5
@@ -77,6 +78,10 @@ const LQ = [0, 0, 0], NB = [0, 0, 0];
 function emitModel(def, buf, pad, pi, wx, y, wz) {
   const rot = def.rot, R = ROT[rot];
   for (const bx of def.boxes) {
+    if (bx.e) { // marco del hueco: sin barra hacia otro hueco con la misma orientación (se unen en una abertura grande)
+      const [ex, ez] = R(bx.e[0], 0), nid = pad[pi + ex + bx.e[1] * PL + ez * PW];
+      if (isHueco(nid) && !((BLOCKS[nid].rot ^ rot) & 1)) continue;
+    }
     const b = bx.b, t = bx.t, one = typeof t === 'number';
     for (let i = 0; i < 6; i++) {
       if (bx.skip && i < 2) continue;

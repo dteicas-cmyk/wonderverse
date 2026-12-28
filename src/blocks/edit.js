@@ -1,7 +1,7 @@
 // Edición del mundo: rayo por vóxeles (Amanatides-Woo), reglas de poner/quitar, diferencias con la isla generada y partículas.
 import * as THREE from '../vendor/three/three.module.js';
 import { B, BLOCKS, SOLID, IS_RAIL, H } from './world.js';
-import { COLORS as HOGAR_COLORS, doorInfo, doorId, ITEM_OF, rotFromYaw } from './hogar.js';
+import { COLORS as HOGAR_COLORS, doorInfo, doorId, ITEM_OF, rotFromYaw, isHueco, rotOf } from './hogar.js';
 
 export const REACH = 5;
 // Colores de cada bloque para iconos y partículas.
@@ -76,6 +76,23 @@ export class Edits {
     if (BLOCKS[id].kind === 'cross' && !SOLID[w.get(x, y - 1, z)]) return false; // las flores necesitan suelo
     return !(BLOCKS[id].solid && inPlayer(x, y, z, p));
   }
+  // Hueco: al tocar una pared (cara lateral de un cubo) la abertura ocupa el sitio de ese bloque; al tocar otro hueco, sigue hacia arriba (dos = puerta).
+  // Devuelve la celda, null si no se puede, o undefined si no es el caso (se pone como cualquier bloque).
+  openCell(h, id) {
+    if (!isHueco(id) || h.ny || !(h.nx || h.nz)) return undefined;
+    const w = this.world, cube = y => { const d = BLOCKS[w.get(h.x, y, h.z)]; return y > 1 && y < H && d.solid && (d.kind === 'opaque' || d.kind === 'trans'); };
+    if (cube(h.y)) return [h.x, h.y, h.z];
+    if (!isHueco(w.get(h.x, h.y, h.z))) return undefined;
+    return cube(h.y + 1) || (h.y + 1 < H && w.get(h.x, h.y + 1, h.z) === B.AIR) ? [h.x, h.y + 1, h.z] : null;
+  }
+  // Giro del hueco: como el hueco pegado en vertical; si no, según la pared en la que está; si no, según la cara tocada o hacia donde mira Ian.
+  huecoRot(x, y, z, h, yaw) {
+    const w = this.world, wall = (a, b) => { const d = BLOCKS[w.get(a, y, b)]; return d.solid || isHueco(w.get(a, y, b)); };
+    for (const dy of [-1, 1]) { const n = w.get(x, y + dy, z); if (isHueco(n)) return rotOf(n); }
+    const ax = wall(x - 1, z) + wall(x + 1, z), az = wall(x, z - 1) + wall(x, z + 1);
+    if (ax !== az) return ax > az ? 0 : 1;
+    return h && (h.nx || h.nz) ? (h.nx ? 1 : 0) : rotFromYaw(yaw) & 1;
+  }
   // Celda donde poner: la cara apuntada; si el jugador estorba, encima del bloque apuntado; en el aire, bajo los pies (torre de salto).
   placeCell(h, has, p, id) {
     const air = !p.onGround && BLOCKS[id].solid;
@@ -91,7 +108,7 @@ export class Edits {
   put(x, y, z, id, yaw = 0, isRot = false) {
     const it = ITEM_OF(id);
     if (!it || id !== it.base) { this.setCell(x, y, z, id); return id; }
-    const rot = isRot ? yaw & 3 : rotFromYaw(yaw);
+    const rot = it.kind === 'hueco' && !isRot ? this.huecoRot(x, y, z, null, yaw) : isRot ? yaw & 3 : rotFromYaw(yaw);
     if (it.kind === 'door') { this.setCell(x, y, z, doorId(it, 0, 0, rot)); this.setCell(x, y + 1, z, doorId(it, 0, 1, rot)); } else this.setCell(x, y, z, it.base + rot);
     return it.kind === 'door' ? doorId(it, 0, 0, rot) : it.base + rot;
   }

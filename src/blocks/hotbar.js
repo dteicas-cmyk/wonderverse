@@ -1,7 +1,7 @@
 // Barra de bloques (abajo, centro) y botones de deshacer/rehacer. Solo iconos; cubitos dibujados con las texturas reales del atlas.
 import { B, BLOCKS } from './world.js';
 import { TS, N } from './textures.js';
-import { iconBoxes } from './hogar.js';
+import { iconBoxes, isHueco } from './hogar.js';
 
 const CSS = `
 .wv-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:grid;grid-template-columns:repeat(var(--c,6),80px);gap:8px;padding:14px 14px 10px;border-radius:30px;background:rgba(30,50,80,.38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none}
@@ -77,7 +77,14 @@ function itemIcon(id) {
 }
 
 // Dibuja un cubito isométrico: arriba (brillo 1), izquierda (.8), derecha (.65). Flores: el dibujito suelto.
+// Icono del hueco: marco de madera de frente con el agujero vacío (de lado parecería un cubo macizo).
+function frameIcon(atlas) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  const T = 9; c.fillStyle = '#4a2e16'; c.fillRect(12, 12, 104, 104); c.drawImage(atlas, (T % N) * TS, ((T / N) | 0) * TS, TS, TS, 17, 17, 94, 94);
+  c.fillRect(33, 33, 62, 62); c.clearRect(38, 38, 52, 52); return cv;
+}
 export function icon(atlas, id) {
+  if (isHueco(id)) return frameIcon(atlas);
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.scale(2, 2);
   const b = BLOCKS[id], tile = t => [(t % N) * TS, ((t / N) | 0) * TS];

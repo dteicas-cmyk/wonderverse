@@ -44,25 +44,41 @@ export function createAlbum({ host, save, secrets, stars, explore, sfx, guide, l
   }
   function paint() {
     if (!shell) return; const body = shell.querySelector('.alb-body'); body.textContent = '';
+    const cards = el('display:grid;gap:14px');
     const c = counts(), t = totals();
     try { ranks?.renderInto(body); } catch {} // rango 🛡️ y medallas 🏅 (V-7)
     for (const [icon, kind, color] of SECTIONS) {
-      const row = el('display:flex;align-items:center;gap:14px;margin:0 0 14px;padding:10px 14px;border-radius:26px;background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:4px solid #c9921a;outline:2px solid ' + color + ';outline-offset:-10px;box-shadow:0 0 18px rgba(0,0,0,.5),inset 0 0 22px rgba(0,0,0,.4)');
+      const row = el('display:flex;align-items:center;gap:14px;padding:10px 14px;min-width:0;border-radius:26px;background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:4px solid #c9921a;outline:2px solid ' + color + ';outline-offset:-10px;box-shadow:0 0 18px rgba(0,0,0,.5),inset 0 0 22px rgba(0,0,0,.4)');
       const head = el('display:flex;flex-direction:column;align-items:center;flex:none;width:110px'); head.append(el('font-size:62px;line-height:1;filter:drop-shadow(0 0 10px ' + color + ')', icon), el('font:800 28px/1.2 system-ui,sans-serif;color:#ffd978;text-shadow:0 0 8px rgba(255,200,60,.6)', c[kind] + '/' + t[kind]));
       const grid = el('display:flex;flex-wrap:wrap;gap:10px;flex:1;min-width:0');
       const has = kind === 'mine' ? i => !!save.get().mine?.seen?.[MINERALS[i].key] : kind === 'stars' ? i => stars?.has(i) : kind === 'places' ? i => explore?.has(i) : kind === 'fish' ? fishHas : i => secrets.has(kind, i);
       for (let i = 0; i < t[kind]; i++) grid.append(slot(kind, i, !!has(i)));
-      row.append(head, grid); body.append(row);
+      row.append(head, grid); cards.append(row);
     }
+    body.append(cards); fit();
   }
+  // Todo el álbum cabe en la pantalla sin deslizar: prueba 1 y 2 columnas y encoge el contenido lo justo (se queda con lo que deje los dibujos más grandes).
+  function fit() {
+    const body = shell?.querySelector('.alb-body'), cards = body?.lastElementChild; if (!cards) return;
+    const fits = z => { body.style.zoom = z; return shell.scrollHeight <= shell.clientHeight && shell.scrollWidth <= shell.clientWidth; };
+    let best = [1, 0];
+    for (const cols of [1, 2]) {
+      cards.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`;
+      let z = 1; while (z > .4 && !fits(z)) z = Math.round((z - .02) * 100) / 100;
+      if (z > best[1]) best = [cols, z];
+    }
+    cards.style.gridTemplateColumns = `repeat(${best[0]},minmax(0,1fr))`; body.style.zoom = best[1];
+  }
+  const ro = new ResizeObserver(() => { if (isOpen) fit(); }); ro.observe(host); // al girar el iPad
+
   function open() {
     document.documentElement.classList.add('wv-ov'); // esconde los bocadillos del mundo mientras está abierto
     if (isOpen || dead) return; isOpen = true; sfx?.('pop');
-    shell = el('position:absolute;inset:0;z-index:12;background:radial-gradient(ellipse at 30% 0%,#2a2170,#0d0b2a 60%,#05040f);overflow:auto;-webkit-overflow-scrolling:touch;padding:18px 22px 28px;box-sizing:border-box;touch-action:pan-y');
+    shell = el('position:absolute;inset:0;z-index:12;background:radial-gradient(ellipse at 30% 0%,#2a2170,#0d0b2a 60%,#05040f);overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(12px + env(safe-area-inset-top)) 22px calc(12px + env(safe-area-inset-bottom));box-sizing:border-box;touch-action:pan-y');
     for (const ev of ['pointerdown', 'touchstart', 'mousedown']) shell.addEventListener(ev, e => e.stopPropagation(), { passive: true });
-    const bar = el('display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;padding-right:100px;font-size:64px;line-height:1'); bar.textContent = '📖';
+    const bar = el('display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;padding-right:100px;height:92px;font-size:64px;line-height:1'); bar.textContent = '📖';
     const close = document.createElement('button'); close.setAttribute('aria-label', 'Cerrar álbum'); close.textContent = '✖️';
-    close.style.cssText = 'position:absolute;right:22px;top:18px;z-index:13;width:96px;height:96px;border-radius:50%;border:6px solid #e0a41a;padding:0;cursor:pointer;font-size:52px;line-height:1;background:linear-gradient(#ffb0a8,#ff6f63);box-shadow:0 7px 0 #c9453a,0 12px 18px rgba(0,0,0,.3);touch-action:none;display:flex;align-items:center;justify-content:center';
+    close.style.cssText = 'position:absolute;right:22px;top:calc(8px + env(safe-area-inset-top));z-index:13;width:84px;height:84px;border-radius:50%;border:6px solid #e0a41a;padding:0;cursor:pointer;font-size:52px;line-height:1;background:linear-gradient(#ffb0a8,#ff6f63);box-shadow:0 7px 0 #c9453a,0 12px 18px rgba(0,0,0,.3);touch-action:none;display:flex;align-items:center;justify-content:center';
     const frame = el('position:absolute;inset:0;z-index:12;pointer-events:none'); close.style.pointerEvents = 'auto'; frame.append(close);
     const body = el('', null); body.className = 'alb-body'; shell.append(bar, body);
     host.append(shell, frame); shell._frame = frame; paint(); anim(shell);
@@ -80,6 +96,6 @@ export function createAlbum({ host, save, secrets, stars, explore, sfx, guide, l
   }
   return {
     btn, open, close: close_, check, get isOpen() { return isOpen; }, paint, complete, counts,
-    dispose() { dead = true; close_(); btn.remove(); },
+    dispose() { dead = true; ro.disconnect(); close_(); btn.remove(); },
   };
 }

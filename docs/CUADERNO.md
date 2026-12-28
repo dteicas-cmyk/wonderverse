@@ -171,6 +171,10 @@ Pendiente de noches anteriores (V1/V1.1): probar con Ian en el iPad real; deshac
 - Sin usar todavía: frases del monstruo, abuelito "hola", Menta "te-esperan" y "sorpresa".
 
 ## Historial
+### 2026-12-28 · Bloque hueco y álbum a pantalla completa (wv-c.46)
+- Diego: un bloque para dejar una abertura, y el panel de rangos/estrellas/gemas no se veía entero. Nueva casilla "hueco" (marco de madera, tras el ladrillo; gratis): tocar una pared cambia ese bloque por un marco vacío que se ve y se atraviesa; tocar un hueco sigue hacia arriba (2 en alto = puerta); en el suelo se pone como cualquier bloque. Huecos juntos se unen en una abertura grande.
+- Pistas: HUECO en hogar.js (ids 174-177, AL FINAL de la tabla: no mover), openCell/huecoRot en edit.js, openWall en build.js, cajas con `e` en mesher.js, frameIcon en hotbar.js. Álbum: fit() en album.js elige 1 o 2 columnas y encoge con zoom hasta que cabe todo.
+- Prueba (Playwright 1180x820, 820x1180 y 1024x700 táctil): poner, atravesar, deshacer/rehacer, quitar y recargar; álbum entero y al girar; 0 errores. Pendiente: iPad real.
 ### 2026-12-18 · Mundo subterráneo, tanda 5 (wv-c.44)
 - Sorpresas de la mina con director y freno (src/blocks/minesurprise.js; minesorp1.js: 👻 vagoneta fantasma → cofre, 🪨 derrumbe + mini excavadora (digger scale .72; también se rompe con ⛏️), 🧱 pared falsa GRIETA 173 → salita con cofre; minesorp2.js: 🐹 topos que piden prestado un mineral (se devuelve siempre + extra; save.mine.molesOwe), 🦇 murciélagos que destapan menas). Salta a los 100-150 s sin novedad o 40-60 s tras entrar; freno: viaje, vagoneta, ascensor, paneles, celebración del minero, otra sorpresa, <60 s desde la última, <25 s tras cambiar de piso; ignorada ~90 s → se cierra sin pasar nada. Consejos de Menta por tipo. save.mine: surprises, molesOwe, secretRooms, bonusOre.
 - Probado (Playwright 1180x820 y 820x1180): cada sorpresa completa con toques reales, freno, devolución de los topos al salir y al recargar, regresiones; 0 errores. Capturas m5-*.png.

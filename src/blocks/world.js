@@ -1,7 +1,7 @@
 // Datos del mundo de bloques, por trozos de 16x16 columnas y 64 de alto (ver docs/MUNDO.md).
 // Cada trozo se genera al momento desde la semilla del mundo y encima se ponen los cambios del jugador (edits).
 // Solo están en memoria los trozos cerca del jugador; los cambios se guardan aparte (blocks/store.js).
-import { blockDefs } from './hogar.js';
+import { blockDefs, HUECO } from './hogar.js';
 export const CS = 16, H = 64, CH = CS * CS * H; // CH = celdas de un trozo; índice local: lx + 16*lz + 256*y
 export const SEA = 22; // nivel del mar del mundo de casa: el agua llega hasta y = SEA-1
 export const LIMIT = 30000; // nunca se generan trozos más allá (el mundo de casa acaba antes en mar abierto)
@@ -99,6 +99,9 @@ B.LAMPARA_LUNAR = BLOCKS.length; BLOCKS.push({ name: 'lampara lunar', solid: tru
 B.RUBI_PULIDO = BLOCKS.length; BLOCKS.push({ name: 'rubi pulido', solid: true, kind: 'opaque', emit: true, tiles: [106, 106, 106] });
 // Pared falsa de la mina (tanda 5): piedra agrietada que esconde una salita con un cofre. Id 173, tile 107 (el atlas sigue en 4x27: la última casilla). No va en la barra.
 B.GRIETA = BLOCKS.length; BLOCKS.push({ name: 'piedra agrietada', solid: true, kind: 'opaque', tiles: [107, 107, 107] });
+// Hueco para aberturas (hogar.js): ids 174-177, uno por giro.
+B.HUECO = BLOCKS.length; BLOCKS.push(...blockDefs(true));
+if (B.HUECO !== HUECO.base) throw new Error('ids del hueco movidos');
 export const IS_RAIL = Uint8Array.from(BLOCKS, b => +(b.kind === 'rail')); // para el rayo, el mallado y poner bloques
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid);
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +(b.kind === 'opaque'));

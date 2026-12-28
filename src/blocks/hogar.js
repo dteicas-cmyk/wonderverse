@@ -60,16 +60,27 @@ for (const it of ITEMS_H) {
 }
 export const END = next; // primer id libre después de las piezas
 
-export const ITEM_OF = id => (id >= START && id < END ? DEFS[id - START].item : null);
-export const isHome = id => id >= START && id < END;
+// Hueco (2026-12-28): marco vacío para dejar una abertura en una pared; se ve y se pasa a través. Sus 4 ids (giros) van al FINAL de la tabla de bloques
+// (174-177, después de la piedra agrietada) para no mover ningún id ya guardado; world.js comprueba que coincidan.
+// e = lado del marco [dx, dy]: el mallado no lo dibuja si por ahí sigue otro hueco igual, así varios juntos forman una abertura grande (dos en alto = una puerta).
+const FR = .1;
+export const HUECO = { k: 'hueco', kind: 'hueco', name: 'hueco', base: 174, solid: false, color: 0x7a4a26, boxes: [
+  { b: [0, 0, 0, FR, 1, 1], t: DWOOD, e: [-1, 0] }, { b: [0, 0, 0, 1, FR / 2, 1], t: DWOOD, e: [0, -1] },
+  { b: [1 - FR, 0, 0, 1, 1, 1], t: DWOOD, e: [1, 0] }, { b: [0, 1 - FR, 0, 1, 1, 1], t: DWOOD, e: [0, 1] }] };
+const LATE = [0, 1, 2, 3].map(off => ({ item: HUECO, off }));
+const defOf = id => (id >= START && id < END ? DEFS[id - START] : id >= HUECO.base && id < HUECO.base + 4 ? LATE[id - HUECO.base] : null);
+export const isHueco = id => id >= HUECO.base && id < HUECO.base + 4;
+
+export const ITEM_OF = id => defOf(id)?.item ?? null;
+export const isHome = id => defOf(id) !== null;
 export const baseOf = id => { const it = ITEM_OF(id); return it ? it.base : id; }; // id de la barra de una pieza (o el mismo id)
-export const rotOf = id => (isHome(id) ? DEFS[id - START].off & 3 : 0);
+export const rotOf = id => ((defOf(id)?.off ?? 0) & 3);
 export const doorInfo = id => { const it = ITEM_OF(id); if (!it || it.kind !== 'door') return null; const o = DEFS[id - START].off; return { it, open: o >> 3, top: (o >> 2) & 1, rot: o & 3 }; };
 export const doorId = (it, open, top, rot) => it.base + ((open * 2 + top) * 4 + rot);
 export const HOME_ITEMS = ITEMS_H; // catálogo
 export const FREE = ITEMS_H.filter(i => !i.price).map(i => i.base); // puertas y ventana: gratis en la barra desde el principio
 export const BY_KEY = Object.fromEntries(ITEMS_H.map(i => [i.k, i]));
-export const NAME = Object.fromEntries(ITEMS_H.map(i => [i.base, i.name]));
+export const NAME = Object.fromEntries([...ITEMS_H, HUECO].map(i => [i.base, i.name]));
 export const shopId = it => 'm-' + it.k; // id del artículo en la tienda (save.life.owned)
 export const BY_SHOP = Object.fromEntries(ITEMS_H.filter(i => i.price).map(i => [shopId(i), i]));
 
@@ -82,7 +93,7 @@ export function idFor(base, rot) { const it = ITEM_OF(base); if (!it) return bas
 const DOOR_T = (e, d) => [e, e, e, e, d, d];
 export function boxesOf(id) {
   const it = ITEM_OF(id); if (!it) return null;
-  const o = DEFS[id - START].off;
+  const o = defOf(id).off;
   if (it.kind === 'door') {
     const open = (o >> 3) & 1, top = (o >> 2) & 1, d = top ? it.hi : it.lo;
     return open ? [{ b: [0, 0, 0, .16, 1, 1], t: [d, d, it.edge, it.edge, it.edge, it.edge] }] : [{ b: [0, 0, .42, 1, 1, .58], t: DOOR_T(it.edge, d) }];
@@ -90,15 +101,15 @@ export function boxesOf(id) {
   if (it.kind === 'pane') return [{ b: [0, 0, .44, 1, 1, .56], t: [DWOOD, DWOOD, DWOOD, DWOOD, it.tile, it.tile], trans: 1, skip: 3 }]; // skip: no dibuja los extremos (±x)
   return it.boxes;
 }
-export function blockDefs() { // entradas para el array BLOCKS de world.js (ids START..END-1)
-  return DEFS.map((d, i) => {
-    const it = d.item, id = START + i, di = doorInfo(id);
+export function blockDefs(late = false) { // entradas para el array BLOCKS de world.js (ids START..END-1; late = las del hueco, que van al final)
+  return (late ? LATE : DEFS).map((d, i) => {
+    const it = d.item, id = (late ? HUECO.base : START) + i, di = doorInfo(id);
     const solid = it.kind === 'door' ? !di.open : it.kind === 'pane' ? true : it.solid;
     return { name: it.name, solid, kind: 'model', home: true, trans: it.kind === 'pane', boxes: boxesOf(id), rot: d.off & 3, tiles: [9, 9, 9] };
   });
 }
 // Colores para el mapa y las partículas
-export const COLORS = Object.fromEntries(DEFS.map((d, i) => [START + i, d.item.color]));
+export const COLORS = Object.fromEntries([...DEFS.map((d, i) => [START + i, d.item.color]), ...LATE.map((d, i) => [HUECO.base + i, d.item.color])]);
 
 // Cajas para el icono (vista isométrica): la puerta se dibuja entera (las dos mitades una sobre otra, cada baldosa estirada a media altura: v = rango de la baldosa)
 export function iconBoxes(id) {

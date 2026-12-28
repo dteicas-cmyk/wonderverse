@@ -58,7 +58,7 @@ import { createOficios, SITES as OFI } from '../blocks/oficios.js';
 import { createPlan } from '../blocks/plan.js';
 
 // Bloque elegido para poner; la barra de bloques lo cambia con setSelected. Orden de la barra y nombre que dice la voz.
-const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
+const BASE_BAR = [B.GRASS, B.DIRT, B.STONE, B.LOG, B.PLANK, B.BRICK, B.HUECO, B.GLASS, B.SAND, B.LEAVES, B.FLOWER, B.LIGHT, B.WATER];
 let BAR = BASE_BAR; // se le suman los bloques especiales desbloqueados en el jardín
 const VOICE = { [B.GRASS]: 'hierba', [B.DIRT]: 'tierra', [B.STONE]: 'piedra', [B.LOG]: 'tronco', [B.PLANK]: 'madera', [B.BRICK]: 'ladrillo', [B.GLASS]: 'cristal', [B.SAND]: 'arena', [B.LEAVES]: 'hojas', [B.FLOWER]: 'flores', [B.LIGHT]: 'luz', [B.WATER]: 'agua', [B.CANDY]: 'caramelo', [B.MUSH]: 'hongo', [B.PEARL]: 'nácar', [B.CRYSTAL]: 'cristal mágico', [B.TEJADO]: 'tejado', [B.BALDOSA]: 'baldosa', [B.FAROL]: 'farol', [B.QUESO]: 'queso', [B.HIELO]: 'hielo', [B.SETA]: 'seta', [B.NIEVE]: 'nieve', [B.ARENAROJA]: 'arena roja', [B.ARENISCA]: 'arenisca', [B.CACTUS]: 'cactus', [B.ABEDUL]: 'abedul', [B.AGUJAS]: 'agujas', [B.MUSGO]: 'musgo', [B.MUSGO2]: 'musgo morado', [B.TALLO]: 'tallo', [B.TAPA]: 'tapa', [B.PALMA]: 'palmera', [B.PALMAS]: 'palmas', [B.CONCHA]: 'concha', [B.CARBON]: 'carbón', [B.HIERRO]: 'hierro', [B.ORO]: 'oro', [B.GEMA]: 'gema azul', [B.ROSA]: 'cristal rosa', [B.ARCILLA]: 'arcilla', [B.LANA_ROJA]: 'lana roja', [B.LANA_NARANJA]: 'lana naranja', [B.LANA_AMARILLA]: 'lana amarilla', [B.LANA_VERDE]: 'lana verde', [B.LANA_AZUL]: 'lana azul', [B.LANA_MORADA]: 'lana morada', [B.LANA_ROSA]: 'lana rosa', [B.LANA_BLANCA]: 'lana blanca', [B.ASFALTO]: 'asfalto', [B.LINEA]: 'línea blanca', [B.ACERA]: 'acera', [B.OBSIDIANA]: 'obsidiana', [B.NEON]: 'neón', [B.MAGMA]: 'magma', [B.METAL]: 'metal', [B.PIEDRA_LADRILLO]: 'ladrillo de piedra', [B.COBRE]: 'cobre', [B.ESMERALDA]: 'esmeralda', [B.RAIL]: 'raíl', [B.RAIL_BOOST]: 'acelerador', [B.CART_ITEM]: 'vagoneta', [B.AMATISTA]: 'amatista', [B.RUBI]: 'rubí', [B.CRISTAL_MORADO]: 'cristal morado', [B.DIAMANTE]: 'diamante', [B.PIEDRA_LUNA]: 'piedra de luna', [B.SUELO_DIAMANTE]: 'suelo de diamante', [B.LAMPARA_LUNAR]: 'lámpara lunar', [B.RUBI_PULIDO]: 'rubí pulido', [B.BASALTO]: 'basalto', [B.GEODA]: 'geoda' };
 let selected = B.PLANK, onSelected = null;
@@ -481,10 +481,20 @@ export function mount(root, params = {}) {
       if (garden || riding || mine?.riding || carRiding()) return false;
       const rk = railItems?.ITEM_OF[selected]; if (rk) return railPlace(rk, h, ok, finger);
       if (ok && doorInfo(world.get(h.x, h.y, h.z))) return toggleDoorAt(h.x, h.y, h.z); // tocar una puerta la abre o la cierra (no se pone nada)
-      const c = edits.placeCell(h, ok, player, selected);
+      const oc = ok ? edits.openCell(h, selected) : undefined; // hueco: abre la pared tocada
+      if (oc === null) { sfx('try'); return false; }
+      if (oc && world.get(oc[0], oc[1], oc[2]) !== B.AIR) return openWall(oc, h);
+      const c = oc || edits.placeCell(h, ok, player, selected);
       if (!c) return false;
       if (finger && Math.abs(c[0] - h.x) + Math.abs(c[1] - h.y) + Math.abs(c[2] - h.z) > 2) return false; // con el dedo solo junto al bloque tocado
       edits.begin(); edits.put(c[0], c[1], c[2], selected, player.yaw); edits.commit(); refreshUndo(); sfx('place'); avatar.swing(); jobs.onPlace(c, selected); builds?.onPlace(); if (ITEM_OF(selected)) checkHouse(); return true;
+    }
+    // Hueco sobre un bloque de la pared: lo quita (con los mismos avisos que el pico) y deja el marco, en un solo paso de deshacer.
+    function openWall([x, y, z], h) {
+      const rot = edits.huecoRot(x, y, z, h, player.yaw);
+      edits.begin(); const id = edits.remove(x, y, z); edits.put(x, y, z, selected, rot, true); edits.commit(); refreshUndo();
+      parts.burst(x, y, z, BLOCK_COLOR[id] ?? 0xcccccc); sfx('break'); avatar.swing();
+      jobs.onRemove(); finds?.onRemove(id); builds?.onPlace(); mine?.onRemove(x, y, z, id); secrets?.onRemove(x, y, z); explore?.onRemove(x, y, z); return true;
     }
     // Puertas (V-12): abrir/cerrar sin pasar por el historial (deshacer sigue deshaciendo lo que se puso o quitó); cerrar sobre Ian no se puede.
     function toggleDoorAt(x, y, z) {
